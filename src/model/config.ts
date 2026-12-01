@@ -201,7 +201,7 @@ export const baselineConfig: BuildingConfig = {
     rowHeights: [3.645, 3.645, 3.645, 3.645, 2.439, 2.798],                            // M
     jointU: 0.050,                                                                    // M horizontal joint (pitch 1.244 − 1.194)
     jointV: 0.0514,                                                                   // M vertical joint (5 joints close 3.522 → 23.596)
-    thickness: 0.003,                                                                 // A (3 mm sheet)
+    thickness: 0.05,                                                                  // user: 50 mm panels
     cornerArcDivisions: 9,                                                            // M (OBJ corner panels: 9 facets)
     faces: [
       { id: 'front',    cols: 5,  holeType: 'C' },                                    // M
@@ -287,16 +287,16 @@ export const baselineConfig: BuildingConfig = {
   canopyBlend: {
     enabled: false,
     u0: 17.468, u1: 26.593,      // M = measured canopy z −39.424 … −48.549 on the north face
-    projection: 2.4,             // M (30.213 − 27.813)
+    projection: 3.0,             // A (measured slab: 2.4)
     deckMode: 'level',
     deckY: 4.971,                // M canopy top
-    bendRadius: 0.9,             // A
-    droop: 0.15,                 // A
-    edgeThickness: 0.2,          // M canopy slab depth
+    bendRadius: 1.2,             // A
+    droop: 0.12,                 // A
+    edgeThickness: 0,            // the 50 mm panel edge is the edge (fascia optional)
     endShape: 'rounded',
-    endRadius: 1.2,              // A
+    endRadius: 2.0,              // A — plan taper + skin-edge blend length
     support: 'cantilever',
-    openness: 0.0,               // A solid tip (rain cover)
+    openness: 0.45,              // A — perforation thins towards the tip; glass below keeps rain off
     rowPitch: 1.215,             // M type-A hole pitch
     glass: true,
   },

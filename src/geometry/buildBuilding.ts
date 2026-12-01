@@ -8,6 +8,7 @@ import { buildSite } from './site';
 import { buildCanopy } from './canopy';
 import { buildSignage } from './signage';
 import { buildCurveEdges, buildCurvatureComb, curveStats, type CurveStats } from './curves';
+import { sampleProfile } from './perimeter';
 import { applyApertures, type ApertureStats, type Hole } from './apertureField';
 
 export interface BuildResult {
@@ -35,7 +36,7 @@ export function buildBuilding(cfg: BuildingConfig, style: StyleId = 'realistic')
     buildMassing(cfg, mats),
     buildGlazing(cfg, mats),
     buildSkin(cfg, skin, mats.skin),
-    buildCurveEdges(cfg, skin.perimeter, mats),
+    buildCurveEdges(cfg, skin.perimeter, mats, (u) => sampleProfile(skin.bottom, u)),
     buildCanopy(cfg, skin, mats),
     buildSignage(cfg, mats),
   );

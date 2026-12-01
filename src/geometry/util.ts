@@ -85,3 +85,8 @@ export function group(name: string, children: THREE.Object3D[]): THREE.Group {
   for (const c of children) g.add(c);
   return g;
 }
+
+/** Viewer-only outline geometry per mesh (kept out of userData so exports never carry it). */
+const outlines = new WeakMap<THREE.Object3D, THREE.BufferGeometry>();
+export const setOutline = (o: THREE.Object3D, g: THREE.BufferGeometry) => { outlines.set(o, g); };
+export const getOutline = (o: THREE.Object3D) => outlines.get(o);

@@ -72,7 +72,7 @@ export function curveStats(cfg: BuildingConfig): Record<'A' | 'B', CurveStats> {
  * Fascia that follows each curved edge: a horizontal ribbon from the skin back to the glass line
  * at the curve height, so slab edge / glazing head / parapet read as following the curve.
  */
-export function buildCurveEdges(cfg: BuildingConfig, per: Perimeter, m: Materials): THREE.Group {
+export function buildCurveEdges(cfg: BuildingConfig, per: Perimeter, m: Materials, bottomEdge?: (u: number) => number): THREE.Group {
   const g = new THREE.Group();
   g.name = 'CurveEdges';
   if (!cfg.curves.enabled) return g;
@@ -83,7 +83,8 @@ export function buildCurveEdges(cfg: BuildingConfig, per: Perimeter, m: Material
     let prev: number[] | null = null;
     for (let i = 0; i <= n; i++) {
       const u = z.u0 + ((z.u1 - z.u0) * i) / n;
-      const y = z.base + z.amp * shapeAt(z, (u - z.u0) / (z.u1 - z.u0));
+      if (name === 'CurveEdge_B' && cfg.canopyBlend.enabled && u > cfg.canopyBlend.u0 && u < cfg.canopyBlend.u1) { prev = null; continue; }
+      const y = name === 'CurveEdge_B' && bottomEdge ? bottomEdge(u) : z.base + z.amp * shapeAt(z, (u - z.u0) / (z.u1 - z.u0));
       const p = evalPerimeter(per, u);
       const ny = z.amp > 0 ? -1 : 1;                 // soffit faces down (B), cap faces up (A)
       const a = mb.vertex(p.x - p.nx * t, y, p.z - p.nz * t, 0, ny, 0);

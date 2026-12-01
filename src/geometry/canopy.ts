@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { BuildingConfig, Profile, Vec2 } from '../model/config';
 import type { Materials } from '../materials/materials';
-import { box, group, mesh, MeshBuilder } from './util';
+import { box, group, mesh, MeshBuilder, setOutline } from './util';
 import { evalPerimeter, sampleProfile, segAt } from './perimeter';
 import { clipPanel, emitPiece, type PanelPiece, type SkinLayout, type SurfaceMap } from './skin';
 import { circle, makeField } from './apertureField';
@@ -41,14 +41,18 @@ export function buildCanopy(cfg: BuildingConfig, layout: SkinLayout, m: Material
 
   const dProj = (u: number) => {                                         // plan end shape
     if (cb.endShape === 'straight') return D;
-    const r = Math.min(cb.endRadius, (cb.u1 - cb.u0) / 2, D);
+    // rounded: elliptical taper to zero projection at the ends → the peel closes back into the wall
+    const r = Math.min(cb.endRadius, (cb.u1 - cb.u0) / 2);
     const e = Math.min(u - cb.u0, cb.u1 - u);
     if (e >= r) return D;
     const k = (r - e) / r;
-    return D - r + r * Math.sqrt(Math.max(0, 1 - k * k));
+    return D * Math.sqrt(Math.max(0, 1 - k * k));
   };
   const vMax = (u: number) => yEdge(u) - jv - (yDeck(u) + R);               // top of the ribbon (one joint below the skin)
-  const vMin = (u: number) => -(bend + Math.max(0, dProj(u) - R));       // free edge
+  const vMin = (u: number) => {                                          // free edge (bend truncated when projection < R)
+    const d = dProj(u);
+    return d >= R ? -(bend + d - R) : -R * Math.acos(Math.max(-1, 1 - d / R));
+  };
 
   const section = (u: number, v: number) => {
     const w = -v, yd = yDeck(u);
@@ -143,7 +147,7 @@ export function buildCanopy(cfg: BuildingConfig, layout: SkinLayout, m: Material
   }
   const og = new THREE.BufferGeometry();
   og.setAttribute('position', new THREE.Float32BufferAttribute(ol, 3));
-  ribbon.userData.outline = og;
+  setOutline(ribbon, og);
 
   const parts: THREE.Object3D[] = [ribbon];
 

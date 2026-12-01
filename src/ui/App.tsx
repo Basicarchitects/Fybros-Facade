@@ -4,6 +4,10 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment, OrbitControls } from '@react-three/drei';
 import { Leva } from 'leva';
 import { buildBuilding, type BuildResult } from '../geometry/buildBuilding';
+import { getOutline } from '../geometry/util';
+import { exportGLB } from '../export/exportGLB';
+import { exportOBJ } from '../export/exportOBJ';
+import { download, exportPNG } from '../export/exportPNG';
 import { resolveConfig } from '../model/presets';
 import { readState, writeState, type AppState } from '../model/urlState';
 import type { BuildingConfig, ViewId } from '../model/config';
@@ -12,8 +16,39 @@ import { CompareOverlay } from './CompareOverlay';
 
 const widget = new URLSearchParams(location.search).get('widget') === '1';
 
+type ExportKind = 'glb' | 'obj' | 'png';
 declare global {
-  interface Window { __ready?: boolean; __stats?: unknown; __scene?: THREE.Object3D }
+  interface Window {
+    __ready?: boolean; __stats?: unknown; __scene?: THREE.Object3D;
+    /** exports the current model; returns data for headless checks (tools/check_export.py) */
+    __fybrosExport?: (kind: ExportKind, save?: boolean) => Promise<string | { obj: string; mtl: string }>;
+  }
+}
+
+/** Registers the export entry point; it reads the same buildBuilding() output as the viewer. */
+function ExportBridge({ built }: { built: BuildResult }) {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => {
+    window.__fybrosExport = async (kind, save = true) => {
+      if (kind === 'glb') {
+        const buf = await exportGLB(built.root);
+        if (save) download('fybros.glb', buf, 'model/gltf-binary');
+        let bin = '';
+        const u8 = new Uint8Array(buf);
+        for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+        return btoa(bin);
+      }
+      if (kind === 'obj') {
+        const r = exportOBJ(built.root, 'fybros');
+        if (save) { download('fybros.obj', r.obj, 'text/plain'); download('fybros.mtl', r.mtl, 'text/plain'); }
+        return r;
+      }
+      const url = exportPNG(gl, scene, camera);
+      if (save) download('fybros.png', url, 'image/png');
+      return url;
+    };
+  }, [built, gl, scene, camera]);
+  return null;
 }
 
 function skinCenter(cfg: BuildingConfig): THREE.Vector3 {
@@ -59,8 +94,19 @@ function CameraRig({ view, cfg }: { view: ViewId; cfg: BuildingConfig }) {
   }, [cam, size, set]);
 
   if (view === 'master') return null;
-  const target: [number, number, number] = view === 'orbit' ? cfg.camera.master.target : [c.x, c.y, c.z];
-  return <OrbitControls makeDefault camera={cam} target={target} enableRotate={view === 'orbit'} />;
+  // orbit pivots on the building centre (the master target lies ~20 m off the building)
+  const target: [number, number, number] = [c.x, c.y * 0.75, c.z];
+  return (
+    <OrbitControls
+      makeDefault camera={cam} target={target}
+      enableRotate={view === 'orbit'}
+      enableDamping dampingFactor={0.08}
+      rotateSpeed={0.35} zoomSpeed={0.6} panSpeed={0.6}
+      zoomToCursor screenSpacePanning
+      minDistance={8} maxDistance={250}
+      maxPolarAngle={Math.PI * 0.495}          // never below the ground plane
+    />
+  );
 }
 
 function ReadyFlag({ stats }: { stats: unknown }) {
@@ -94,7 +140,7 @@ function Scene({ state, built }: { state: AppState; built: BuildResult }) {
     built.root.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
-      const l = new THREE.LineSegments(mesh.userData.outline ?? new THREE.EdgesGeometry(mesh.geometry, 25), mat);
+      const l = new THREE.LineSegments(getOutline(mesh) ?? new THREE.EdgesGeometry(mesh.geometry, 25), mat);
       l.applyMatrix4(mesh.matrixWorld);
       l.userData.layer = layerOf(mesh);
       g.add(l);
@@ -183,6 +229,7 @@ export function App() {
           <CameraRig view={state.view} cfg={cfg} />
           <Lights style={state.style} />
           <Scene state={state} built={built} />
+          <ExportBridge built={built} />
           {state.style === 'realistic' && <Environment files="env/sky_1k.hdr" environmentIntensity={0.45} />}
         </Canvas>
         {state.compare && lock && <CompareOverlay src={cfg.camera.master.refImage} opacity={state.refOpacity} />}

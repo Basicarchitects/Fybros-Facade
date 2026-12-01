@@ -90,6 +90,11 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
     Apertures: folder(folders.Apertures as never),
     Curves: folder(folders.Curves as never),
     Canopy: folder(folders.Canopy as never),
+    Export: folder({
+      'GLB (Rhino)': button(() => window.__fybrosExport?.('glb')),
+      'OBJ + MTL': button(() => window.__fybrosExport?.('obj')),
+      'PNG 1920×1080': button(() => window.__fybrosExport?.('png')),
+    }),
     'copy link': button(() => navigator.clipboard?.writeText(location.href)),
   }));
 

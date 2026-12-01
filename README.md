@@ -21,13 +21,30 @@ npm run dev                                                  # http://localhost:
 ## Orientation
 North = the long face with the Ø1000 holes (+x). West = back face (−z), east = signage face, south = left face.
 
+## Presets
+| Preset | What it shows |
+|---|---|
+| Baseline | measured replica (per-face hole types, rectilinear trims, white slab canopy) |
+| F3 Graded N→W | holes Ø1.0 → Ø0.15 from north to west, continuous around corners |
+| F4 Curves · soft arch / asymmetric swoop / wave | Zones A and B as G2 curves (min radius ≥ 2.3 m) |
+| F5 Canopy blended | the skin dips to a level peel line and rolls out into the canopy as one surface |
+
+## Exports (GUI → Export)
+- **GLB** for Rhino: one node per element, layers = Site / Massing / Glazing / Skin / CurveEdges / Canopy / Signage, named materials, asset block cleaned (no generator).
+- **OBJ + MTL**: `g <Layer>` groups → use Rhino's "import OBJ groups as layers".
+- **PNG** 1920×1080 of the current view.
+- `tools/check_export.py --preset canopyBlend` exports headless and checks: watertight 50 mm panel shells, consistent winding, no degenerate faces, zero metadata hits.
+
 ## Status
 - P1 massing / glazing / site / camera ✔
 - P2 real holes + materials ✔ (swatches ΔE2000 ≤ 5 vs reference)
-- P3 graded apertures ✔ (preset "F3 Graded N→W": 0 ligament violations, max neighbour Δd 7.2 %)
-- P4 curved zones, P5 canopy blend, P6 exports — pending
+- P3 graded apertures ✔ (0 ligament violations, max neighbour Δd 7.2 %)
+- P4 curved zones ✔ (3 presets, κ = 0 at joins, curvature comb)
+- P5 canopy blend ✔
+- P6 exports ✔
 
 ## Known gaps
 - Wordmark is a placeholder font (TODO: `public/assets/logo.svg`).
-- Faint diagonal shading lines inside curved corner panels with large holes (triangulation) — to fix.
+- OBJ export is large (~145 MB with all holes); GLB (~35 MB) is the recommended Rhino route.
+- Orbit view: damped, pivots on the building, cannot go below ground.
 - HDRI: Poly Haven "Kloofendal 48d Partly Cloudy (Pure Sky)", CC0.

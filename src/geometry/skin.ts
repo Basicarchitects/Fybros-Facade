@@ -4,7 +4,7 @@ import {
   buildPerimeter, evalPerimeter, normaliseProfile, panelColumns, profileBreaks, sampleProfile,
   type PanelColumn, type Perimeter,
 } from './perimeter';
-import { MeshBuilder } from './util';
+import { MeshBuilder, setOutline } from './util';
 import { zoneProfile } from './curves';
 
 /** A trimmed panel piece in unrolled (u, y) coordinates, counter-clockwise. */
@@ -111,6 +111,27 @@ function dedupe(p: Vec2[]): Vec2[] {
   return out;
 }
 
+/**
+ * F5: across the canopy extent the skin edge comes down to one level peel line (deck + bend radius),
+ * blended into the Zone B edge with C2 smootherstep windows over the canopy end radius.
+ * Where the Zone B edge is already lower, it is kept.
+ */
+function peelEdge(cfg: BuildingConfig, edge: Profile, L: number): Profile {
+  const cb = cfg.canopyBlend;
+  const yPeel = cb.deckY + cb.bendRadius + cfg.skin.jointV;
+  const t = Math.max(0.3, Math.min(cb.endRadius, (cb.u1 - cb.u0) / 2));
+  const S = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * k * (k * (6 * k - 15) + 10); };
+  const out: Profile = edge.filter(([u]) => u < cb.u0 - 1e-9);
+  for (let u = cb.u0; u <= cb.u1 + 1e-9; u += 0.05) {
+    const c = sampleProfile(edge, u);
+    const w = S((u - cb.u0) / t) * S((cb.u1 - u) / t);
+    out.push([u, c + (Math.min(c, yPeel) - c) * w]);
+  }
+  out.push(...edge.filter(([u]) => u > cb.u1 + 1e-9));
+  if (out[out.length - 1][0] < L) out.push([L, out[out.length - 1][1]]);
+  return out;
+}
+
 export function layoutSkin(cfg: BuildingConfig): SkinLayout {
   const s = cfg.skin;
   const perimeter = buildPerimeter(s.outline);
@@ -118,8 +139,9 @@ export function layoutSkin(cfg: BuildingConfig): SkinLayout {
   const rows = skinRows(cfg);
   // F4: curved zones replace the measured rectilinear trims
   const c = cfg.curves;
-  const bottom = normaliseProfile(c.enabled ? zoneProfile(c.zoneB, perimeter.length) : s.bottomProfile);
+  let bottom = normaliseProfile(c.enabled ? zoneProfile(c.zoneB, perimeter.length) : s.bottomProfile);
   const top = normaliseProfile(c.enabled ? zoneProfile(c.zoneA, perimeter.length) : s.topProfile);
+  if (cfg.canopyBlend.enabled) bottom = normaliseProfile(peelEdge(cfg, bottom, perimeter.length));
   const minSize = 0.04;                                            // min ligament — slivers below this are dropped
   const pieces: PanelPiece[] = [];
   for (const col of columns) {
@@ -315,7 +337,7 @@ export function buildSkin(cfg: BuildingConfig, layout: SkinLayout, mat: THREE.Ma
     m.name = `Skin_${face}`;
     const og = new THREE.BufferGeometry();
     og.setAttribute('position', new THREE.Float32BufferAttribute(outlines.get(face) ?? [], 3));
-    m.userData.outline = og;                       // used by the viewer for edges; not exported
+    setOutline(m, og);                             // viewer edges only; never exported
     m.castShadow = true;
     m.receiveShadow = true;
     g.add(m);
