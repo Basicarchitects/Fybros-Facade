@@ -62,6 +62,7 @@ function CameraRig({ view, cfg }: { view: ViewId; cfg: BuildingConfig }) {
   const size = useThree((s) => s.size);
   const c = skinCenter(cfg);
   const ortho = view.startsWith('elev') || view === 'plan';
+  const camKey = JSON.stringify([cfg.camera.master, cfg.skin.outline]);
 
   const cam = useMemo(() => {
     const m = cfg.camera.master;
@@ -82,8 +83,10 @@ function CameraRig({ view, cfg }: { view: ViewId; cfg: BuildingConfig }) {
     o.lookAt(c);
     o.zoom = view === 'plan' ? size.height / 36 : size.height / 30;
     return o;
+    // only a view switch (or a different master camera / skin outline) resets the camera —
+    // editing any other parameter keeps wherever the user has orbited to
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, cfg]);
+  }, [view, camKey]);
 
   useLayoutEffect(() => {
     if (cam instanceof THREE.OrthographicCamera) {
@@ -93,9 +96,10 @@ function CameraRig({ view, cfg }: { view: ViewId; cfg: BuildingConfig }) {
     set({ camera: cam });
   }, [cam, size, set]);
 
-  if (view === 'master') return null;
   // orbit pivots on the building centre (the master target lies ~20 m off the building)
-  const target: [number, number, number] = [c.x, c.y * 0.75, c.z];
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const target = useMemo<[number, number, number]>(() => [c.x, c.y * 0.75, c.z], [camKey]);
+  if (view === 'master') return null;
   return (
     <OrbitControls
       makeDefault camera={cam} target={target}

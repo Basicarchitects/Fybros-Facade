@@ -2,7 +2,7 @@ import type { ApertureField, BuildingConfig, Vec2 } from '../model/config';
 import { evalPerimeter } from './perimeter';
 import { distToLoop, pointInPoly, type PanelPiece, type SkinLayout } from './skin';
 
-export interface Hole { piece: PanelPiece; u: number; y: number; d: number; violation: boolean; x: number; z: number }
+export interface Hole { piece: PanelPiece; u: number; y: number; d: number; violation: boolean; x: number; z: number; /** d relative to its cell (halftone tone) */ tone: number }
 
 export interface ApertureStats {
   holes: number;
@@ -42,10 +42,15 @@ export function makeField(cfg: BuildingConfig, layout: SkinLayout) {
     switch (a.mode) {
       case 'bloom': {
         const dist = (c: number) => { const d = Math.abs(u - c) % L; return Math.min(d, L - d); };   // shortest way round
-        let du = dist(a.bloomCenter[0]);
-        if (a.bloomMirror) du = Math.min(du, dist(a.bloomCenter[0] + L / 2));         // opposite face blooms too
-        const r = Math.hypot(du / a.bloomRadius[0], (y - a.bloomCenter[1]) / a.bloomRadius[1]);
-        t = Math.max(0, (r - a.bloomCore) / (1 - a.bloomCore));
+        const tAt = (cu: number) => {
+          const r = Math.hypot(dist(cu) / a.bloomRadius[0], (y - a.bloomCenter[1]) / a.bloomRadius[1]);
+          return Math.min(1, Math.max(0, (r - a.bloomCore) / (1 - a.bloomCore)));
+        };
+        t = tAt(a.bloomCenter[0]);
+        if (a.bloomMirror) {                                                             // opposite face blooms too,
+          const g = a.bloomMirrorGain ?? 1;                                              // a little weaker (S < N)
+          t = Math.min(t, 1 - g * (1 - tAt(a.bloomCenter[0] + L / 2)));
+        }
         break;
       }
       case 'vertical': t = (yMax - y) / (yMax - yMin); break;                       // large at top
@@ -95,19 +100,25 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
   // uniform grid: scale the whole size range so the largest hole fits the smallest cell with the
   // min ligament → the gradient stays intact and no hole is ever clamped (no violations)
   let dScale = 1;
-  if (a.graded && a.layout === 'uniform') {
+  const nsAcross = a.holesAcrossNS ?? 0;                          // >0: N + S faces get their own (coarser) grid
+  const kcOf = (face: string) => (nsAcross > 0 && (face === 'right' || face === 'left') ? nsAcross : Math.max(1, Math.round(a.holesAcross)));
+  if (a.graded && a.layout === 'uniform' && nsAcross <= 0) {
     const kc = Math.max(1, Math.round(a.holesAcross));
     let minCell = Infinity;
     for (const col of layout.columns) {
       const W = col.u1 - col.u0, cw = W / kc;
       for (const [y0, y1] of layout.rows) {
-        const H = y1 - y0, kr = Math.max(1, Math.floor(H / cw + 0.15));
+        const H = y1 - y0, kr = Math.max(1, Math.floor((H / cw) * (a.rowDensity ?? 1) + 0.15));
         minCell = Math.min(minCell, cw, H / kr);
       }
     }
     dScale = Math.min(1, (minCell - 2 * a.minLigament) / a.dMax);
   }
   const dOf = (t: number) => holeDiameter(a, t) * dScale;
+  // per-face grids: size each hole relative to its cell, so the open-area tone stays continuous
+  // where the grid density changes (N/S coarse grid → corner/E/W fine grid): halftone, not a step
+  const nsCol = layout.columns.find((c) => c.face === 'right');
+  const refCell = nsAcross > 0 && nsCol ? (nsCol.u1 - nsCol.u0) / nsAcross : 0;
   const holes: Hole[] = [];
   const area: Record<string, [number, number]> = {};
 
@@ -130,8 +141,8 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
       edgeKeep = Math.min(a.minLigament, (Math.min(W / kc, H / kr) - ht.d) / 2) - 1e-6;
     } else if (a.layout === 'uniform') {
       // same grid on every panel → continuous halftone; only the diameter follows the field
-      kc = Math.max(1, Math.round(a.holesAcross));
-      kr = Math.max(1, Math.floor(H / (W / kc) + 0.15));
+      kc = kcOf(face);
+      kr = Math.max(1, Math.floor((H / (W / kc)) * (a.rowDensity ?? 1) + 0.15));
       edgeKeep = a.minLigament;
     } else {
       // pitch from the largest hole the field asks for anywhere on this panel
@@ -146,17 +157,18 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
       for (let j = 0; j < kr; j++) {
         const u = col.u0 + (i + 0.5) * cw, y = y0 + (j + 0.5) * ch;
         const p = at(u, y, col.seg);
-        let d = a.graded ? dOf(p.t) : dFixed;
+        let d = a.graded ? dOf(p.t) * (refCell > 0 ? Math.min(cw, ch) / refCell : 1) : dFixed;
         let violation = false;
         if (a.graded) {
           const dAllowed = Math.min(cw, ch) - 2 * a.minLigament;     // ligament to cell edge on both sides
-          if (d > dAllowed) { violation = true; d = Math.max(0.01, dAllowed); }
+          // per-face grids: a hole larger than its cell is capped (ligament kept) – intended, not a violation
+          if (d > dAllowed) { violation = nsAcross <= 0; d = Math.max(0.01, dAllowed); }
         }
         const r = d / 2;
         // trimmed pieces: drop holes that would cut the trim edge or leave a sliver < ligament
         if (piece.trimmed && (!pointInPoly(u, y, piece.outline) || distToLoop(u, y, piece.outline) < r + edgeKeep)) continue;
         piece.holes.push(circle(u, y, r, s.circleSegments));
-        holes.push({ piece, u, y, d, violation, x: p.x, z: p.z });
+        holes.push({ piece, u, y, d, violation, x: p.x, z: p.z, tone: refCell > 0 ? d / Math.min(cw, ch) : d });
         area[face][1] += Math.PI * r * r;
       }
     }
@@ -179,7 +191,7 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
       }
     }
     if (nearest && best < 1.5 * Math.max(h.d, nearest.d) + 0.3) {
-      maxDelta = Math.max(maxDelta, Math.abs(h.d - nearest.d) / Math.max(h.d, nearest.d));
+      maxDelta = Math.max(maxDelta, Math.abs(h.tone - nearest.tone) / Math.max(h.tone, nearest.tone));
     }
   }
 

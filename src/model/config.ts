@@ -56,10 +56,13 @@ export interface ApertureField {
   /** uniform = same hole grid on every panel, only diameters vary (seamless halftone); adaptive = density follows size */
   layout: "uniform" | "adaptive";
   holesAcross: number;        // uniform: holes across one panel
+  rowDensity?: number;        // uniform: rows per panel relative to square cells (1 = square)
+  holesAcrossNS?: number;     // uniform: holes across one N/S panel (0/undefined = same as holesAcross)
   interp: "geometric" | "linear";   // geometric = constant ratio per step (perceptually even)
   bloomCenter: Vec2;          // bloom: (u, y) of the largest holes
   bloomRadius: Vec2;          // bloom: falloff radii along u and y (m)
   bloomCore: number;          // bloom: fraction of the radius held at full size
+  bloomMirrorGain?: number;   // bloom: strength of the mirrored (south) bloom, 1 = same as north
   bloomMirror: boolean;       // bloom: second centre half the perimeter away (north + south large, east + west small)
   dMax: number;               // largest hole (m)
   dMin: number;               // smallest hole (m)
@@ -238,16 +241,18 @@ export const baselineConfig: BuildingConfig = {
       graded: false,
       mode: "bloom",                  // user: north + south large, east + west small
       layout: "uniform",
-      holesAcross: 2,                 // user: more holes per panel (2×2 cells per panel width)
+      holesAcross: 1,                 // one continuous grid on every face (a density switch reads as a hard break)
+      rowDensity: 1.3,                // rows per panel ×1.3 → 4 holes up a 3.6 m panel (more holes, still large on N/S)
       interp: "geometric",
       bloomCenter: [20.84, 11.0],     // north-face centre, lower-middle height
       bloomRadius: [18.5, 30.0],      // east/west face centres (17.9 m round the perimeter) reach the small end
       bloomCore: 0.1,
       bloomMirror: true,              // second bloom on the south face
+      bloomMirrorGain: 0.9,           // user: N slightly larger than S
       dMax: 1.0,                      // M north-face hole
-      dMin: 0.35,
+      dMin: 0.33,                     // E + W fine (≈ 0.27 after the grid fit), ratio kept low for an even blend
       invert: false,
-      easing: "linear",
+      easing: "linear",               // linear on a geometric size scale = the most even blend (smoothstep steepens the mid-band)
       steps: 0,
       minLigament: 0.04,
       fill: 0.82,                     // M  ≈ measured A/B/C fill (0.84 / 0.75 / 0.79)
