@@ -1,0 +1,50 @@
+import * as THREE from 'three';
+import type { BuildingConfig, StyleId } from '../model/config';
+import { createMaterials } from '../materials/materials';
+import { layoutSkin, buildSkin, type SkinLayout } from './skin';
+import { buildMassing } from './massing';
+import { buildGlazing } from './glazing';
+import { buildSite } from './site';
+import { buildCanopy } from './canopy';
+import { buildSignage } from './signage';
+import { applyApertures, type ApertureStats, type Hole } from './apertureField';
+
+export interface BuildResult {
+  root: THREE.Group;
+  skin: SkinLayout;
+  holes: Hole[];
+  stats: { panels: number; trimmed: number; perFace: Record<string, number>; triangles: number; apertures: ApertureStats };
+}
+
+/**
+ * THE geometry function: config → three.js scene graph.
+ * Viewer, exporters and checks all consume this output; nothing else creates geometry.
+ */
+export function buildBuilding(cfg: BuildingConfig, style: StyleId = 'realistic'): BuildResult {
+  const mats = createMaterials(cfg, style);
+  const skin = layoutSkin(cfg);
+  const ap = applyApertures(cfg, skin);
+
+  const root = new THREE.Group();
+  root.name = 'Fybros';
+  root.add(
+    buildSite(cfg, mats),
+    buildMassing(cfg, mats),
+    buildGlazing(cfg, mats),
+    buildSkin(cfg, skin, mats.skin),
+    buildCanopy(cfg, mats),
+    buildSignage(cfg, mats),
+  );
+
+  const perFace: Record<string, number> = {};
+  for (const p of skin.pieces) perFace[p.column.face] = (perFace[p.column.face] ?? 0) + 1;
+  let triangles = 0;
+  root.traverse((o) => {
+    const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+    if (g) triangles += (g.index ? g.index.count : g.attributes.position.count) / 3;
+  });
+  return {
+    root, skin, holes: ap.holes,
+    stats: { panels: skin.pieces.length, trimmed: skin.pieces.filter((p) => p.trimmed).length, perFace, triangles, apertures: ap.stats },
+  };
+}

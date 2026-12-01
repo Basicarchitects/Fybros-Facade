@@ -1,0 +1,24 @@
+import { baselineConfig, type BuildingConfig } from './config';
+
+/** Deep merge for plain config objects (arrays are replaced, not merged). */
+export function deepMerge<T>(base: T, patch: unknown): T {
+  if (patch === undefined || patch === null) return base;
+  if (Array.isArray(base) || typeof base !== 'object' || base === null) return patch as T;
+  const out: Record<string, unknown> = { ...(base as Record<string, unknown>) };
+  for (const [k, v] of Object.entries(patch as Record<string, unknown>)) {
+    out[k] = k in out ? deepMerge(out[k], v) : v;
+  }
+  return out as T;
+}
+
+export type PresetId = 'baseline' | 'gradedNW';
+
+/** baseline = the measured replica with F3–F5 switched off. Later phases add presets here. */
+export const presets: Record<PresetId, { label: string; patch: unknown }> = {
+  baseline: { label: 'Baseline (measured replica)', patch: {} },
+  gradedNW: { label: 'F3 Graded N→W (large→small)', patch: { skin: { apertures: { graded: true } } } },
+};
+
+export function resolveConfig(preset: PresetId, overrides: unknown): BuildingConfig {
+  return deepMerge(deepMerge(baselineConfig, presets[preset]?.patch ?? {}), overrides);
+}

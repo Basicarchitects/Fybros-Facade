@@ -1,0 +1,293 @@
+import * as THREE from 'three';
+import type { BuildingConfig, FaceId, Profile, Vec2 } from '../model/config';
+import {
+  buildPerimeter, evalPerimeter, normaliseProfile, panelColumns, profileBreaks, sampleProfile,
+  type PanelColumn, type Perimeter,
+} from './perimeter';
+import { MeshBuilder } from './util';
+
+/** A trimmed panel piece in unrolled (u, y) coordinates, counter-clockwise. */
+export interface PanelPiece {
+  column: PanelColumn;
+  row: number;
+  outline: Vec2[];
+  /** true when a profile trimmed this piece */
+  trimmed: boolean;
+  /** hole loops (u, y), clockwise — filled in by the aperture stage (P2+) */
+  holes: Vec2[][];
+}
+
+export interface SkinLayout {
+  perimeter: Perimeter;
+  columns: PanelColumn[];
+  rows: Vec2[];
+  pieces: PanelPiece[];
+  bottom: Profile;
+  top: Profile;
+}
+
+export function skinRows(cfg: BuildingConfig): Vec2[] {
+  const { yBase, rowHeights, jointV: joint } = cfg.skin;
+  const rows: Vec2[] = [];
+  let y = yBase;
+  for (const h of rowHeights) { rows.push([y, y + h]); y += h + joint; }
+  return rows;
+}
+
+/** Linear crossing of two piecewise-linear functions on [a,b] where f-g changes sign. */
+function crossings(f: (u: number) => number, g: (u: number) => number, a: number, b: number): number[] {
+  const da = f(a) - g(a), db = f(b) - g(b);
+  if (da * db < 0) return [a + (da / (da - db)) * (b - a)];
+  return [];
+}
+
+/**
+ * Clip the panel rectangle [u0,u1]×[y0,y1] to the band bottom(u) ≤ y ≤ top(u).
+ * Returns one polygon per contiguous run, dropping runs thinner than `minSize`.
+ */
+export function clipPanel(
+  col: PanelColumn, y0: number, y1: number, bottom: Profile, top: Profile, minSize: number,
+): { outline: Vec2[]; trimmed: boolean }[] {
+  const { u0, u1 } = col;
+  const lo = (u: number) => Math.max(y0, sampleProfile(bottom, u));
+  const hi = (u: number) => Math.min(y1, sampleProfile(top, u));
+
+  // breakpoints: profile vertices + where the profiles cross the row lines
+  let br = [u0, u1, ...profileBreaks(bottom, u0, u1), ...profileBreaks(top, u0, u1)];
+  br = [...new Set(br)].sort((a, b) => a - b);
+  const extra: number[] = [];
+  for (let i = 0; i + 1 < br.length; i++) {
+    const a = br[i], b = br[i + 1];
+    const bt = (u: number) => sampleProfile(bottom, u), tp = (u: number) => sampleProfile(top, u);
+    const cY0 = () => y0, cY1 = () => y1;
+    extra.push(...crossings(bt, cY0, a, b), ...crossings(bt, cY1, a, b), ...crossings(tp, cY0, a, b), ...crossings(tp, cY1, a, b));
+  }
+  br = [...new Set([...br, ...extra])].sort((a, b) => a - b);
+  // crossings of lo/hi (where the piece pinches to zero height)
+  const pinch: number[] = [];
+  for (let i = 0; i + 1 < br.length; i++) pinch.push(...crossings(hi, lo, br[i], br[i + 1]));
+  br = [...new Set([...br, ...pinch])].sort((a, b) => a - b);
+
+  const eps = 1e-6;
+  const runs: number[][] = [];
+  let cur: number[] = [];
+  // the band is open or closed over each whole interval (all crossings are breakpoints)
+  for (let i = 0; i + 1 < br.length; i++) {
+    const m = (br[i] + br[i + 1]) / 2;
+    if (hi(m) - lo(m) > eps) {
+      if (!cur.length) cur.push(br[i]);
+      cur.push(br[i + 1]);
+    } else if (cur.length) { runs.push(cur); cur = []; }
+  }
+  if (cur.length) runs.push(cur);
+
+  const out: { outline: Vec2[]; trimmed: boolean }[] = [];
+  for (const run of runs) {
+    if (run.length < 2) continue;
+    const bottomPts: Vec2[] = run.map((u) => [u, lo(u)]);
+    const topPts: Vec2[] = run.slice().reverse().map((u) => [u, hi(u)]);
+    const poly = dedupe([...bottomPts, ...topPts]);
+    if (poly.length < 3) continue;
+    const width = run[run.length - 1] - run[0];
+    const height = Math.max(...run.map((u) => hi(u) - lo(u)));
+    if (width < minSize || height < minSize) continue;          // sliver: drop
+    const trimmed = run[0] > u0 + eps || run[run.length - 1] < u1 - eps || run.some((u) => lo(u) > y0 + eps || hi(u) < y1 - eps);
+    out.push({ outline: poly, trimmed });
+  }
+  return out;
+}
+
+function dedupe(p: Vec2[]): Vec2[] {
+  const out: Vec2[] = [];
+  for (const q of p) {
+    const l = out[out.length - 1];
+    if (!l || Math.hypot(l[0] - q[0], l[1] - q[1]) > 1e-7) out.push(q);
+  }
+  if (out.length > 1) {
+    const a = out[0], b = out[out.length - 1];
+    if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-7) out.pop();
+  }
+  return out;
+}
+
+export function layoutSkin(cfg: BuildingConfig): SkinLayout {
+  const s = cfg.skin;
+  const perimeter = buildPerimeter(s.outline);
+  const columns = panelColumns(perimeter, s.faces, s.jointU);
+  const rows = skinRows(cfg);
+  const bottom = normaliseProfile(s.bottomProfile);
+  const top = normaliseProfile(s.topProfile);
+  const minSize = 0.04;                                            // min ligament — slivers below this are dropped
+  const pieces: PanelPiece[] = [];
+  for (const col of columns) {
+    rows.forEach(([y0, y1], r) => {
+      for (const p of clipPanel(col, y0, y1, bottom, top, minSize)) {
+        pieces.push({ column: col, row: r, outline: p.outline, trimmed: p.trimmed, holes: [] });
+      }
+    });
+  }
+  return { perimeter, columns, rows, pieces, bottom, top };
+}
+
+/* ------------------------------- meshing ---------------------------------- */
+
+function signedArea(p: Vec2[]): number {
+  let a = 0;
+  for (let i = 0; i < p.length; i++) { const [x0, y0] = p[i], [x1, y1] = p[(i + 1) % p.length]; a += x0 * y1 - x1 * y0; }
+  return a / 2;
+}
+
+export function pointInPoly(x: number, y: number, p: Vec2[]): boolean {
+  let inside = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const [xi, yi] = p[i], [xj, yj] = p[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+export function distToLoop(x: number, y: number, p: Vec2[]): number {
+  let d = Infinity;
+  for (let i = 0; i < p.length; i++) {
+    const [ax, ay] = p[i], [bx, by] = p[(i + 1) % p.length];
+    const vx = bx - ax, vy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy || 1)));
+    d = Math.min(d, Math.hypot(x - ax - t * vx, y - ay - t * vy));
+  }
+  return d;
+}
+
+/**
+ * Conforming red/green refinement: split every edge whose |Δu| exceeds `du` at its midpoint
+ * (decided per edge, shared by both neighbours → no T-junctions), until none remain.
+ * Used on curved panels so every triangle spans at most one arc division.
+ */
+export function refineByU(pts: Vec2[], tris: number[][], du: number, maxPasses = 10): { pts: Vec2[]; tris: number[][] } {
+  const P = pts.slice();
+  let T = tris.map((t) => t.slice());
+  const key = (a: number, b: number) => (a < b ? `${a}_${b}` : `${b}_${a}`);
+  for (let pass = 0; pass < maxPasses; pass++) {
+    const mid = new Map<string, number>();
+    for (const [a, b, c] of T) {
+      for (const [i, j] of [[a, b], [b, c], [c, a]]) {
+        if (Math.abs(P[i][0] - P[j][0]) > du * 1.0001 && !mid.has(key(i, j))) {
+          P.push([(P[i][0] + P[j][0]) / 2, (P[i][1] + P[j][1]) / 2]);
+          mid.set(key(i, j), P.length - 1);
+        }
+      }
+    }
+    if (!mid.size) break;
+    const next: number[][] = [];
+    for (const t of T) {
+      const [a, b, c] = t;
+      const m = [mid.get(key(a, b)), mid.get(key(b, c)), mid.get(key(c, a))];
+      const n = m.filter((x) => x !== undefined).length;
+      if (n === 0) { next.push(t); continue; }
+      if (n === 3) {
+        const [ab, bc, ca] = m as number[];
+        next.push([a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]);
+        continue;
+      }
+      // rotate so the first split edge is (v0,v1)
+      let v = [a, b, c], mm = m;
+      while (mm[0] === undefined) { v = [v[1], v[2], v[0]]; mm = [mm[1], mm[2], mm[0]]; }
+      const [v0, v1, v2] = v;
+      if (n === 1) { next.push([v0, mm[0]!, v2], [mm[0]!, v1, v2]); continue; }
+      if (mm[1] !== undefined) {               // edges (v0,v1) and (v1,v2)
+        next.push([v0, mm[0]!, v2], [mm[0]!, v1, mm[1]!], [mm[0]!, mm[1]!, v2]);
+      } else {                                 // edges (v0,v1) and (v2,v0)
+        next.push([v0, mm[0]!, mm[2]!], [mm[0]!, v1, v2], [mm[0]!, v2, mm[2]!]);
+      }
+    }
+    T = next;
+  }
+  return { pts: P, tris: T };
+}
+
+/**
+ * Emit one panel piece as a thin shell: outer face, inner face, and edge walls
+ * (outer contour + every hole), all mapped from (u, y) onto the curved perimeter.
+ */
+export function emitPiece(mb: MeshBuilder, per: Perimeter, piece: PanelPiece, thickness: number, arcDiv: number) {
+  const seg = piece.column.seg;
+  let outer = piece.outline.slice();
+  if (signedArea(outer) < 0) outer = outer.reverse();
+  const holes = piece.holes.map((h) => (signedArea(h) > 0 ? h.slice().reverse() : h));
+
+  const map = (u: number, y: number, off: number) => {
+    const p = evalPerimeter(per, u, seg);
+    return { x: p.x + p.nx * off, y, z: p.z + p.nz * off, nx: p.nx, nz: p.nz };
+  };
+
+  let all: Vec2[] = [...outer, ...holes.flat()];
+  let tris = THREE.ShapeUtils.triangulateShape(
+    outer.map(([u, y]) => new THREE.Vector2(u, y)),
+    holes.map((h) => h.map(([u, y]) => new THREE.Vector2(u, y))),
+  ).filter(([a, b, c]) => Math.abs(cross2(all[a], all[b], all[c])) > 1e-12);
+
+  if (seg.kind === 'arc') {
+    const r = refineByU(all, tris, (piece.column.u1 - piece.column.u0) / arcDiv);
+    all = r.pts; tris = r.tris;
+  }
+
+  for (const [off, sign] of [[0, 1], [-thickness, -1]] as const) {
+    const base = mb.pos.length / 3;
+    for (const [u, y] of all) {
+      const m = map(u, y, off);
+      mb.vertex(m.x, m.y, m.z, m.nx * sign, 0, m.nz * sign);
+    }
+    for (const [a, b, c] of tris) {
+      const ccw = cross2(all[a], all[b], all[c]) > 0;      // CCW in (u,y) faces outward
+      if (ccw === (sign > 0)) mb.tri(base + a, base + b, base + c);
+      else mb.tri(base + a, base + c, base + b);
+    }
+  }
+
+  if (thickness > 0) {
+    // side walls from the refined boundary (edges used by exactly one triangle) → watertight shell
+    // directed edges in CCW order: a boundary edge s→e has the material on its left
+    const count = new Map<string, [number, number, number]>();
+    for (const t of tris) {
+      const [a, b, c] = cross2(all[t[0]], all[t[1]], all[t[2]]) > 0 ? t : [t[0], t[2], t[1]];
+      for (const [i, j] of [[a, b], [b, c], [c, a]]) {
+        const k = i < j ? `${i}_${j}` : `${j}_${i}`;
+        const e = count.get(k);
+        if (e) e[2]++; else count.set(k, [i, j, 1]);
+      }
+    }
+    for (const [s, e, n] of count.values()) {
+      if (n !== 1) continue;
+      const a0 = map(all[s][0], all[s][1], 0), b0 = map(all[e][0], all[e][1], 0);
+      const a1 = map(all[s][0], all[s][1], -thickness), b1 = map(all[e][0], all[e][1], -thickness);
+      mb.quad(
+        new THREE.Vector3(a0.x, a0.y, a0.z), new THREE.Vector3(a1.x, a1.y, a1.z),
+        new THREE.Vector3(b1.x, b1.y, b1.z), new THREE.Vector3(b0.x, b0.y, b0.z),
+      );
+    }
+  }
+}
+
+function cross2(a: Vec2, b: Vec2, c: Vec2): number {
+  return (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+}
+
+/** One mesh per facade face so Rhino gets a clean layer per element. */
+export function buildSkin(cfg: BuildingConfig, layout: SkinLayout, mat: THREE.Material): THREE.Group {
+  const g = new THREE.Group();
+  g.name = 'Skin';
+  const byFace = new Map<FaceId, MeshBuilder>();
+  for (const piece of layout.pieces) {
+    const f = piece.column.face;
+    if (!byFace.has(f)) byFace.set(f, new MeshBuilder());
+    emitPiece(byFace.get(f)!, layout.perimeter, piece, cfg.skin.thickness, cfg.skin.cornerArcDivisions);
+  }
+  for (const [face, mb] of byFace) {
+    if (mb.empty) continue;
+    const m = new THREE.Mesh(mb.build(), mat);
+    m.name = `Skin_${face}`;
+    m.castShadow = true;
+    m.receiveShadow = true;
+    g.add(m);
+  }
+  return g;
+}

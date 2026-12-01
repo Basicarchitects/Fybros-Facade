@@ -1,0 +1,293 @@
+/**
+ * Single source of truth for the Fybros facade model.
+ *
+ * Frame: identical to the source OBJ (SketchUp export) converted to metres.
+ *   x  = across the short (signage) face        (OBJ X / 1000)
+ *   y  = up                                      (OBJ Y / 1000)
+ *   z  = along the long faces; front = -29.2     (OBJ Z / 1000)
+ * Keeping the OBJ frame means GLB/OBJ exports drop straight back onto the Rhino/SketchUp model.
+ *
+ * Every value is tagged in a comment:  M = measured from 1.12.obj,  A = assumed.
+ */
+
+export type Vec2 = [number, number];
+export type Vec3 = [number, number, number];
+
+/** A profile over the unrolled skin: u = arc length along the perimeter (m), y = height (m). */
+export type Profile = Vec2[];
+
+export type HoleType = 'A' | 'B' | 'C';
+export type FaceId =
+  | 'front' | 'cornerFR' | 'right' | 'cornerBR'
+  | 'back' | 'cornerBL' | 'left' | 'cornerFL';
+
+export interface HoleLayout {
+  /** hole diameter (m) */
+  d: number;
+  /** holes across one panel */
+  cols: number;
+  /** vertical hole pitch (m); rows per panel = round(panelHeight / pitch) */
+  pitch: number;
+}
+
+export interface FaceSpec {
+  id: FaceId;
+  /** number of panel columns on this perimeter segment */
+  cols: number;
+  holeType: HoleType;
+}
+
+export interface RoundedRect {
+  x0: number; x1: number; z0: number; z1: number;
+  /** corner radius; per-corner override [FL, FR, BR, BL] */
+  r: number | [number, number, number, number];
+}
+
+export type ViewId = 'master' | 'orbit' | 'elevFront' | 'elevRight' | 'elevBack' | 'elevLeft' | 'plan';
+export type StyleId = 'realistic' | 'diagram' | 'sketch';
+
+export type FieldMode = "directional" | "vertical" | "around" | "radial";
+export type Easing = "linear" | "smoothstep" | "easeIn" | "easeOut";
+
+/** F3 — graded aperture field over the skin. */
+export interface ApertureField {
+  graded: boolean;            // false = measured per-face hole types (baseline)
+  mode: FieldMode;
+  dMax: number;               // largest hole (m)
+  dMin: number;               // smallest hole (m)
+  invert: boolean;
+  easing: Easing;
+  steps: number;              // 0 = continuous
+  minLigament: number;        // solid metal between hole and panel edge / neighbour (m)
+  fill: number;               // target hole diameter / pitch
+  aroundPeakU: number;        // "around": u of the largest holes
+  radialCenter: Vec3;         // "radial": attractor point
+  radialRadius: number;
+  maxNeighbourDelta: number;  // acceptance: max relative Δd between neighbouring holes
+}
+
+export interface MaterialSpec {
+  name: string;          // exported material name
+  color: string;         // sRGB hex
+  roughness: number;
+  metalness: number;
+  opacity?: number;
+}
+
+export interface BuildingConfig {
+  meta: { name: string; units: 'm' };
+
+  skin: {
+    outline: RoundedRect;            // outer face of the skin
+    yBase: number;                   // bottom of row 1
+    rowHeights: number[];            // bottom → top
+    jointU: number;                  // vertical-joint gap between columns (along u)
+    jointV: number;                  // horizontal-joint gap between rows
+    thickness: number;               // panel thickness
+    cornerArcDivisions: number;      // tessellation of one curved corner panel
+    faces: FaceSpec[];               // perimeter order starting at the front-left tangent point
+    holes: Record<HoleType, HoleLayout>;
+    circleSegments: number;          // LOD for hole circles
+    showHoles: boolean;
+    apertures: ApertureField;
+    /** Zone B — lower edge of the skin over the ground floor / entrance */
+    bottomProfile: Profile;
+    /** Zone A — upper edge of the skin (setback notch) */
+    topProfile: Profile;
+  };
+
+  floors: {
+    /** slab plates [bottom, top] */
+    slabs: Vec2[];
+    slabOutline: RoundedRect;
+    /** downstand edge bands at the glass line [bottom, top] */
+    bands: Vec2[];
+    ceilings: Vec2[];
+    glassLine: RoundedRect;          // outer face of floor glazing
+    /** glazed storeys [bottom, top] */
+    glazing: Vec2[];
+    mullion: { width: number; depth: number; pitchLong: number; pitchShort: number; perCorner: number };
+    frameLine: RoundedRect;          // line the mullions/bands sit on
+  };
+
+  top: {
+    parapet: { outline: RoundedRect; y0: number; y1: number; thickness: number };
+    volume: { outline: RoundedRect; y0: number; y1: number };
+  };
+
+  ground: {
+    frame: RoundedRect;              // ground-floor frame line (columns + beams)
+    columnSize: number;
+    columnY: Vec2;
+    beamY: Vec2;
+    lobbyGlass: { z0: number; z1: number; y0: number; y1: number };
+  };
+
+  canopy: { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number };
+
+  signage: { x0: number; x1: number; y0: number; y1: number; zFace: number; depth: number; text: string };
+
+  site: {
+    ground: { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number };
+    plinth: { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number };
+    wallY: Vec2;
+    /** closed wall footprints in plan (x,z) */
+    walls: Vec2[][];
+  };
+
+  materials: Record<
+    'skin' | 'glass' | 'mullion' | 'slab' | 'slabEdge' | 'concrete' | 'wall' | 'ground' | 'canopy' | 'signage' | 'volume',
+    MaterialSpec
+  >;
+
+  camera: {
+    master: { position: Vec3; target: Vec3; fov: number; aspect: number; refImage: string };
+  };
+
+  /** north direction in plan (x,z unit vector); west = north rotated 90° (seen from above) */
+  north: Vec2;
+}
+
+/* -------------------------------------------------------------------------- */
+
+const FLOOR = 3.8;                                   // M  slab-to-slab
+const lvl = (k: number, a: number, b: number): Vec2 => [a + FLOOR * k, b + FLOOR * k];
+
+export const baselineConfig: BuildingConfig = {
+  meta: { name: 'Fybros Chennai — facade', units: 'm' },
+
+  skin: {
+    outline: { x0: 17.103, x1: 27.813, z0: -56.390, z1: -29.200, r: 2.425 },          // M
+    yBase: 3.522,                                                                     // M
+    rowHeights: [3.645, 3.645, 3.645, 3.645, 2.439, 2.798],                            // M
+    jointU: 0.050,                                                                    // M horizontal joint (pitch 1.244 − 1.194)
+    jointV: 0.0514,                                                                   // M vertical joint (5 joints close 3.522 → 23.596)
+    thickness: 0.003,                                                                 // A (3 mm sheet)
+    cornerArcDivisions: 9,                                                            // M (OBJ corner panels: 9 facets)
+    faces: [
+      { id: 'front',    cols: 5,  holeType: 'C' },                                    // M
+      { id: 'cornerFR', cols: 3,  holeType: 'B' },                                    // M
+      { id: 'right',    cols: 18, holeType: 'A' },                                    // M
+      { id: 'cornerBR', cols: 3,  holeType: 'B' },                                    // M
+      { id: 'back',     cols: 5,  holeType: 'C' },                                    // M
+      { id: 'cornerBL', cols: 3,  holeType: 'B' },                                    // M
+      { id: 'left',     cols: 18, holeType: 'B' },                                    // M
+      { id: 'cornerFL', cols: 3,  holeType: 'B' },                                    // M
+    ],
+    holes: {
+      A: { d: 1.0,  cols: 1, pitch: 3.645 / 3 },                                      // M Ø1000, 3 per tall panel
+      B: { d: 0.30, cols: 3, pitch: 3.645 / 9 },                                      // M Ø300, 3×9
+      C: { d: 0.15, cols: 6, pitch: 3.645 / 18 },                                     // M Ø150, 6×18
+    },
+    circleSegments: 24,                                                               // A (OBJ: 48 / 36; LOD)
+    showHoles: true,
+    apertures: {
+      graded: false,
+      mode: "directional",            // large at north, small at west (see north below)
+      dMax: 1.0,                      // M  north-face hole
+      dMin: 0.15,                     // M  west-face hole
+      invert: false,
+      easing: "smoothstep",
+      steps: 0,
+      minLigament: 0.04,
+      fill: 0.82,                     // M  ≈ measured A/B/C fill (0.84 / 0.75 / 0.79)
+      aroundPeakU: 20.84,             // centre of the north face
+      radialCenter: [27.8, 12, -42.8],
+      radialRadius: 30,
+      maxNeighbourDelta: 0.08,
+    },
+    // Zone B, measured from trimmed panel extents. Lines run at slope 1.027 (≈45.8°).
+    bottomProfile: [
+      [0.000, 3.522], [0.386, 3.522],      // front face, cut starts                   M
+      [5.881, 9.166],                      // reaches the front-right corner           M
+      [9.644, 9.166],                      // flat across the corner (3 pieces @ 9.166) M
+      [12.772, 5.957],                     // lintel start, right face                 M
+      [26.471, 5.957],                     // lintel end                               M
+      [28.842, 3.522],                     // back to row-1 base                       M
+      [71.636, 3.522],
+    ],
+    // Zone A, measured from trimmed panel extents.
+    topProfile: [
+      [0.000, 23.596], [20.018, 23.596],   // right face, full height                  M
+      [22.391, 20.798],                    // 50° slope down                           M
+      [23.327, 20.798], [23.327, 20.284],  // step at column 11/12                     M
+      [36.977, 20.284], [36.977, 20.798],  // back face, step                          M
+      [37.471, 20.798],
+      [39.374, 23.596],                    // 56° slope up, back face                  M
+      [71.636, 23.596],
+    ],
+  },
+
+  floors: {
+    slabs: [[2.970, 3.496], lvl(1, 3.346, 3.496), lvl(2, 3.346, 3.496), lvl(3, 3.346, 3.496), lvl(4, 3.346, 3.496)]
+      .map((s, i) => (i === 0 ? s : [s[0], s[0] + 0.15])) as Vec2[],                 // M (L1 526 mm, others 150 mm)
+    slabOutline: { x0: 17.153, x1: 27.763, z0: -56.340, z1: -29.250, r: 2.375 },      // M extents; r A = concentric with skin (2.425 − 0.05)
+    bands: [lvl(0, 3.346, 3.546), lvl(1, 3.346, 3.546), lvl(2, 3.346, 3.546), lvl(3, 3.346, 3.546)], // M
+    ceilings: [lvl(0, 6.080, 6.106), lvl(1, 6.080, 6.106), lvl(2, 6.080, 6.106), lvl(3, 6.080, 6.106)], // M
+    glassLine: { x0: 17.741, x1: 27.176, z0: -55.752, z1: -29.837, r: 1.362 },        // M
+    glazing: [lvl(0, 3.548, 7.119), lvl(1, 3.548, 7.119), lvl(2, 3.548, 7.119), lvl(3, 3.548, 7.119)], // M
+    mullion: { width: 0.025, depth: 0.075, pitchLong: 23.19 / 18, pitchShort: 6.71 / 6, perCorner: 2 }, // M (perCorner A)
+    frameLine: { x0: 17.703, x1: 27.213, z0: -55.790, z1: -29.800, r: 1.4 },          // M
+  },
+
+  top: {
+    parapet: { outline: { x0: 17.703, x1: 27.213, z0: -55.790, z1: -29.800, r: 1.4 }, y0: 18.546, y1: 20.371, thickness: 0.23 }, // M (thickness A)
+    volume: { outline: { x0: 17.501, x1: 23.106, z0: -53.566, z1: -29.597, r: [1.59, 0, 0, 0] }, y0: 18.746, y1: 23.596 },        // M
+  },
+
+  ground: {
+    frame: { x0: 17.703, x1: 27.213, z0: -55.790, z1: -29.800, r: 0 },               // M
+    columnSize: 0.30,                                                                 // M
+    columnY: [0.496, 2.970],                                                          // M
+    beamY: [2.970, 3.296],                                                            // M
+    lobbyGlass: { z0: -51.294, z1: -36.909, y0: 0.496, y1: 3.021 },                   // M
+  },
+
+  canopy: { x0: 27.213, x1: 30.213, z0: -48.549, z1: -39.424, y0: 4.771, y1: 4.971 }, // M
+
+  signage: { x0: 19.936, x1: 24.894, y0: 18.559, y1: 20.034, zFace: -29.200, depth: 0.05, text: 'fybros' }, // M (glyphs TODO: logo.svg)
+
+  site: {
+    ground: { x0: 1.747, x1: 47.780, z0: -77.593, z1: -2.053, y0: 0, y1: 0.496 },      // M
+    plinth: { x0: 17.103, x1: 27.813, z0: -56.390, z1: -29.200, y0: 0.296, y1: 0.496 }, // M
+    wallY: [0.346, 2.746],                                                            // M
+    walls: [
+      // U-shaped boundary wall (outer line then inner line), M
+      [
+        [14.104, -24.817], [14.021, -31.166], [13.983, -34.027], [13.932, -36.825], [13.886, -39.902],
+        [13.846, -42.730], [13.821, -45.533], [13.853, -48.550], [13.905, -51.291], [14.003, -55.796],
+        [14.104, -58.725], [18.032, -58.585], [21.968, -58.426], [23.926, -58.350], [27.000, -58.179],
+        [29.377, -58.071], [29.811, -53.277], [30.373, -47.523], [32.435, -24.644], [32.429, -24.023],
+        [32.191, -24.033], [32.201, -24.263], [32.205, -24.634], [30.144, -47.502], [29.582, -53.256],
+        [29.166, -57.850], [26.988, -57.949], [23.915, -58.120], [21.959, -58.196], [18.024, -58.355],
+        [14.325, -58.487], [14.233, -55.790], [14.135, -51.286], [14.083, -48.547], [14.051, -45.532],
+        [14.076, -42.732], [14.116, -39.906], [14.162, -36.829], [14.213, -34.031], [14.251, -31.169],
+        [14.331, -25.037], [14.321, -24.807],
+      ],
+      // front wall, M
+      [[16.908, -24.695], [27.696, -24.228], [27.706, -24.458], [16.918, -24.925]],
+    ],
+  },
+
+  materials: {
+    skin:     { name: 'Skin_Aluminium_Orange', color: '#ffa16f', roughness: 0.55, metalness: 0.3 },  // M Kd; PBR A
+    glass:    { name: 'Glass_Grey',           color: '#868b90', roughness: 0.05, metalness: 0.0, opacity: 0.8 },     // tuned to ref ΔE
+    mullion:  { name: 'Mullion_Black',        color: '#15171a', roughness: 0.4,  metalness: 0.6 },
+    slab:     { name: 'Slab_Concrete',        color: '#c8c8cb', roughness: 0.8,  metalness: 0.0 },   // M Kd
+    slabEdge: { name: 'Slab_Edge_White',      color: '#f2f2f0', roughness: 0.9,  metalness: 0.0 },
+    concrete: { name: 'Concrete_Polished',    color: '#c8c8cb', roughness: 0.6,  metalness: 0.0 },   // M Kd
+    wall:     { name: 'Concrete_Form',        color: '#a7aaa8', roughness: 0.9,  metalness: 0.0 },   // M Kd
+    ground:   { name: 'Ground',               color: '#838383', roughness: 1.0,  metalness: 0.0 },   // sampled (SketchUp FrontColor as displayed)
+    canopy:   { name: 'Canopy',               color: '#868686', roughness: 0.8,  metalness: 0.0 },   // M FrontColor as displayed (sampled)
+    signage:  { name: 'Signage_Red',          color: '#e00000', roughness: 0.2,  metalness: 0.1 },   // M Kd
+    volume:   { name: 'Roof_Volume',          color: '#c8c8cb', roughness: 0.8,  metalness: 0.0 },
+  },
+
+  camera: {
+    // solved from 2D↔3D correspondences on public/ref/master.png (tools/solve_camera.mjs)
+    // rms reprojection error 9.8 px over 12 points (P1)
+    master: { position: [72.15, 19.117, 0.737], target: [41.755, 14.923, -24.926], fov: 27.01, aspect: 991 / 750, refImage: 'ref/master.png' },
+  },
+
+  north: [1, 0],                                                                      // user: face with the largest holes (x = 27.813) is north → west = −z (back face)
+};
