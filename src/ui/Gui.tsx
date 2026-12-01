@@ -40,7 +40,7 @@ export const params: Param[] = [
   P('Curves', 'u1A', 'curves.zoneA.u1', { min: 30, max: 50, step: 0.1, label: 'Zone A end u' }),
   P('Curves', 'shapeB', 'curves.zoneB.shape', { options: shapes, label: 'Zone B shape' }),
   P('Curves', 'ampB', 'curves.zoneB.amp', { min: 1, max: 10, step: 0.05, label: 'Zone B height' }),
-  P('Curves', 'u0B', 'curves.zoneB.u0', { min: -2, max: 8, step: 0.1, label: 'Zone B start u' }),
+  P('Curves', 'u0B', 'curves.zoneB.u0', { min: -4, max: 8, step: 0.1, label: 'Zone B start u' }),
   P('Curves', 'u1B', 'curves.zoneB.u1', { min: 15, max: 35, step: 0.1, label: 'Zone B end u' }),
   P('Curves', 'minRadius', 'curves.minRadius', { min: 0.5, max: 10, step: 0.1, label: 'min radius' }),
   P('Curves', 'comb', 'curves.comb', { label: 'curvature comb' }),

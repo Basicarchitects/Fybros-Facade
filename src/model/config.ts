@@ -368,7 +368,7 @@ export const baselineConfig: BuildingConfig = {
     enabled: false,
     // extents = the measured trim zones (tangent points of the baseline profiles)
     zoneA: { u0: 20.018, u1: 39.374, base: 23.596, amp: -3.312, shape: 'swoop' },   // M extents/depth
-    zoneB: { u0: 0.386, u1: 28.842, base: 3.522, amp: 5.644, shape: 'swoop' },     // M extents/height
+    zoneB: { u0: -2.5, u1: 28.842, base: 3.522, amp: 5.644, shape: 'swoop' },     // M height/end; start A: −2.5 (inside the FL corner) opens more of the east face
     minRadius: 2.0,                                                                      // A
     edgeBand: 0.6,                                                                       // M skin → glass line cavity
     comb: false,

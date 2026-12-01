@@ -24,15 +24,18 @@ export function shapeAt(z: CurveZone, s: number): number {
 
 /** Zone as a dense (u, y) polyline over the whole perimeter. */
 export function zoneProfile(z: CurveZone, perimeter: number, step = 0.05): Profile {
-  const p: Profile = [[0, z.base]];
-  if (z.u0 > 0) p.push([z.u0, z.base]);
+  // a zone may start before u = 0 (wraps into the front-left corner at the end of the perimeter)
+  const y = (u: number) => z.base + z.amp * shapeAt(z, (u - z.u0) / (z.u1 - z.u0));
+  const pts: Profile = [];
   const n = Math.max(8, Math.ceil((z.u1 - z.u0) / step));
-  for (let i = 1; i < n; i++) {
+  for (let i = 0; i <= n; i++) {
     const u = z.u0 + ((z.u1 - z.u0) * i) / n;
-    p.push([u, z.base + z.amp * shapeAt(z, (u - z.u0) / (z.u1 - z.u0))]);
+    pts.push([u < 0 ? u + perimeter : u, y(u)]);
   }
-  p.push([z.u1, z.base], [perimeter, z.base]);
-  return p;
+  if (z.u0 < 0) { pts.push([0, y(0)], [perimeter, y(0)]); }
+  else { pts.push([0, z.base], [perimeter, z.base]); }
+  pts.sort((a, b) => a[0] - b[0]);
+  return pts;
 }
 
 export interface CurveStats { minRadius: number; joinCurvature: [number, number]; radiusOk: boolean }

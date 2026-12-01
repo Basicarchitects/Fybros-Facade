@@ -67,6 +67,7 @@ export function segAt(per: Perimeter, u: number): PerimSeg {
 
 /** Plan point + outward normal at u. `hint` pins evaluation to a segment (avoids ambiguity at joins). */
 export function evalPerimeter(per: Perimeter, u: number, hint?: PerimSeg): PerimPoint {
+  if (!hint) u = ((u % per.length) + per.length) % per.length;           // wrap (zones may start before u = 0)
   const s = hint ?? segAt(per, u);
   const t = u - s.u0;
   if (s.kind === 'line') {
