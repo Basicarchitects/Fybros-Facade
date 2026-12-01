@@ -206,6 +206,9 @@ export function App() {
   const cfg = useMemo(() => { const [p, o] = JSON.parse(cfgKey); return resolveConfig(p, o); }, [cfgKey]);
   const built = useMemo(() => buildBuilding(cfg, state.style), [cfg, state.style]);
   useGui(state, setState, built);
+  // side panel width: drag its left edge; remembered per browser
+  const [panelW, setPanelW] = useState(() => { try { return +(localStorage.getItem('panelW') ?? 0) || 340; } catch { return 340; } });
+  useEffect(() => { try { localStorage.setItem('panelW', String(Math.round(panelW))); } catch { /* ignore */ } }, [panelW]);
 
   // master view is letterboxed to the reference image aspect so the overlay registers 1:1
   const [win, setWin] = useState({ w: innerWidth, h: innerHeight });
@@ -222,7 +225,21 @@ export function App() {
 
   return (
     <div className="stage">
-      <Leva hidden={widget} collapsed={false} titleBar={{ title: 'Fybros facade' }} />
+      <Leva hidden={widget} collapsed={false} titleBar={{ title: 'Fybros facade' }}
+        theme={{ sizes: { rootWidth: `${panelW}px`, controlWidth: `${Math.round(panelW * 0.5)}px` } }} />
+      {!widget && (
+        <div
+          title="drag to resize panel"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            const move = (ev: PointerEvent) => setPanelW(Math.min(Math.max(innerWidth - ev.clientX - 10, 240), innerWidth * 0.8));
+            const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
+            addEventListener('pointermove', move); addEventListener('pointerup', up);
+          }}
+          style={{ position: 'fixed', top: 10, right: panelW + 6, width: 8, height: 'calc(100vh - 20px)', cursor: 'ew-resize',
+            zIndex: 1001, background: 'linear-gradient(90deg, transparent 3px, rgba(0,0,0,0.25) 3px, rgba(0,0,0,0.25) 5px, transparent 5px)' }}
+        />
+      )}
       <div className="viewport" style={{ width: box.w, height: box.h }}>
         <Canvas
           dpr={widget ? 1 : [1, 2]}

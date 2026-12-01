@@ -6,57 +6,66 @@ import type { BuildingConfig } from '../model/config';
 import type { BuildResult } from '../geometry/buildBuilding';
 
 /** A config-bound GUI parameter: path into BuildingConfig + leva schema. */
-type Param = { key: string; path: string[]; folder: string; schema: Record<string, unknown> };
+type Param = { key: string; path: string[]; folder: string; schema: Record<string, unknown>; mm?: boolean };
 
 const P = (folder: string, key: string, path: string, schema: Record<string, unknown> = {}): Param =>
   ({ key, path: path.split('.'), folder, schema });
+/** length parameter: config stays in metres, the panel shows and edits millimetres */
+const M = (folder: string, key: string, path: string, schema: Record<string, unknown> = {}): Param => {
+  const sc = { ...schema };
+  for (const k of ['min', 'max', 'step'] as const) if (typeof sc[k] === 'number') sc[k] = Math.round((sc[k] as number) * 1000);
+  sc.label = `${(sc.label as string) ?? key} (mm)`;
+  return { key, path: path.split('.'), folder, schema: sc, mm: true };
+};
+const toMM = (v: unknown): unknown => Array.isArray(v) ? v.map(toMM) : typeof v === 'number' ? Math.round(v * 1000) : v;
+const fromMM = (v: unknown): unknown => Array.isArray(v) ? v.map(fromMM) : typeof v === 'number' ? v / 1000 : v;
 
 const shapes = { 'Soft arch': 'softArch', 'Asymmetric swoop': 'swoop', Wave: 'wave' };
 
 export const params: Param[] = [
   P('Skin', 'showHoles', 'skin.showHoles', { label: 'holes' }),
   P('Skin', 'circleSegments', 'skin.circleSegments', { min: 8, max: 48, step: 4, label: 'circle segs (LOD)' }),
-  P('Skin', 'thickness', 'skin.thickness', { min: 0, max: 0.1, step: 0.005 }),
+  M('Skin', 'thickness', 'skin.thickness', { min: 0, max: 0.1, step: 0.005 }),
   P('Apertures', 'graded', 'skin.apertures.graded'),
   P('Apertures', 'mode', 'skin.apertures.mode', { options: { 'North bloom': 'bloom', 'North → West': 'directional', Vertical: 'vertical', 'Around perimeter': 'around', Radial: 'radial' } }),
   P('Apertures', 'layout', 'skin.apertures.layout', { options: { 'Uniform grid (seamless)': 'uniform', 'Adaptive density': 'adaptive' } }),
   P('Apertures', 'holesAcross', 'skin.apertures.holesAcross', { min: 1, max: 6, step: 1, label: 'holes across panel' }),
   P('Apertures', 'rowDensity', 'skin.apertures.rowDensity', { min: 0.5, max: 3, step: 0.1, label: 'row density' }),
   P('Apertures', 'interp', 'skin.apertures.interp', { options: { Geometric: 'geometric', Linear: 'linear' }, label: 'size interp' }),
-  P('Apertures', 'bloomU', 'skin.apertures.bloomCenter', { label: 'bloom centre (u, y)' }),
-  P('Apertures', 'bloomS', 'skin.apertures.bloomCenterS', { min: 45, max: 68, step: 0.1, label: 'S bloom centre u' }),
-  P('Apertures', 'bloomR', 'skin.apertures.bloomRadius', { label: 'bloom radius (u, y)' }),
+  M('Apertures', 'bloomU', 'skin.apertures.bloomCenter', { label: 'bloom centre (u, y)' }),
+  M('Apertures', 'bloomS', 'skin.apertures.bloomCenterS', { min: 45, max: 68, step: 0.1, label: 'S bloom centre u' }),
+  M('Apertures', 'bloomR', 'skin.apertures.bloomRadius', { label: 'bloom radius (u, y)' }),
   P('Apertures', 'bloomMirror', 'skin.apertures.bloomMirror', { label: 'mirror (S blooms too)' }),
   P('Apertures', 'bloomMirrorGain', 'skin.apertures.bloomMirrorGain', { min: 0, max: 1, step: 0.05, label: 'S bloom strength' }),
   P('Apertures', 'bloomCore', 'skin.apertures.bloomCore', { min: 0, max: 0.8, step: 0.05, label: 'bloom core' }),
-  P('Apertures', 'dMax', 'skin.apertures.dMax', { min: 0.05, max: 1.1, step: 0.01, label: 'd max (m)' }),
-  P('Apertures', 'dMin', 'skin.apertures.dMin', { min: 0.05, max: 1.1, step: 0.01, label: 'd min (m)' }),
+  M('Apertures', 'dMax', 'skin.apertures.dMax', { min: 0.05, max: 1.1, step: 0.01, label: 'd max' }),
+  M('Apertures', 'dMin', 'skin.apertures.dMin', { min: 0.05, max: 1.1, step: 0.01, label: 'd min' }),
   P('Apertures', 'invert', 'skin.apertures.invert'),
   P('Apertures', 'easing', 'skin.apertures.easing', { options: ['linear', 'smoothstep', 'easeIn', 'easeOut'] }),
   P('Apertures', 'steps', 'skin.apertures.steps', { min: 0, max: 12, step: 1, label: 'steps (0=cont.)' }),
-  P('Apertures', 'minLigament', 'skin.apertures.minLigament', { min: 0.01, max: 0.15, step: 0.005, label: 'min ligament' }),
+  M('Apertures', 'minLigament', 'skin.apertures.minLigament', { min: 0.01, max: 0.15, step: 0.005, label: 'min ligament' }),
   P('Apertures', 'fill', 'skin.apertures.fill', { min: 0.4, max: 0.9, step: 0.01, label: 'fill d/pitch' }),
   P('Curves', 'curved', 'curves.enabled', { label: 'curved zones' }),
   P('Curves', 'shapeA', 'curves.zoneA.shape', { options: shapes, label: 'Zone A shape' }),
-  P('Curves', 'ampA', 'curves.zoneA.amp', { min: -6, max: -0.5, step: 0.05, label: 'Zone A depth' }),
-  P('Curves', 'u0A', 'curves.zoneA.u0', { min: 10, max: 30, step: 0.1, label: 'Zone A start u' }),
-  P('Curves', 'u1A', 'curves.zoneA.u1', { min: 30, max: 50, step: 0.1, label: 'Zone A end u' }),
+  M('Curves', 'ampA', 'curves.zoneA.amp', { min: -6, max: -0.5, step: 0.05, label: 'Zone A depth' }),
+  M('Curves', 'u0A', 'curves.zoneA.u0', { min: 10, max: 30, step: 0.1, label: 'Zone A start u' }),
+  M('Curves', 'u1A', 'curves.zoneA.u1', { min: 30, max: 50, step: 0.1, label: 'Zone A end u' }),
   P('Curves', 'shapeB', 'curves.zoneB.shape', { options: shapes, label: 'Zone B shape' }),
-  P('Curves', 'ampB', 'curves.zoneB.amp', { min: 1, max: 10, step: 0.05, label: 'Zone B height' }),
-  P('Curves', 'u0B', 'curves.zoneB.u0', { min: -4, max: 8, step: 0.1, label: 'Zone B start u' }),
-  P('Curves', 'u1B', 'curves.zoneB.u1', { min: 15, max: 35, step: 0.1, label: 'Zone B end u' }),
-  P('Curves', 'minRadius', 'curves.minRadius', { min: 0.5, max: 10, step: 0.1, label: 'min radius' }),
+  M('Curves', 'ampB', 'curves.zoneB.amp', { min: 1, max: 10, step: 0.05, label: 'Zone B height' }),
+  M('Curves', 'u0B', 'curves.zoneB.u0', { min: -4, max: 8, step: 0.1, label: 'Zone B start u' }),
+  M('Curves', 'u1B', 'curves.zoneB.u1', { min: 15, max: 35, step: 0.1, label: 'Zone B end u' }),
+  M('Curves', 'minRadius', 'curves.minRadius', { min: 0.5, max: 10, step: 0.1, label: 'min radius' }),
   P('Curves', 'comb', 'curves.comb', { label: 'curvature comb' }),
   P('Curves', 'combScale', 'curves.combScale', { min: 1, max: 100, step: 1, label: 'comb scale' }),
   P('Canopy', 'canopyOn', 'canopyBlend.enabled', { label: 'blend into skin' }),
-  P('Canopy', 'projection', 'canopyBlend.projection', { min: 1, max: 5, step: 0.05 }),
-  P('Canopy', 'cu0', 'canopyBlend.u0', { min: 10, max: 25, step: 0.1, label: 'start u' }),
-  P('Canopy', 'cu1', 'canopyBlend.u1', { min: 18, max: 32, step: 0.1, label: 'end u' }),
-  P('Canopy', 'bendRadius', 'canopyBlend.bendRadius', { min: 0.2, max: 2.5, step: 0.05, label: 'bend radius' }),
+  M('Canopy', 'projection', 'canopyBlend.projection', { min: 1, max: 5, step: 0.05 }),
+  M('Canopy', 'cu0', 'canopyBlend.u0', { min: 10, max: 25, step: 0.1, label: 'start u' }),
+  M('Canopy', 'cu1', 'canopyBlend.u1', { min: 18, max: 32, step: 0.1, label: 'end u' }),
+  M('Canopy', 'bendRadius', 'canopyBlend.bendRadius', { min: 0.2, max: 2.5, step: 0.05, label: 'bend radius' }),
   P('Canopy', 'deckMode', 'canopyBlend.deckMode', { options: { 'Follow Zone B edge': 'follow', 'Level deck': 'level' }, label: 'deck' }),
-  P('Canopy', 'deckY', 'canopyBlend.deckY', { min: 3, max: 6, step: 0.05, label: 'deck height' }),
+  M('Canopy', 'deckY', 'canopyBlend.deckY', { min: 3, max: 6, step: 0.05, label: 'deck height' }),
   P('Canopy', 'droop', 'canopyBlend.droop', { min: 0, max: 1, step: 0.01 }),
-  P('Canopy', 'edgeThickness', 'canopyBlend.edgeThickness', { min: 0, max: 0.5, step: 0.01, label: 'edge thickness' }),
+  M('Canopy', 'edgeThickness', 'canopyBlend.edgeThickness', { min: 0, max: 0.5, step: 0.01, label: 'edge thickness' }),
   P('Canopy', 'endShape', 'canopyBlend.endShape', { options: ['rounded', 'straight'], label: 'end shape' }),
   P('Canopy', 'support', 'canopyBlend.support', { options: ['cantilever', 'columns'] }),
   P('Canopy', 'openness', 'canopyBlend.openness', { min: 0, max: 1, step: 0.05, label: 'openness at tip' }),
@@ -64,7 +73,7 @@ export const params: Param[] = [
 ];
 
 const get = (o: unknown, path: string[]) => path.reduce((a: any, k) => a?.[k], o);       // eslint-disable-line @typescript-eslint/no-explicit-any
-const valuesOf = (c: BuildingConfig) => Object.fromEntries(params.map((p) => [p.key, get(c, p.path)]));
+const valuesOf = (c: BuildingConfig) => Object.fromEntries(params.map((p) => [p.key, p.mm ? toMM(get(c, p.path)) : get(c, p.path)]));
 
 function setPath(o: Record<string, unknown>, path: string[], v: unknown) {
   let cur = o;
@@ -123,7 +132,7 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
     const base = valuesOf(resolveConfig(v.Preset as PresetId, {}));
     const overrides: Record<string, unknown> = {};
     const vv = v as Record<string, unknown>;
-    for (const p of params) if (vv[p.key] !== base[p.key]) setPath(overrides, p.path, vv[p.key]);
+    for (const p of params) if (JSON.stringify(vv[p.key]) !== JSON.stringify(base[p.key])) setPath(overrides, p.path, p.mm ? fromMM(vv[p.key]) : vv[p.key]);
     onChange({
       ...state,
       preset: v.Preset as AppState['preset'],
@@ -148,7 +157,7 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
       editable: false,
     },
     curves: {
-      value: c ? `A Rmin ${c.A.minRadius} m ${c.A.radiusOk ? 'OK' : 'LOW'} · B Rmin ${c.B.minRadius} m ${c.B.radiusOk ? 'OK' : 'LOW'} · κ@joins≈0` : 'off',
+      value: c ? `A Rmin ${Math.round(c.A.minRadius * 1000)} mm ${c.A.radiusOk ? 'OK' : 'LOW'} · B Rmin ${Math.round(c.B.minRadius * 1000)} mm ${c.B.radiusOk ? 'OK' : 'LOW'} · κ@joins≈0` : 'off',
       editable: false,
     },
   }, [built]);
