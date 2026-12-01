@@ -62,6 +62,7 @@ export interface ApertureField {
   bloomCenter: Vec2;          // bloom: (u, y) of the largest holes
   bloomRadius: Vec2;          // bloom: falloff radii along u and y (m)
   bloomCore: number;          // bloom: fraction of the radius held at full size
+  bloomCenterS?: number;     // bloom: u of the south (mirrored) centre; default = north centre + L/2
   bloomMirrorGain?: number;   // bloom: strength of the mirrored (south) bloom, 1 = same as north
   bloomMirror: boolean;       // bloom: second centre half the perimeter away (north + south large, east + west small)
   dMax: number;               // largest hole (m)
@@ -242,15 +243,16 @@ export const baselineConfig: BuildingConfig = {
       mode: "bloom",                  // user: north + south large, east + west small
       layout: "uniform",
       holesAcross: 1,                 // one continuous grid on every face (a density switch reads as a hard break)
-      rowDensity: 1.3,                // rows per panel ×1.3 → 4 holes up a 3.6 m panel (more holes, still large on N/S)
+      rowDensity: 1.0,                // square cells: 1 × 3 holes on a 3.6 m panel, so a 1 m hole fits with its ligament
       interp: "geometric",
-      bloomCenter: [20.84, 11.0],     // north-face centre, lower-middle height
+      bloomCenter: [19.84, 11.0],     // N bloom 1 m toward east → west is the furthest face (smallest holes)
       bloomRadius: [18.5, 30.0],      // east/west face centres (17.9 m round the perimeter) reach the small end
-      bloomCore: 0.1,
+      bloomCore: 0.0,
       bloomMirror: true,              // second bloom on the south face
+      bloomCenterS: 57.66,            // S bloom also 1 m toward east (S centre 56.66)
       bloomMirrorGain: 0.9,           // user: N slightly larger than S
-      dMax: 1.0,                      // M north-face hole
-      dMin: 0.33,                     // E + W fine (≈ 0.27 after the grid fit), ratio kept low for an even blend
+      dMax: 1.033,                    // user: north holes 1 m (the field peak falls between cells → largest built hole = 1.00 m)
+      dMin: 0.30,                     // user: smallest (west) holes 300 mm
       invert: false,
       easing: "linear",               // linear on a geometric size scale = the most even blend (smoothstep steepens the mid-band)
       steps: 0,

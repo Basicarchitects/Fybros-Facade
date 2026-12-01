@@ -49,7 +49,7 @@ export function makeField(cfg: BuildingConfig, layout: SkinLayout) {
         t = tAt(a.bloomCenter[0]);
         if (a.bloomMirror) {                                                             // opposite face blooms too,
           const g = a.bloomMirrorGain ?? 1;                                              // a little weaker (S < N)
-          t = Math.min(t, 1 - g * (1 - tAt(a.bloomCenter[0] + L / 2)));
+          t = Math.min(t, 1 - g * (1 - tAt(a.bloomCenterS ?? a.bloomCenter[0] + L / 2)));
         }
         break;
       }

@@ -24,6 +24,7 @@ export const params: Param[] = [
   P('Apertures', 'rowDensity', 'skin.apertures.rowDensity', { min: 0.5, max: 3, step: 0.1, label: 'row density' }),
   P('Apertures', 'interp', 'skin.apertures.interp', { options: { Geometric: 'geometric', Linear: 'linear' }, label: 'size interp' }),
   P('Apertures', 'bloomU', 'skin.apertures.bloomCenter', { label: 'bloom centre (u, y)' }),
+  P('Apertures', 'bloomS', 'skin.apertures.bloomCenterS', { min: 45, max: 68, step: 0.1, label: 'S bloom centre u' }),
   P('Apertures', 'bloomR', 'skin.apertures.bloomRadius', { label: 'bloom radius (u, y)' }),
   P('Apertures', 'bloomMirror', 'skin.apertures.bloomMirror', { label: 'mirror (S blooms too)' }),
   P('Apertures', 'bloomMirrorGain', 'skin.apertures.bloomMirrorGain', { min: 0, max: 1, step: 0.05, label: 'S bloom strength' }),
