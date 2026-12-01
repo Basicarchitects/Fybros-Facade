@@ -128,6 +128,14 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.Preset]);
 
+  // the environment only exists in the realistic style: ticking it switches the style over
+  const lastEnv = useRef(state.environment);
+  useEffect(() => {
+    if (v.environment && !lastEnv.current && v.style !== 'realistic') set({ style: 'realistic' } as never);
+    lastEnv.current = v.environment as boolean;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.environment]);
+
   useEffect(() => {
     if (!ready.current) { ready.current = true; return; }
     const base = valuesOf(resolveConfig(v.Preset as PresetId, {}));

@@ -23,7 +23,7 @@ export interface AppState {
 export const defaultState: AppState = {
   preset: 'baseline',
   view: 'master',
-  style: 'sketch',
+  style: 'realistic',
   layers: { site: true, massing: true, glazing: true, skin: true, canopy: true, signage: true },
   compare: false,
   refOpacity: 0.5,
