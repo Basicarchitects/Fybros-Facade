@@ -134,10 +134,10 @@ function Lights({ style }: { style: AppState['style'] }) {
   if (style === 'diagram') return null;
   return (
     <>
-      <hemisphereLight args={[0xffffff, 0x8a8a8a, style === 'sketch' ? 1.6 : 0.6]} />
+      <hemisphereLight args={[0xffffff, 0x8a8a8a, style === 'sketch' ? 1.6 : 0.15]} />
       <directionalLight
         position={[60, 80, 10]}
-        intensity={style === 'sketch' ? 1.4 : 2.5}
+        intensity={style === 'sketch' ? 1.4 : 1.8}
         castShadow={style === 'realistic'}
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-40} shadow-camera-right={40} shadow-camera-top={40} shadow-camera-bottom={-40}
@@ -183,7 +183,7 @@ export function App() {
           <CameraRig view={state.view} cfg={cfg} />
           <Lights style={state.style} />
           <Scene state={state} built={built} />
-          {state.style === 'realistic' && <Environment files="env/sky_1k.hdr" />}
+          {state.style === 'realistic' && <Environment files="env/sky_1k.hdr" environmentIntensity={0.45} />}
         </Canvas>
         {state.compare && lock && <CompareOverlay src={cfg.camera.master.refImage} opacity={state.refOpacity} />}
       </div>

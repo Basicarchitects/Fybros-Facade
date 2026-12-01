@@ -165,7 +165,7 @@ export function distToLoop(x: number, y: number, p: Vec2[]): number {
  * (decided per edge, shared by both neighbours → no T-junctions), until none remain.
  * Used on curved panels so every triangle spans at most one arc division.
  */
-export function refineByU(pts: Vec2[], tris: number[][], du: number, maxPasses = 10): { pts: Vec2[]; tris: number[][] } {
+export function refineByU(pts: Vec2[], tris: number[][], du: number, maxPasses = 10, dv = Infinity): { pts: Vec2[]; tris: number[][] } {
   const P = pts.slice();
   let T = tris.map((t) => t.slice());
   const key = (a: number, b: number) => (a < b ? `${a}_${b}` : `${b}_${a}`);
@@ -173,7 +173,7 @@ export function refineByU(pts: Vec2[], tris: number[][], du: number, maxPasses =
     const mid = new Map<string, number>();
     for (const [a, b, c] of T) {
       for (const [i, j] of [[a, b], [b, c], [c, a]]) {
-        if (Math.abs(P[i][0] - P[j][0]) > du * 1.0001 && !mid.has(key(i, j))) {
+        if ((Math.abs(P[i][0] - P[j][0]) > du * 1.0001 || Math.abs(P[i][1] - P[j][1]) > dv * 1.0001) && !mid.has(key(i, j))) {
           P.push([(P[i][0] + P[j][0]) / 2, (P[i][1] + P[j][1]) / 2]);
           mid.set(key(i, j), P.length - 1);
         }
@@ -211,16 +211,22 @@ export function refineByU(pts: Vec2[], tris: number[][], du: number, maxPasses =
  * Emit one panel piece as a thin shell: outer face, inner face, and edge walls
  * (outer contour + every hole), all mapped from (u, y) onto the curved perimeter.
  */
-export function emitPiece(mb: MeshBuilder, per: Perimeter, piece: PanelPiece, thickness: number, arcDiv: number) {
+export type SurfaceMap = (u: number, v: number, off: number) => { x: number; y: number; z: number; nx: number; ny: number; nz: number };
+
+/** `mapper` overrides the default wall mapping (used by the canopy ribbon); `dv` refines along the 2nd coordinate. */
+export function emitPiece(
+  mb: MeshBuilder, per: Perimeter, piece: PanelPiece, thickness: number, arcDiv: number,
+  mapper?: SurfaceMap, dv = Infinity,
+) {
   const seg = piece.column.seg;
   let outer = piece.outline.slice();
   if (signedArea(outer) < 0) outer = outer.reverse();
   const holes = piece.holes.map((h) => (signedArea(h) > 0 ? h.slice().reverse() : h));
 
-  const map = (u: number, y: number, off: number) => {
+  const map: SurfaceMap = mapper ?? ((u, y, off) => {
     const p = evalPerimeter(per, u, seg);
-    return { x: p.x + p.nx * off, y, z: p.z + p.nz * off, nx: p.nx, nz: p.nz };
-  };
+    return { x: p.x + p.nx * off, y, z: p.z + p.nz * off, nx: p.nx, ny: 0, nz: p.nz };
+  });
 
   let all: Vec2[] = [...outer, ...holes.flat()];
   let tris = THREE.ShapeUtils.triangulateShape(
@@ -228,8 +234,9 @@ export function emitPiece(mb: MeshBuilder, per: Perimeter, piece: PanelPiece, th
     holes.map((h) => h.map(([u, y]) => new THREE.Vector2(u, y))),
   ).filter(([a, b, c]) => Math.abs(cross2(all[a], all[b], all[c])) > 1e-12);
 
-  if (seg.kind === 'arc') {
-    const r = refineByU(all, tris, (piece.column.u1 - piece.column.u0) / arcDiv);
+  if (seg.kind === 'arc' || dv < Infinity) {
+    const du = seg.kind === 'arc' ? (piece.column.u1 - piece.column.u0) / arcDiv : Infinity;
+    const r = refineByU(all, tris, du, 10, dv);
     all = r.pts; tris = r.tris;
   }
 
@@ -237,7 +244,7 @@ export function emitPiece(mb: MeshBuilder, per: Perimeter, piece: PanelPiece, th
     const base = mb.pos.length / 3;
     for (const [u, y] of all) {
       const m = map(u, y, off);
-      mb.vertex(m.x, m.y, m.z, m.nx * sign, 0, m.nz * sign);
+      mb.vertex(m.x, m.y, m.z, m.nx * sign, m.ny * sign, m.nz * sign);
     }
     for (const [a, b, c] of tris) {
       const ccw = cross2(all[a], all[b], all[c]) > 0;      // CCW in (u,y) faces outward

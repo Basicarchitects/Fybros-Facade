@@ -38,6 +38,19 @@ export const params: Param[] = [
   P('Curves', 'minRadius', 'curves.minRadius', { min: 0.5, max: 10, step: 0.1, label: 'min radius' }),
   P('Curves', 'comb', 'curves.comb', { label: 'curvature comb' }),
   P('Curves', 'combScale', 'curves.combScale', { min: 1, max: 100, step: 1, label: 'comb scale' }),
+  P('Canopy', 'canopyOn', 'canopyBlend.enabled', { label: 'blend into skin' }),
+  P('Canopy', 'projection', 'canopyBlend.projection', { min: 1, max: 5, step: 0.05 }),
+  P('Canopy', 'cu0', 'canopyBlend.u0', { min: 10, max: 25, step: 0.1, label: 'start u' }),
+  P('Canopy', 'cu1', 'canopyBlend.u1', { min: 18, max: 32, step: 0.1, label: 'end u' }),
+  P('Canopy', 'bendRadius', 'canopyBlend.bendRadius', { min: 0.2, max: 2.5, step: 0.05, label: 'bend radius' }),
+  P('Canopy', 'deckMode', 'canopyBlend.deckMode', { options: { 'Follow Zone B edge': 'follow', 'Level deck': 'level' }, label: 'deck' }),
+  P('Canopy', 'deckY', 'canopyBlend.deckY', { min: 3, max: 6, step: 0.05, label: 'deck height' }),
+  P('Canopy', 'droop', 'canopyBlend.droop', { min: 0, max: 1, step: 0.01 }),
+  P('Canopy', 'edgeThickness', 'canopyBlend.edgeThickness', { min: 0, max: 0.5, step: 0.01, label: 'edge thickness' }),
+  P('Canopy', 'endShape', 'canopyBlend.endShape', { options: ['rounded', 'straight'], label: 'end shape' }),
+  P('Canopy', 'support', 'canopyBlend.support', { options: ['cantilever', 'columns'] }),
+  P('Canopy', 'openness', 'canopyBlend.openness', { min: 0, max: 1, step: 0.05, label: 'openness at tip' }),
+  P('Canopy', 'canopyGlass', 'canopyBlend.glass', { label: 'glass under' }),
 ];
 
 const get = (o: unknown, path: string[]) => path.reduce((a: any, k) => a?.[k], o);       // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -76,6 +89,7 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
     Skin: folder(folders.Skin as never, { collapsed: true }),
     Apertures: folder(folders.Apertures as never),
     Curves: folder(folders.Curves as never),
+    Canopy: folder(folders.Canopy as never),
     'copy link': button(() => navigator.clipboard?.writeText(location.href)),
   }));
 

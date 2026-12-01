@@ -136,6 +136,24 @@ export interface BuildingConfig {
 
   canopy: { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number };
 
+  /** F5 — canopy as a peel of the facade skin from the Zone B edge */
+  canopyBlend: {
+    enabled: boolean;
+    u0: number; u1: number;      // extent along the facade (unrolled u)
+    projection: number;          // horizontal reach beyond the skin (m)
+    deckMode: 'follow' | 'level';  // follow the Zone B edge, or one level deck
+    deckY: number;               // level mode: deck top (capped below the Zone B edge − bend radius)
+    bendRadius: number;
+    droop: number;               // drop at the tip (m)
+    edgeThickness: number;       // fascia depth at the free edge
+    endShape: 'straight' | 'rounded';
+    endRadius: number;
+    support: 'cantilever' | 'columns';
+    openness: number;            // hole size factor reached at the tip (0 = solid edge for rain)
+    rowPitch: number;            // panel row length on the canopy
+    glass: boolean;              // glass layer under the deck
+  };
+
   signage: { x0: number; x1: number; y0: number; y1: number; zFace: number; depth: number; text: string };
 
   site: {
@@ -266,6 +284,23 @@ export const baselineConfig: BuildingConfig = {
 
   canopy: { x0: 27.213, x1: 30.213, z0: -48.549, z1: -39.424, y0: 4.771, y1: 4.971 }, // M
 
+  canopyBlend: {
+    enabled: false,
+    u0: 17.468, u1: 26.593,      // M = measured canopy z −39.424 … −48.549 on the north face
+    projection: 2.4,             // M (30.213 − 27.813)
+    deckMode: 'level',
+    deckY: 4.971,                // M canopy top
+    bendRadius: 0.9,             // A
+    droop: 0.15,                 // A
+    edgeThickness: 0.2,          // M canopy slab depth
+    endShape: 'rounded',
+    endRadius: 1.2,              // A
+    support: 'cantilever',
+    openness: 0.0,               // A solid tip (rain cover)
+    rowPitch: 1.215,             // M type-A hole pitch
+    glass: true,
+  },
+
   signage: { x0: 19.936, x1: 24.894, y0: 18.559, y1: 20.034, zFace: -29.200, depth: 0.05, text: 'fybros' }, // M (glyphs TODO: logo.svg)
 
   site: {
@@ -291,7 +326,7 @@ export const baselineConfig: BuildingConfig = {
   },
 
   materials: {
-    skin:     { name: 'Skin_Aluminium_Orange', color: '#ffa16f', roughness: 0.55, metalness: 0.3 },  // M Kd; PBR A
+    skin:     { name: 'Skin_Aluminium_Orange', color: '#ffa16f', roughness: 0.55, metalness: 0.15 },  // M Kd; PBR A
     glass:    { name: 'Glass_Grey',           color: '#868b90', roughness: 0.05, metalness: 0.0, opacity: 0.8 },     // tuned to ref ΔE
     mullion:  { name: 'Mullion_Black',        color: '#15171a', roughness: 0.4,  metalness: 0.6 },
     slab:     { name: 'Slab_Concrete',        color: '#c8c8cb', roughness: 0.8,  metalness: 0.0 },   // M Kd

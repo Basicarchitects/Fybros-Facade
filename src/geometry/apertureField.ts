@@ -54,7 +54,7 @@ export function makeField(cfg: BuildingConfig, layout: SkinLayout) {
   };
 }
 
-function circle(u: number, y: number, r: number, n: number): Vec2[] {
+export function circle(u: number, y: number, r: number, n: number): Vec2[] {
   const pts: Vec2[] = [];
   for (let i = 0; i < n; i++) {                       // clockwise
     const th = -(2 * Math.PI * i) / n;

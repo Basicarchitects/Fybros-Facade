@@ -36,7 +36,7 @@ export function buildBuilding(cfg: BuildingConfig, style: StyleId = 'realistic')
     buildGlazing(cfg, mats),
     buildSkin(cfg, skin, mats.skin),
     buildCurveEdges(cfg, skin.perimeter, mats),
-    buildCanopy(cfg, mats),
+    buildCanopy(cfg, skin, mats),
     buildSignage(cfg, mats),
   );
 
