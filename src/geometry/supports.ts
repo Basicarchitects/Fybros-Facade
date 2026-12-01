@@ -1,0 +1,87 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { BuildingConfig } from '../model/config';
+import { evalPerimeter, type PanelColumn } from './perimeter';
+import { pointInPoly, type PanelPiece, type SkinLayout } from './skin';
+import { mesh } from './util';
+
+/**
+ * Secondary steel that carries the skin back to the slabs:
+ *  - a post (RHS 80 × 120) behind every vertical panel joint, spanning slab to slab wherever panels exist,
+ *  - cleat brackets fixing each post end onto / under the slab edge,
+ *  - above the top slab the posts cantilever up to the skin top, tied back to the parapet by a horizontal strut.
+ * Posts follow the panels: they stop at trims, curved edges and the terrace opening.
+ */
+export function buildSupports(cfg: BuildingConfig, layout: SkinLayout, mat: THREE.Material): THREE.Mesh | null {
+  const s = cfg.skin, per = layout.perimeter, t = s.thickness;
+  const W = 0.08, D = 0.12;                                  // post: 80 wide along the facade, 120 deep
+  const geos: THREE.BufferGeometry[] = [];
+
+  /** box member from a to b; `n` = horizontal outward normal, the section's depth axis */
+  const member = (a: THREE.Vector3, b: THREE.Vector3, w: number, d: number, n: THREE.Vector3) => {
+    const dir = b.clone().sub(a), len = dir.length();
+    if (len < 1e-3) return;
+    const Y = dir.normalize();
+    const Z = n.clone().sub(Y.clone().multiplyScalar(n.dot(Y))).normalize();
+    const X = new THREE.Vector3().crossVectors(Y, Z);
+    const g = new THREE.BoxGeometry(w, len, d);
+    g.applyMatrix4(new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(a.clone().add(b).multiplyScalar(0.5)));
+    geos.push(g.toNonIndexed());
+  };
+
+  // storeys the posts can span: slab top → next slab bottom; above the top slab: cantilever to the skin top
+  const slabs = cfg.floors.slabs;
+  const yTop = layout.rows[layout.rows.length - 1][1];
+  const spans: { y0: number; y1: number; top: boolean }[] = [];
+  for (let i = 0; i < slabs.length - 1; i++) spans.push({ y0: slabs[i][1], y1: slabs[i + 1][0], top: false });
+  spans.push({ y0: slabs[slabs.length - 1][1], y1: yTop, top: true });
+
+  const par = cfg.top.parapet, yStrut = par.y1 - 0.12;
+  const parapetIn = Math.min(par.outline.x0 - s.outline.x0, s.outline.x1 - par.outline.x1);   // skin → parapet face
+  const byCol = new Map<PanelColumn, PanelPiece[]>();
+  for (const p of layout.pieces) (byCol.get(p.column) ?? byCol.set(p.column, []).get(p.column)!).push(p);
+  const covered = (col: PanelColumn, u: number, y: number) => (byCol.get(col) ?? []).some((p) => pointInPoly(u, y, p.outline));
+
+  const cols = layout.columns, L = per.length;
+  for (let i = 0; i < cols.length; i++) {
+    const a = cols[i], b = cols[(i + 1) % cols.length];
+    const ub = i + 1 === cols.length ? b.u0 + L : b.u0;
+    if (ub - a.u1 > 0.3) continue;                            // not a joint
+    const uj = (a.u1 + ub) / 2;
+    const p = evalPerimeter(per, uj % L);
+    const n = new THREE.Vector3(p.nx, 0, p.nz);
+    const inset = t + D / 2 + 0.003;                          // just behind the panel back face
+    const at = (y: number, back = inset) => new THREE.Vector3(p.x - p.nx * back, y, p.z - p.nz * back);
+    // post only where panels exist on both sides of the joint, so it never shows past a trimmed edge
+    const has = (y: number) => covered(a, a.u1 - 0.01, y) && covered(b, b.u0 + 0.01, y);
+
+    for (const sp of spans) {
+      // runs of panel cover along this joint inside the storey
+      const step = 0.05;
+      let run0: number | null = null;
+      for (let y = sp.y0; y <= sp.y1 + 1e-6; y += step) {
+        const yy = Math.min(y, sp.y1), on = has(Math.min(Math.max(yy, sp.y0 + 0.02), sp.y1 - 0.02));
+        if (on && run0 === null) run0 = yy;
+        if ((!on || yy >= sp.y1) && run0 !== null) {
+          const r1 = on ? yy : yy - step;
+          if (r1 - run0 > 0.4) {
+            member(at(run0), at(r1), W, D, n);
+            // cleats onto the slab top / under the slab soffit where the post meets a slab
+            const cleat = (y0: number, y1: number) => member(at(y0, t + 0.003 + 0.15), at(y1, t + 0.003 + 0.15), 0.16, 0.3, n);
+            if (run0 - sp.y0 < 0.06) cleat(sp.y0, sp.y0 + 0.1);
+            if (!sp.top && sp.y1 - r1 < 0.06) cleat(sp.y1 - 0.1, sp.y1);
+            // cantilever above the roof slab: horizontal strut from the post back into the parapet top
+            if (sp.top && run0 - sp.y0 < 0.06 && r1 > yStrut + 0.1) {
+              member(at(yStrut, t + D + 0.003), at(yStrut, parapetIn + 0.02), 0.08, 0.08, n);
+            }
+          }
+          run0 = null;
+        }
+      }
+    }
+  }
+  if (!geos.length) return null;
+  const m = mesh('SkinSupport_Steel', mergeGeometries(geos)!, mat);
+  m.castShadow = true;
+  return m;
+}

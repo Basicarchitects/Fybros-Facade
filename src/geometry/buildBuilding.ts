@@ -7,6 +7,7 @@ import { buildGlazing } from './glazing';
 import { buildSite } from './site';
 import { buildCanopy } from './canopy';
 import { buildSignage } from './signage';
+import { buildSupports } from './supports';
 import { buildCurveEdges, buildCurvatureComb, curveStats, type CurveStats } from './curves';
 import { sampleProfile } from './perimeter';
 import { applyApertures, type ApertureStats, type Hole } from './apertureField';
@@ -29,13 +30,17 @@ export function buildBuilding(cfg: BuildingConfig, style: StyleId = 'realistic')
   const skin = layoutSkin(cfg);
   const ap = applyApertures(cfg, skin);
 
+  const skinGroup = buildSkin(cfg, skin, mats.skin);
+  const support = buildSupports(cfg, skin, mats.support);       // steel behind the joints, on the Skin layer
+  if (support) skinGroup.add(support);
+
   const root = new THREE.Group();
   root.name = 'Fybros';
   root.add(
     buildSite(cfg, mats),
     buildMassing(cfg, mats),
     buildGlazing(cfg, mats),
-    buildSkin(cfg, skin, mats.skin),
+    skinGroup,
     buildCurveEdges(cfg, skin.perimeter, mats, (u) => sampleProfile(skin.bottom, u)),
     buildCanopy(cfg, skin, mats),
     buildSignage(cfg, mats),

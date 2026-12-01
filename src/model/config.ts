@@ -181,7 +181,7 @@ export interface BuildingConfig {
   };
 
   materials: Record<
-    'skin' | 'glass' | 'mullion' | 'slab' | 'slabEdge' | 'concrete' | 'wall' | 'ground' | 'canopy' | 'signage' | 'volume',
+    'skin' | 'glass' | 'mullion' | 'slab' | 'slabEdge' | 'concrete' | 'wall' | 'ground' | 'canopy' | 'signage' | 'volume' | 'support',
     MaterialSpec
   >;
 
@@ -365,6 +365,7 @@ export const baselineConfig: BuildingConfig = {
     canopy:   { name: 'Canopy',               color: '#868686', roughness: 0.8,  metalness: 0.0 },   // M FrontColor as displayed (sampled)
     signage:  { name: 'Signage_Red',          color: '#e00000', roughness: 0.2,  metalness: 0.1 },   // M Kd
     volume:   { name: 'Roof_Volume',          color: '#c8c8cb', roughness: 0.8,  metalness: 0.0 },
+    support:  { name: 'Facade_Support_Steel', color: '#3b3e42', roughness: 0.5,  metalness: 0.6 },   // A — skin posts, cleats, braces
   },
 
   camera: {
