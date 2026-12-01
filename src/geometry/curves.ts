@@ -17,7 +17,8 @@ export const curveShapes: Record<CurveShape, { eIn: number; eOut: number; wave: 
 export function shapeAt(z: CurveZone, s: number): number {
   const sh = curveShapes[z.shape];
   if (s <= 0 || s >= 1) return 0;
-  let f = S(s / sh.eIn) * S((1 - s) / sh.eOut);
+  const eIn = z.rampIn ? Math.min(0.9, z.rampIn / (z.u1 - z.u0)) : sh.eIn;
+  let f = S(s / eIn) * S((1 - s) / sh.eOut);
   if (sh.wave) f *= 1 - sh.wave + sh.wave * Math.cos(2 * Math.PI * sh.waves * (s - 0.5));
   return f;
 }

@@ -83,6 +83,8 @@ export interface CurveZone {
   base: number;          // straight edge height outside the zone
   amp: number;           // peak offset from base (+ up, − down)
   shape: CurveShape;
+  /** optional rise length in metres from u0 (overrides the shape's entry fraction) */
+  rampIn?: number;
 }
 
 export interface MaterialSpec {
@@ -368,7 +370,8 @@ export const baselineConfig: BuildingConfig = {
     enabled: false,
     // extents = the measured trim zones (tangent points of the baseline profiles)
     zoneA: { u0: 20.018, u1: 39.374, base: 23.596, amp: -3.312, shape: 'swoop' },   // M extents/depth
-    zoneB: { u0: -2.5, u1: 28.842, base: 3.522, amp: 5.644, shape: 'swoop' },     // M height/end; start A: −2.5 (inside the FL corner) opens more of the east face
+    // user: east face fully open below the curve → the rise happens round the front-left corner (7.3 m ramp, R ≥ 2 m)
+    zoneB: { u0: -7.6, u1: 28.842, base: 3.522, amp: 5.644, shape: 'swoop', rampIn: 7.3 },
     minRadius: 2.0,                                                                      // A
     edgeBand: 0.6,                                                                       // M skin → glass line cavity
     comb: false,
