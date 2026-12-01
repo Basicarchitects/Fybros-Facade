@@ -20,7 +20,7 @@ export function buildMassing(cfg: BuildingConfig, m: Materials): THREE.Group {
   const [cy0, cy1] = gnd.columnY;
   // corner columns sit under the slab's filleted corners: the outer column corner is pulled in along
   // the diagonal until it lies inside the slab arc with `cover`, so no column projects past the slab edge
-  const so = f.slabOutline, R = typeof so.r === 'number' ? so.r : Math.min(...so.r), cover = 0.15;
+  const so = f.slabOutline, R = typeof so.r === 'number' ? so.r : Math.min(...so.r), cover = 0.6;    // user: columns well back from the (unchanged) slab edge
   const fit = (x: number, z: number, sx: number, sz: number) => {
     const cx = sx < 0 ? so.x0 + R : so.x1 - R, cz = sz < 0 ? so.z0 + R : so.z1 - R;   // arc centre of that corner
     const reach = (R - cover) / Math.SQRT2;
