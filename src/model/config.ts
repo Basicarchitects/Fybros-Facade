@@ -60,6 +60,7 @@ export interface ApertureField {
   bloomCenter: Vec2;          // bloom: (u, y) of the largest holes
   bloomRadius: Vec2;          // bloom: falloff radii along u and y (m)
   bloomCore: number;          // bloom: fraction of the radius held at full size
+  bloomMirror: boolean;       // bloom: second centre half the perimeter away (north + south large, east + west small)
   dMax: number;               // largest hole (m)
   dMin: number;               // smallest hole (m)
   invert: boolean;
@@ -233,15 +234,16 @@ export const baselineConfig: BuildingConfig = {
     openings: [{ name: 'L4 terrace band', u0: 23.327, u1: 38.161, y0: 14.585, y1: 18.282 }],
     apertures: {
       graded: false,
-      mode: "bloom",                  // user: largest on the north face, small towards east, west and south
+      mode: "bloom",                  // user: north + south large, east + west small
       layout: "uniform",
       holesAcross: 1,                 // one bold hole per cell, as the original north face
       interp: "geometric",
       bloomCenter: [20.84, 11.0],     // north-face centre, lower-middle height
-      bloomRadius: [26.0, 30.0],      // east/west face centres sit near the small end of the gradient
-      bloomCore: 0.3,                 // full-size holes across the middle of the north face
+      bloomRadius: [18.5, 30.0],      // east/west face centres (17.9 m round the perimeter) reach the small end
+      bloomCore: 0.1,
+      bloomMirror: true,              // second bloom on the south face
       dMax: 1.0,                      // M north-face hole
-      dMin: 0.32,
+      dMin: 0.35,
       invert: false,
       easing: "linear",
       steps: 0,

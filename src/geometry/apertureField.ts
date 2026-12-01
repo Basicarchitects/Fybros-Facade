@@ -41,8 +41,9 @@ export function makeField(cfg: BuildingConfig, layout: SkinLayout) {
     let t: number;
     switch (a.mode) {
       case 'bloom': {
-        let du = Math.abs(u - a.bloomCenter[0]) % L;
-        du = Math.min(du, L - du);                                                   // shortest way round the building
+        const dist = (c: number) => { const d = Math.abs(u - c) % L; return Math.min(d, L - d); };   // shortest way round
+        let du = dist(a.bloomCenter[0]);
+        if (a.bloomMirror) du = Math.min(du, dist(a.bloomCenter[0] + L / 2));         // opposite face blooms too
         const r = Math.hypot(du / a.bloomRadius[0], (y - a.bloomCenter[1]) / a.bloomRadius[1]);
         t = Math.max(0, (r - a.bloomCore) / (1 - a.bloomCore));
         break;
