@@ -13,6 +13,8 @@ export interface ApertureStats {
   /** open area / panel area per face, % */
   opennessPerFace: Record<string, number>;
   dRange: [number, number];
+  /** uniform grid: factor applied to the size range so the largest hole fits the cell */
+  dScale: number;
 }
 
 const ease = (t: number, e: ApertureField['easing']) =>
@@ -89,7 +91,22 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
     const p = evalPerimeter(layout.perimeter, u, seg);
     return { x: p.x, z: p.z, t: field(p.x, y, p.z, u) };
   };
-  const dOf = (t: number) => holeDiameter(a, t);
+  // uniform grid: scale the whole size range so the largest hole fits the smallest cell with the
+  // min ligament → the gradient stays intact and no hole is ever clamped (no violations)
+  let dScale = 1;
+  if (a.graded && a.layout === 'uniform') {
+    const kc = Math.max(1, Math.round(a.holesAcross));
+    let minCell = Infinity;
+    for (const col of layout.columns) {
+      const W = col.u1 - col.u0, cw = W / kc;
+      for (const [y0, y1] of layout.rows) {
+        const H = y1 - y0, kr = Math.max(1, Math.floor(H / cw + 0.15));
+        minCell = Math.min(minCell, cw, H / kr);
+      }
+    }
+    dScale = Math.min(1, (minCell - 2 * a.minLigament) / a.dMax);
+  }
+  const dOf = (t: number) => holeDiameter(a, t) * dScale;
   const holes: Hole[] = [];
   const area: Record<string, [number, number]> = {};
 
@@ -176,6 +193,7 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
       maxNeighbourDelta: +maxDelta.toFixed(4),
       neighbourOk: maxDelta <= a.maxNeighbourDelta,
       opennessPerFace,
+      dScale: +dScale.toFixed(3),
       dRange: ds.length ? [+Math.min(...ds).toFixed(3), +Math.max(...ds).toFixed(3)] : [0, 0],
     },
   };

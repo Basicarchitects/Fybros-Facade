@@ -10,6 +10,8 @@ export interface AppState {
   compare: boolean;
   refOpacity: number;
   edges: boolean;
+  /** red ligament-violation markers (debug) */
+  violations: boolean;
   overrides: unknown;
 }
 
@@ -21,6 +23,7 @@ export const defaultState: AppState = {
   compare: false,
   refOpacity: 0.5,
   edges: true,
+  violations: false,
   overrides: {},
 };
 

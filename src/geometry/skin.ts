@@ -146,6 +146,8 @@ export function layoutSkin(cfg: BuildingConfig): SkinLayout {
   const pieces: PanelPiece[] = [];
   for (const col of columns) {
     rows.forEach(([y0, y1], r) => {
+      const uc = (col.u0 + col.u1) / 2, yc = (y0 + y1) / 2;
+      if (s.openings.some((o) => uc > o.u0 && uc < o.u1 && yc > o.y0 && yc < o.y1)) return;   // measured open area
       for (const p of clipPanel(col, y0, y1, bottom, top, minSize)) {
         pieces.push({ column: col, row: r, outline: p.outline, trimmed: p.trimmed, holes: [] });
       }

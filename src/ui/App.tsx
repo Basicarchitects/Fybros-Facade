@@ -158,7 +158,7 @@ function Scene({ state, built }: { state: AppState; built: BuildResult }) {
     <>
       <primitive object={built.root} />
       {showEdges && <primitive object={edges} />}
-      <primitive object={markers} />
+      {state.violations && <primitive object={markers} />}
       {built.overlays.comb && <primitive object={built.overlays.comb} />}
       <ReadyFlag stats={built.stats} />
     </>

@@ -85,6 +85,7 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
       },
       style: { value: state.style, options: { Sketch: 'sketch', Diagram: 'diagram', Realistic: 'realistic' } },
       edges: state.edges,
+      violations: { value: state.violations, label: 'show violations' },
       compare: { value: state.compare, label: 'compare ref' },
       refOpacity: { value: state.refOpacity, min: 0, max: 1, step: 0.05, label: 'ref opacity' },
     }),
@@ -124,7 +125,7 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
       preset: v.Preset as AppState['preset'],
       view: v.view as AppState['view'],
       style: v.style as AppState['style'],
-      edges: v.edges as boolean, compare: v.compare as boolean, refOpacity: v.refOpacity as number,
+      edges: v.edges as boolean, violations: v.violations as boolean, compare: v.compare as boolean, refOpacity: v.refOpacity as number,
       layers: { site: v.site, massing: v.massing, glazing: v.glazing, skin: v.skin, canopy: v.canopy, signage: v.signage } as AppState['layers'],
       overrides,
     });
@@ -135,7 +136,7 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
   const a = built.stats.apertures, c = built.stats.curves;
   useControls('Readout', {
     holes: { value: String(a.holes), editable: false },
-    violations: { value: String(a.violations), editable: false },
+    violations: { value: `${a.violations}${a.dScale < 1 ? ` · sizes ×${a.dScale} to fit grid` : ''}`, editable: false },
     'max Δd neighbours': { value: `${(a.maxNeighbourDelta * 100).toFixed(1)} % ${a.neighbourOk ? 'OK' : 'OVER LIMIT'}`, editable: false },
     'openness %': {
       value: Object.entries(a.opennessPerFace).filter(([f]) => !f.startsWith('corner')).map(([f, o]) => `${f} ${o}`).join(' · '),

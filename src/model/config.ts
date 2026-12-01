@@ -112,6 +112,8 @@ export interface BuildingConfig {
     bottomProfile: Profile;
     /** Zone A — upper edge of the skin (setback notch) */
     topProfile: Profile;
+    /** unperforated open areas: no skin where a panel centre falls inside [u0,u1]×[y0,y1] */
+    openings: { name: string; u0: number; u1: number; y0: number; y1: number }[];
   };
 
   floors: {
@@ -227,6 +229,8 @@ export const baselineConfig: BuildingConfig = {
     },
     circleSegments: 24,                                                               // A (OBJ: 48 / 36; LOD)
     showHoles: true,
+    // M: north row 4 cols 12–18, the whole back-right corner row 4, back face row 4 cols 1–2 → open L4 band
+    openings: [{ name: 'L4 terrace band', u0: 23.327, u1: 38.161, y0: 14.585, y1: 18.282 }],
     apertures: {
       graded: false,
       mode: "bloom",                  // user: largest on the north face, small towards east, west and south
