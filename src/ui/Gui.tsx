@@ -16,7 +16,7 @@ const shapes = { 'Soft arch': 'softArch', 'Asymmetric swoop': 'swoop', Wave: 'wa
 export const params: Param[] = [
   P('Skin', 'showHoles', 'skin.showHoles', { label: 'holes' }),
   P('Skin', 'circleSegments', 'skin.circleSegments', { min: 8, max: 48, step: 4, label: 'circle segs (LOD)' }),
-  P('Skin', 'thickness', 'skin.thickness', { min: 0, max: 0.02, step: 0.001 }),
+  P('Skin', 'thickness', 'skin.thickness', { min: 0, max: 0.1, step: 0.005 }),
   P('Apertures', 'graded', 'skin.apertures.graded'),
   P('Apertures', 'mode', 'skin.apertures.mode', { options: { 'North bloom': 'bloom', 'North → West': 'directional', Vertical: 'vertical', 'Around perimeter': 'around', Radial: 'radial' } }),
   P('Apertures', 'layout', 'skin.apertures.layout', { options: { 'Uniform grid (seamless)': 'uniform', 'Adaptive density': 'adaptive' } }),

@@ -238,7 +238,7 @@ export const baselineConfig: BuildingConfig = {
       graded: false,
       mode: "bloom",                  // user: north + south large, east + west small
       layout: "uniform",
-      holesAcross: 1,                 // one bold hole per cell, as the original north face
+      holesAcross: 2,                 // user: more holes per panel (2×2 cells per panel width)
       interp: "geometric",
       bloomCenter: [20.84, 11.0],     // north-face centre, lower-middle height
       bloomRadius: [18.5, 30.0],      // east/west face centres (17.9 m round the perimeter) reach the small end
