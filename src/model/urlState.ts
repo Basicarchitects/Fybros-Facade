@@ -1,5 +1,6 @@
 import type { StyleId, ViewId } from './config';
 import type { PresetId } from './presets';
+import { defaultWalk, type WalkSettings } from './walkthrough';
 
 /** Everything needed to reproduce a view: serialised to the URL hash as base64url JSON. */
 export interface AppState {
@@ -15,6 +16,8 @@ export interface AppState {
   /** realistic style: street, trees, sky around the building (off = plain building on white) */
   environment: boolean;
   overrides: unknown;
+  /** F7 walkthrough: preset / custom keyframes + recording settings */
+  walk: WalkSettings;
 }
 
 export const defaultState: AppState = {
@@ -28,6 +31,7 @@ export const defaultState: AppState = {
   violations: false,
   environment: true,
   overrides: {},
+  walk: defaultWalk,
 };
 
 const enc = (s: string) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -45,6 +49,19 @@ export function readState(): AppState {
   if (view) st.view = view;
   if (style) st.style = style;
   if (q.get('compare') === '1') st.compare = true;
+  st.walk = { ...defaultWalk, ...(st.walk ?? {}) };
+  // ?record=1&preset=tour&fps=30&duration=10&w=1920&h=1080&mb=1&hq=1&spp=64 — headless recording (tools/record.py)
+  if (q.get('record') === '1') {
+    const n = (k: string, d: number) => (q.get(k) !== null ? +q.get(k)! : d);
+    const wp = q.get('preset');
+    if (wp) st.walk.preset = wp as WalkSettings['preset'];
+    st.walk = {
+      ...st.walk, fps: n('fps', st.walk.fps), duration: n('duration', st.walk.duration), width: n('w', st.walk.width), height: n('h', st.walk.height),
+      motionBlur: q.get('mb') === '1' || st.walk.motionBlur, subframes: n('sub', st.walk.subframes),
+      hq: q.get('hq') === '1' || st.walk.hq, hqSamples: n('spp', st.walk.hqSamples),
+    };
+    if (!style) st.style = 'realistic';
+  }
   return st;
 }
 

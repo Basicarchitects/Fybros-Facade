@@ -14,10 +14,15 @@ import type { BuildingConfig, ViewId } from '../model/config';
 import { useGui } from './Gui';
 import { CompareOverlay } from './CompareOverlay';
 import { Surroundings } from './Surroundings';
-import { EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing';
+import { EffectComposer, N8AO, SMAA, SelectiveBloom, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
+import { CameraPath, resolveKeys, summariseHits, type WalkSettings } from '../model/walkthrough';
+import { WalkProbe, WalkthroughRig, walkBridge, type WalkMode } from './Walkthrough';
+import { WalkthroughPanel } from './WalkthroughPanel';
 
-const widget = new URLSearchParams(location.search).get('widget') === '1';
+const query = new URLSearchParams(location.search);
+const recordMode = query.get('record') === '1';
+const widget = query.get('widget') === '1' || recordMode;
 
 type ExportKind = 'glb' | 'obj' | 'png';
 declare global {
@@ -25,7 +30,32 @@ declare global {
     __ready?: boolean; __stats?: unknown; __scene?: THREE.Object3D;
     /** exports the current model; returns data for headless checks (tools/check_export.py) */
     __fybrosExport?: (kind: ExportKind, save?: boolean) => Promise<string | { obj: string; mtl: string }>;
+    /** ?record=1: frame count / size, and frame i as a PNG data URL (tools/record.py) */
+    __walkInfo?: { frames: number; fps: number; duration: number; width: number; height: number; preset: string; keys: number; maxYawRate: number; yawLimited: number; clipHits: number };
+    __renderFrame?: (i: number) => Promise<string>;
+    /** camera position per frame (for the smoothness check) */
+    __walkSamples?: () => number[][];
   }
+}
+
+/** Glass-only bloom: the glazing meshes are the selection; lights are collected from the scene. */
+function GlassBloom({ built }: { built: BuildResult }) {
+  const scene = useThree((s) => s.scene);
+  const [lights, setLights] = useState<THREE.Object3D[]>([]);
+  const glass = useMemo(() => {
+    const out: THREE.Object3D[] = [];
+    built.root.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+      if ((o as THREE.Mesh).isMesh && m && /glass/i.test(m.name)) out.push(o);
+    });
+    return out;
+  }, [built]);
+  useEffect(() => {
+    const l: THREE.Object3D[] = [];
+    scene.traverse((o) => { if ((o as THREE.Light).isLight) l.push(o); });
+    setLights(l);
+  }, [scene, built]);
+  return <SelectiveBloom selection={glass} lights={lights} intensity={0.35} luminanceThreshold={0.55} luminanceSmoothing={0.25} mipmapBlur radius={0.6} />;
 }
 
 /** Registers the export entry point; it reads the same buildBuilding() output as the viewer. */
@@ -223,11 +253,42 @@ export function App() {
     addEventListener('resize', f);
     return () => removeEventListener('resize', f);
   }, []);
-  const lock = state.view === 'master';
+  // F7 walkthrough
+  const [wMode, setWMode] = useState<WalkMode>(recordMode ? 'scrub' : 'off');
+  const [wTime, setWTime] = useState(0);
+  const setWalk = (w: WalkSettings) => setState((s) => ({ ...s, walk: w }));
+  const wKeys = useMemo(() => resolveKeys(state.walk, cfg), [state.walk, cfg]);
+  const wPath = useMemo(() => new CameraPath(wKeys, state.walk.maxYawRate), [wKeys, state.walk.maxYawRate]);
+  const sized = wMode === 'record' || wMode === 'webm';     // canvas at the recording resolution, independent of the window
+
+  // headless recording entry points (tools/record.py)
+  useEffect(() => {
+    if (!recordMode) return;
+    const frames = Math.round(wPath.duration * state.walk.fps);
+    let clipHits = -1;
+    (window as unknown as { __walkClip?: () => string[] }).__walkClip = () => summariseHits(walkBridge.clip?.(wPath) ?? []);
+    try { clipHits = walkBridge.clip?.(wPath).length ?? -1; } catch { /* scene not ready */ }
+    window.__walkInfo = { frames, fps: state.walk.fps, duration: wPath.duration, width: state.walk.width, height: state.walk.height,
+      preset: state.walk.preset, keys: wKeys.length, maxYawRate: wPath.stats.maxYawRate, yawLimited: wPath.stats.yawLimited, clipHits };
+    window.__walkSamples = () => {
+      const p = new THREE.Vector3(), q = new THREE.Vector3();
+      return Array.from({ length: frames }, (_, i) => { const fov = wPath.sample(i / state.walk.fps, p, q); return [p.x, p.y, p.z, q.x, q.y, q.z, fov]; });
+    };
+    window.__renderFrame = async (i: number) => {
+      if (wMode !== 'record') setWMode('record');
+      for (let k = 0; k < 500 && !walkBridge.renderFrame; k++) await new Promise((r) => setTimeout(r, 20));
+      if (!(window as unknown as { __walkReady?: boolean }).__walkReady) { await walkBridge.ready!(); (window as unknown as { __walkReady?: boolean }).__walkReady = true; }
+      return (await walkBridge.renderFrame!(i)).toDataURL('image/png');
+    };
+  }, [wPath, wKeys, state.walk, wMode]);
+
+  const lock = state.view === 'master' && wMode === 'off';
   const a = cfg.camera.master.aspect;
-  const box = lock
-    ? win.w / win.h > a ? { w: win.h * a, h: win.h } : { w: win.w, h: win.w / a }
-    : { w: win.w, h: win.h };
+  const box = sized ? { w: state.walk.width, h: state.walk.height }
+    : lock
+      ? win.w / win.h > a ? { w: win.h * a, h: win.h } : { w: win.w, h: win.w / a }
+      : { w: win.w, h: win.h };
+  const recScale = sized ? Math.min(win.w / box.w, win.h / box.h) : 1;
 
   return (
     <div className="stage">
@@ -246,14 +307,18 @@ export function App() {
             zIndex: 1001, background: 'linear-gradient(90deg, transparent 3px, rgba(0,0,0,0.25) 3px, rgba(0,0,0,0.25) 5px, transparent 5px)' }}
         />
       )}
-      <div className="viewport" style={{ width: box.w, height: box.h }}>
+      <div className={sized ? 'viewport rec' : 'viewport'} style={{ width: box.w, height: box.h, transform: sized ? `scale(${recScale})` : undefined }}>
         <Canvas
-          dpr={widget ? 1 : [1, 2]}
+          resize={{ offsetSize: true }}
+          dpr={widget || sized ? 1 : [1, 2]}
           shadows={state.style === 'realistic'}
           gl={{ antialias: true, preserveDrawingBuffer: true }}
           style={{ background: state.style === 'realistic' && state.environment ? '#dfe3e6' : '#ffffff' }}
         >
-          <CameraRig view={state.view} cfg={cfg} />
+          {wMode === 'off'
+            ? <CameraRig view={state.view} cfg={cfg} />
+            : <WalkthroughRig path={wPath} ws={state.walk} mode={wMode} time={wTime} onTime={setWTime} onEnd={() => setWMode('scrub')} />}
+          <WalkProbe masterTarget={cfg.camera.master.target} />
           <Lights style={state.style} />
           <Scene state={state} built={built} />
           <ExportBridge built={built} />
@@ -266,6 +331,7 @@ export function App() {
               <EffectComposer multisampling={0}>
                 <N8AO aoRadius={1.6} distanceFalloff={0.6} intensity={2.2} halfRes />
                 <SMAA />
+                <GlassBloom built={built} />
                 <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
                 <Vignette offset={0.3} darkness={0.45} />
               </EffectComposer>
@@ -274,6 +340,10 @@ export function App() {
         </Canvas>
         {state.compare && lock && <CompareOverlay src={cfg.camera.master.refImage} opacity={state.refOpacity} />}
       </div>
+      {!widget && (
+        <WalkthroughPanel ws={state.walk} setWs={setWalk} keys={wKeys} path={wPath}
+          mode={wMode} setMode={setWMode} time={wTime} setTime={setWTime} />
+      )}
     </div>
   );
 }

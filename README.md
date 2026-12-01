@@ -35,6 +35,27 @@ North = the long face with the Ø1000 holes (+x). West = back face (−z), east 
 - **PNG** 1920×1080 of the current view.
 - `tools/check_export.py --preset canopyBlend` exports headless and checks: watertight 50 mm panel shells, consistent winding, no degenerate faces, zero metadata hits.
 
+## Walkthrough video (F7)
+GUI: **▶ Walkthrough** (bottom left) → pick a preset, scrub / play, then **● Record walkthrough** (Chrome/Edge: pick a folder,
+frames are written as `frame_00001.png …` with a progress bar and cancel) or **Quick WebM preview** (real time, preview only).
+- Presets: 1 Approach (master camera → over the wall → under the canopy, 16 s) · 2 Corner orbit (signage corner, eye level, 14 s) ·
+  3 Facade rise (crane up the north face to the Zone A curve / terrace, 14 s) · 4 Full tour (1 → 2 → 3, 59.5 s).
+  Presets are built from the config (canopy, corner radius, Zone A, walls), so they follow design edits.
+- Keyframes `{ t, position, target, fov, ease }` live in the URL hash. Editing (add key from current view in *free cam*, delete, reorder, times, fov, ease) turns the preset into *Custom*.
+- Path: centripetal Catmull-Rom for eye and target; time → arc length is a monotone cubic per channel (eye, target, fov), so speed is continuous through keys and the clip eases in/out. Per segment: `smooth` (default), `ease in-out` (rests at both keys), `linear`.
+- Max yaw rate (°/s, default 30): faster swings are rate-limited and smoothed. Clip check: warns where any geometry comes closer than 0.5 m to the eye (BVH distance, near plane 0.3 m).
+- Recording is deterministic: clock paused, time = frame / fps, canvas fixed at the chosen size (default 1920×1080) whatever the window. Options: fps, duration (retimes the keys), size, motion blur (N accumulated subframes, 180° shutter), path traced (three-gpu-pathtracer, N spp; trees are not traced).
+- Recording look (realistic style): N8AO, SMAA, bloom on the glass only, ACES.
+
+Headless (renders and encodes in one go; GPU via ANGLE/D3D11, ~0.2 s per 1080p frame):
+```powershell
+.venv\Scripts\python -I tools/record.py --preset tour                    # out/walkthrough/tour_60s/walkthrough_1080p.mp4
+.venv\Scripts\python -I tools/record.py --preset approach --duration 10  # 300 frames + checks (count, duplicates, smoothness)
+powershell -ExecutionPolicy Bypass -File tools/encode.ps1 -Frames <folder>   # encode a folder recorded from the GUI
+```
+`encode.ps1`: H.264 High, CRF 18, yuv420p, +faststart, no metadata (uses ffmpeg on PATH, else the imageio-ffmpeg copy in .venv).
+URL mode: `/?record=1&preset=tour&fps=30&duration=10&w=1920&h=1080[&mb=1&sub=8][&hq=1&spp=64]` exposes `window.__renderFrame(i)`.
+
 ## Status
 - P1 massing / glazing / site / camera ✔
 - P2 real holes + materials ✔ (swatches ΔE2000 ≤ 5 vs reference)
@@ -42,6 +63,7 @@ North = the long face with the Ø1000 holes (+x). West = back face (−z), east 
 - P4 curved zones ✔ (3 presets, κ = 0 at joins, curvature comb)
 - P5 canopy blend ✔
 - P6 exports ✔
+- P7 walkthrough video ✔ (10 s test: 300/300 frames, 0 duplicates, MP4 decodes to 300 frames)
 
 ## Known gaps
 - Wordmark is a placeholder font (TODO: `public/assets/logo.svg`).

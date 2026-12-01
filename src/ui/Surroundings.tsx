@@ -232,7 +232,8 @@ export function Surroundings({ cfg }: { cfg: BuildingConfig }) {
     const bx = 22.5, bz = -42.5, aB = Math.atan2(bz - cz, bx - cx), dB = Math.hypot(bx - cx, bz - cz);
     const blocks = (x: number, z: number) => {
       let da = Math.abs(Math.atan2(z - cz, x - cx) - aB); if (da > Math.PI) da = 2 * Math.PI - da;
-      return da < 0.2 && Math.hypot(x - cx, z - cz) < dB;
+      // junction sight triangle: no trees within 10 m of the plot's street corner (also keeps the walkthrough corner orbit clear)
+      return (da < 0.2 && Math.hypot(x - cx, z - cz) < dB) || Math.hypot(x - wallX, z - wallZ) < 10;
     };
     const add = (x: number, z: number, h = 10 + r() * 7) => { if (!blocks(x, z)) out.push({ x, z, h, r: 3 + r() * 2.2 }); };
     for (let z = -150; z < 60; z += 11 + r() * 5) { add(fp0 + 1.5, z); add(fp2 - 1.3, z + 5); }        // street trees both sides
@@ -249,7 +250,7 @@ export function Surroundings({ cfg }: { cfg: BuildingConfig }) {
     }
     for (let z = -150; z < 60; z += 1.6 + r()) if (r() < 0.6) out.push({ x: fp2 + 1 + r() * 3, z, h: 0, r: 0.8 + r() * 0.6, bush: true });
     return out;
-  }, [fp0, fp2, rd0, rd1, cz0, cz1, cr1, gnd.z0, gnd.z1, cfg.camera.master]);
+  }, [fp0, fp2, rd0, rd1, cz0, cz1, cr1, gnd.z0, gnd.z1, cfg.camera.master, wallX, wallZ]);
 
   const dashes = useMemo(() => {
     const out: number[] = [];
