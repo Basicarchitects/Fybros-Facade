@@ -12,6 +12,8 @@ export interface AppState {
   edges: boolean;
   /** red ligament-violation markers (debug) */
   violations: boolean;
+  /** realistic style: street, trees, sky around the building (off = plain building on white) */
+  environment: boolean;
   overrides: unknown;
 }
 
@@ -24,6 +26,7 @@ export const defaultState: AppState = {
   refOpacity: 0.5,
   edges: true,
   violations: false,
+  environment: true,
   overrides: {},
 };
 

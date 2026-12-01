@@ -98,6 +98,7 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
       },
       style: { value: state.style, options: { Sketch: 'sketch', Diagram: 'diagram', Realistic: 'realistic' } },
       edges: state.edges,
+      environment: { value: state.environment, label: 'environment' },
       violations: { value: state.violations, label: 'show violations' },
       compare: { value: state.compare, label: 'compare ref' },
       refOpacity: { value: state.refOpacity, min: 0, max: 1, step: 0.05, label: 'ref opacity' },
@@ -138,7 +139,7 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
       preset: v.Preset as AppState['preset'],
       view: v.view as AppState['view'],
       style: v.style as AppState['style'],
-      edges: v.edges as boolean, violations: v.violations as boolean, compare: v.compare as boolean, refOpacity: v.refOpacity as number,
+      edges: v.edges as boolean, environment: v.environment as boolean, violations: v.violations as boolean, compare: v.compare as boolean, refOpacity: v.refOpacity as number,
       layers: { site: v.site, massing: v.massing, glazing: v.glazing, skin: v.skin, canopy: v.canopy, signage: v.signage } as AppState['layers'],
       overrides,
     });

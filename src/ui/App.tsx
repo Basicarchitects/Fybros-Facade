@@ -251,7 +251,7 @@ export function App() {
           dpr={widget ? 1 : [1, 2]}
           shadows={state.style === 'realistic'}
           gl={{ antialias: true, preserveDrawingBuffer: true }}
-          style={{ background: state.style === 'realistic' ? '#dfe3e6' : '#ffffff' }}
+          style={{ background: state.style === 'realistic' && state.environment ? '#dfe3e6' : '#ffffff' }}
         >
           <CameraRig view={state.view} cfg={cfg} />
           <Lights style={state.style} />
@@ -260,8 +260,8 @@ export function App() {
           {state.style === 'realistic' && (
             <>
               <Environment files="env/sky_1k.hdr" environmentIntensity={0.55} />
-              <fog attach="fog" args={['#e1e4e6', 120, 520]} />
-              <Surroundings cfg={cfg} />
+              {state.environment && <fog attach="fog" args={['#e1e4e6', 120, 520]} />}
+              {state.environment && <Surroundings cfg={cfg} />}
               {/* ambient occlusion grounds the building, trees and walls; ACES + light vignette = photographic */}
               <EffectComposer multisampling={0}>
                 <N8AO aoRadius={1.6} distanceFalloff={0.6} intensity={2.2} halfRes />
