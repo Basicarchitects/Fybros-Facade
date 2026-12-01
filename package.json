@@ -12,7 +12,9 @@
   "dependencies": {
     "@react-three/drei": "9.114.0",
     "@react-three/fiber": "8.17.10",
+    "@react-three/postprocessing": "2.16.3",
     "leva": "0.9.35",
+    "postprocessing": "6.39.6",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "three": "0.169.0"

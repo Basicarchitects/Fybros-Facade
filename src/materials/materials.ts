@@ -15,6 +15,11 @@ function make(spec: MaterialSpec, style: StyleId, key: MaterialKey): THREE.Mater
     // SketchUp-like: lambert shading, flat colours, edges drawn by the viewer
     m = new THREE.MeshLambertMaterial({ ...common, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   } else {
+    // realistic context: corten boundary walls and a paved forecourt (as in the client render)
+    if (key === 'wall') { common.color = new THREE.Color('#7e3f22'); spec = { ...spec, roughness: 0.85, metalness: 0.25 }; }
+    if (key === 'ground') common.color = new THREE.Color('#a39f97');
+    if (key === 'skin') { common.color = new THREE.Color('#b35a2c'); spec = { ...spec, roughness: 0.72, metalness: 0.3 }; }       // weathered corten
+    if (key === 'glass') { common.color = new THREE.Color('#4f5a63'); spec = { ...spec, roughness: 0.03, metalness: 0.25 }; }   // dark reflective
     m = new THREE.MeshPhysicalMaterial({
       ...common,
       roughness: spec.roughness,

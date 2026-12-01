@@ -13,6 +13,9 @@ import { readState, writeState, type AppState } from '../model/urlState';
 import type { BuildingConfig, ViewId } from '../model/config';
 import { useGui } from './Gui';
 import { CompareOverlay } from './CompareOverlay';
+import { Surroundings } from './Surroundings';
+import { EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing';
+import { ToneMappingMode } from 'postprocessing';
 
 const widget = new URLSearchParams(location.search).get('widget') === '1';
 
@@ -184,13 +187,16 @@ function Lights({ style }: { style: AppState['style'] }) {
   if (style === 'diagram') return null;
   return (
     <>
-      <hemisphereLight args={[0xffffff, 0x8a8a8a, style === 'sketch' ? 1.6 : 0.15]} />
+      <hemisphereLight args={[0xffffff, style === 'realistic' ? 0x6b6a5e : 0x8a8a8a, style === 'sketch' ? 1.6 : 0.35]} />
+      {/* realistic: soft overcast sun, wide shadow frustum so trees and the street get shadows too */}
       <directionalLight
-        position={[60, 80, 10]}
-        intensity={style === 'sketch' ? 1.4 : 1.8}
+        position={style === 'realistic' ? [82, 90, 8] : [60, 80, 10]}
+        intensity={style === 'sketch' ? 1.4 : 1.25}
         castShadow={style === 'realistic'}
-        shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-40} shadow-camera-right={40} shadow-camera-top={40} shadow-camera-bottom={-40}
+        shadow-mapSize={[4096, 4096]} shadow-bias={-0.0004} shadow-normalBias={0.04} shadow-radius={4}
+        shadow-camera-left={-110} shadow-camera-right={110} shadow-camera-top={110} shadow-camera-bottom={-110}
+        shadow-camera-far={400}
+        ref={(l: THREE.DirectionalLight | null) => { if (l) { l.target.position.set(22, 0, -42); l.target.updateMatrixWorld(); } }}
       />
     </>
   );
@@ -251,7 +257,20 @@ export function App() {
           <Lights style={state.style} />
           <Scene state={state} built={built} />
           <ExportBridge built={built} />
-          {state.style === 'realistic' && <Environment files="env/sky_1k.hdr" environmentIntensity={0.45} />}
+          {state.style === 'realistic' && (
+            <>
+              <Environment files="env/sky_1k.hdr" environmentIntensity={0.55} />
+              <fog attach="fog" args={['#e1e4e6', 120, 520]} />
+              <Surroundings cfg={cfg} />
+              {/* ambient occlusion grounds the building, trees and walls; ACES + light vignette = photographic */}
+              <EffectComposer multisampling={0}>
+                <N8AO aoRadius={1.6} distanceFalloff={0.6} intensity={2.2} halfRes />
+                <SMAA />
+                <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+                <Vignette offset={0.3} darkness={0.45} />
+              </EffectComposer>
+            </>
+          )}
         </Canvas>
         {state.compare && lock && <CompareOverlay src={cfg.camera.master.refImage} opacity={state.refOpacity} />}
       </div>
