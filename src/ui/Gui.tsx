@@ -143,7 +143,8 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
     violations: { value: `${a.violations}${a.dScale < 1 ? ` · sizes ×${a.dScale} to fit grid` : ''}`, editable: false },
     'max Δd neighbours': { value: `${(a.maxNeighbourDelta * 100).toFixed(1)} % ${a.neighbourOk ? 'OK' : 'OVER LIMIT'}`, editable: false },
     'openness %': {
-      value: Object.entries(a.opennessPerFace).filter(([f]) => !f.startsWith('corner')).map(([f, o]) => `${f} ${o}`).join(' · '),
+      value: (['right', 'left', 'front', 'back'] as const).filter((f) => f in a.opennessPerFace)
+        .map((f) => `${({ right: 'North', left: 'South', front: 'East', back: 'West' })[f]} ${a.opennessPerFace[f]}%`).join(' · '),
       editable: false,
     },
     curves: {
