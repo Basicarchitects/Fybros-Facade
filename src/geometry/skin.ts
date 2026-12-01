@@ -132,6 +132,28 @@ function peelEdge(cfg: BuildingConfig, edge: Profile, L: number): Profile {
   return out;
 }
 
+/** Smooth lens replacing a rectangular opening: superellipse in (u, y), swelling a little upward. */
+function lensOf(o: { u0: number; u1: number; y0: number; y1: number }) {
+  const yc = (o.y0 + o.y1) / 2, h = (o.y1 - o.y0) / 2, p = 2.6;
+  const g = (u: number) => {
+    const s = (u - o.u0) / (o.u1 - o.u0);
+    return s <= 0 || s >= 1 ? -1 : Math.pow(1 - Math.pow(Math.abs(2 * s - 1), p), 1 / p);
+  };
+  const BIG = 1e3;
+  return {
+    u0: o.u0, u1: o.u1,
+    lo: (u: number) => { const k = g(u); return k < 0 ? BIG : yc - (h + 0.15) * k; },
+    hi: (u: number) => { const k = g(u); return k < 0 ? BIG : yc + (h + 0.45) * k; },
+  };
+}
+
+/** Profile f(u, base(u)) sampled finely across one panel column (base vertices kept). */
+function combine(base: Profile, col: PanelColumn, f: (u: number, y: number) => number): Profile {
+  const us = new Set<number>([col.u0, col.u1, ...profileBreaks(base, col.u0, col.u1)]);
+  for (let u = col.u0; u < col.u1; u += 0.04) us.add(u);
+  return normaliseProfile([...us].sort((a, b) => a - b).map((u) => [u, f(u, sampleProfile(base, u))] as [number, number]));
+}
+
 export function layoutSkin(cfg: BuildingConfig): SkinLayout {
   const s = cfg.skin;
   const perimeter = buildPerimeter(s.outline);
@@ -144,12 +166,20 @@ export function layoutSkin(cfg: BuildingConfig): SkinLayout {
   if (cfg.canopyBlend.enabled) bottom = normaliseProfile(peelEdge(cfg, bottom, perimeter.length));
   const minSize = 0.04;                                            // min ligament — slivers below this are dropped
   const pieces: PanelPiece[] = [];
+  // fluid option: the open terrace band becomes a smooth lens (superellipse ends, tips in the joints)
+  const lenses = c.enabled ? s.openings.map(lensOf) : [];
   for (const col of columns) {
+    const lens = lenses.find((l) => col.u1 > l.u0 && col.u0 < l.u1);
+    const bands: [Profile, Profile][] = lens
+      ? [[bottom, combine(top, col, (u, t) => Math.min(t, lens.lo(u)))], [combine(bottom, col, (u, b) => Math.max(b, lens.hi(u))), top]]
+      : [[bottom, top]];
     rows.forEach(([y0, y1], r) => {
       const uc = (col.u0 + col.u1) / 2, yc = (y0 + y1) / 2;
-      if (s.openings.some((o) => uc > o.u0 && uc < o.u1 && yc > o.y0 && yc < o.y1)) return;   // measured open area
-      for (const p of clipPanel(col, y0, y1, bottom, top, minSize)) {
-        pieces.push({ column: col, row: r, outline: p.outline, trimmed: p.trimmed, holes: [] });
+      if (!c.enabled && s.openings.some((o) => uc > o.u0 && uc < o.u1 && yc > o.y0 && yc < o.y1)) return;   // measured open area
+      for (const [bt, tp] of bands) {
+        for (const p of clipPanel(col, y0, y1, bt, tp, minSize)) {
+          pieces.push({ column: col, row: r, outline: p.outline, trimmed: p.trimmed, holes: [] });
+        }
       }
     });
   }

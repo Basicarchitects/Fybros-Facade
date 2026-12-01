@@ -18,9 +18,20 @@ export function buildMassing(cfg: BuildingConfig, m: Materials): THREE.Group {
   const gnd = cfg.ground;
   const fr = gnd.frame, c = gnd.columnSize;
   const [cy0, cy1] = gnd.columnY;
+  // corner columns sit under the slab's filleted corners: the outer column corner is pulled in along
+  // the diagonal until it lies inside the slab arc with `cover`, so no column projects past the slab edge
+  const so = f.slabOutline, R = typeof so.r === 'number' ? so.r : Math.min(...so.r), cover = 0.15;
+  const fit = (x: number, z: number, sx: number, sz: number) => {
+    const cx = sx < 0 ? so.x0 + R : so.x1 - R, cz = sz < 0 ? so.z0 + R : so.z1 - R;   // arc centre of that corner
+    const reach = (R - cover) / Math.SQRT2;
+    const ox = sx < 0 ? Math.max(x, cx - reach) : Math.min(x, cx + reach);
+    const oz = sz < 0 ? Math.max(z, cz - reach) : Math.min(z, cz + reach);
+    const x0 = sx < 0 ? ox : ox - c, z0 = sz < 0 ? oz : oz - c;
+    return box(x0, x0 + c, cy0, cy1, z0, z0 + c);
+  };
   const cols = [
-    [fr.x0, fr.z1 - c], [fr.x1 - c, fr.z1 - c], [fr.x1 - c, fr.z0], [fr.x0, fr.z0],
-  ].map(([x, z], i) => mesh(`Column_${i + 1}`, box(x, x + c, cy0, cy1, z, z + c), m.concrete));
+    fit(fr.x0, fr.z1, -1, 1), fit(fr.x1, fr.z1, 1, 1), fit(fr.x1, fr.z0, 1, -1), fit(fr.x0, fr.z0, -1, -1),
+  ].map((g, i) => mesh(`Column_${i + 1}`, g, m.concrete));
   // The measured ground beam (beamY) lies entirely inside the L1 slab, so it is not built.
 
   // top: parapet ring behind the top band (starts on the L5 slab top) + the L5 volume
