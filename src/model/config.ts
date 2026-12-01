@@ -46,13 +46,20 @@ export interface RoundedRect {
 export type ViewId = 'master' | 'orbit' | 'elevFront' | 'elevRight' | 'elevBack' | 'elevLeft' | 'plan';
 export type StyleId = 'realistic' | 'diagram' | 'sketch';
 
-export type FieldMode = "directional" | "vertical" | "around" | "radial";
+export type FieldMode = "bloom" | "directional" | "vertical" | "around" | "radial";
 export type Easing = "linear" | "smoothstep" | "easeIn" | "easeOut";
 
 /** F3 — graded aperture field over the skin. */
 export interface ApertureField {
   graded: boolean;            // false = measured per-face hole types (baseline)
   mode: FieldMode;
+  /** uniform = same hole grid on every panel, only diameters vary (seamless halftone); adaptive = density follows size */
+  layout: "uniform" | "adaptive";
+  holesAcross: number;        // uniform: holes across one panel
+  interp: "geometric" | "linear";   // geometric = constant ratio per step (perceptually even)
+  bloomCenter: Vec2;          // bloom: (u, y) of the largest holes
+  bloomRadius: Vec2;          // bloom: falloff radii along u and y (m)
+  bloomCore: number;          // bloom: fraction of the radius held at full size
   dMax: number;               // largest hole (m)
   dMin: number;               // smallest hole (m)
   invert: boolean;
@@ -222,11 +229,17 @@ export const baselineConfig: BuildingConfig = {
     showHoles: true,
     apertures: {
       graded: false,
-      mode: "directional",            // large at north, small at west (see north below)
-      dMax: 1.0,                      // M  north-face hole
-      dMin: 0.15,                     // M  west-face hole
+      mode: "bloom",                  // user: largest on the north face, small towards east, west and south
+      layout: "uniform",
+      holesAcross: 1,                 // one bold hole per cell, as the original north face
+      interp: "geometric",
+      bloomCenter: [20.84, 11.0],     // north-face centre, lower-middle height
+      bloomRadius: [26.0, 30.0],      // east/west face centres sit near the small end of the gradient
+      bloomCore: 0.3,                 // full-size holes across the middle of the north face
+      dMax: 1.0,                      // M north-face hole
+      dMin: 0.32,
       invert: false,
-      easing: "smoothstep",
+      easing: "linear",
       steps: 0,
       minLigament: 0.04,
       fill: 0.82,                     // M  ≈ measured A/B/C fill (0.84 / 0.75 / 0.79)

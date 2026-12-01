@@ -38,6 +38,13 @@ export function makeField(cfg: BuildingConfig, layout: SkinLayout) {
   return (x: number, y: number, z: number, u: number): number => {
     let t: number;
     switch (a.mode) {
+      case 'bloom': {
+        let du = Math.abs(u - a.bloomCenter[0]) % L;
+        du = Math.min(du, L - du);                                                   // shortest way round the building
+        const r = Math.hypot(du / a.bloomRadius[0], (y - a.bloomCenter[1]) / a.bloomRadius[1]);
+        t = Math.max(0, (r - a.bloomCore) / (1 - a.bloomCore));
+        break;
+      }
       case 'vertical': t = (yMax - y) / (yMax - yMin); break;                       // large at top
       case 'around': t = (1 - Math.cos((2 * Math.PI * (u - a.aroundPeakU)) / L)) / 2; break;
       case 'radial': {
@@ -52,6 +59,11 @@ export function makeField(cfg: BuildingConfig, layout: SkinLayout) {
     if (a.steps > 1) t = Math.round(t * (a.steps - 1)) / (a.steps - 1);
     return t;
   };
+}
+
+/** Hole diameter from the field value; geometric = constant ratio per step (even to the eye). */
+export function holeDiameter(a: ApertureField, t: number): number {
+  return a.interp === 'geometric' ? a.dMax * Math.pow(a.dMin / a.dMax, t) : a.dMax + (a.dMin - a.dMax) * t;
 }
 
 export function circle(u: number, y: number, r: number, n: number): Vec2[] {
@@ -77,7 +89,7 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
     const p = evalPerimeter(layout.perimeter, u, seg);
     return { x: p.x, z: p.z, t: field(p.x, y, p.z, u) };
   };
-  const dOf = (t: number) => a.dMax + (a.dMin - a.dMax) * t;
+  const dOf = (t: number) => holeDiameter(a, t);
   const holes: Hole[] = [];
   const area: Record<string, [number, number]> = {};
 
@@ -98,6 +110,11 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
       const ht = s.holes[s.faces[col.faceIndex].holeType];
       kc = ht.cols; kr = Math.max(1, Math.round(H / ht.pitch)); dFixed = ht.d;
       edgeKeep = Math.min(a.minLigament, (Math.min(W / kc, H / kr) - ht.d) / 2) - 1e-6;
+    } else if (a.layout === 'uniform') {
+      // same grid on every panel → continuous halftone; only the diameter follows the field
+      kc = Math.max(1, Math.round(a.holesAcross));
+      kr = Math.max(1, Math.floor(H / (W / kc) + 0.15));
+      edgeKeep = a.minLigament;
     } else {
       // pitch from the largest hole the field asks for anywhere on this panel
       const dPanel = Math.max(...[[col.u0, y0], [col.u1, y0], [col.u0, y1], [col.u1, y1], [(col.u0 + col.u1) / 2, (y0 + y1) / 2]]

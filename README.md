@@ -25,7 +25,7 @@ North = the long face with the Ø1000 holes (+x). West = back face (−z), east 
 | Preset | What it shows |
 |---|---|
 | Baseline | measured replica (per-face hole types, rectilinear trims, white slab canopy) |
-| F3 Graded N→W | holes Ø1.0 → Ø0.15 from north to west, continuous around corners |
+| F3 Graded · north bloom | one hole per cell everywhere (seamless halftone); Ø1000 across the north-face centre grading geometrically to ~Ø350 east/west and Ø320 south; openness N 46 % · E 14 % · W 15 % · S 6 % |
 | F4 Curves · soft arch / asymmetric swoop / wave | Zones A and B as G2 curves (min radius ≥ 2.3 m) |
 | F5 Canopy blended | the skin dips to a level peel line and rolls out into the canopy as one surface |
 
@@ -38,7 +38,7 @@ North = the long face with the Ø1000 holes (+x). West = back face (−z), east 
 ## Status
 - P1 massing / glazing / site / camera ✔
 - P2 real holes + materials ✔ (swatches ΔE2000 ≤ 5 vs reference)
-- P3 graded apertures ✔ (0 ligament violations, max neighbour Δd 7.2 %)
+- P3 graded apertures ✔ (north bloom: 0 ligament violations, max neighbour Δd 7.5 %)
 - P4 curved zones ✔ (3 presets, κ = 0 at joins, curvature comb)
 - P5 canopy blend ✔
 - P6 exports ✔

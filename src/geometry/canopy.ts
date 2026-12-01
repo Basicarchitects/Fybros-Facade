@@ -4,7 +4,7 @@ import type { Materials } from '../materials/materials';
 import { box, group, mesh, MeshBuilder, setOutline } from './util';
 import { evalPerimeter, sampleProfile, segAt } from './perimeter';
 import { clipPanel, emitPiece, type PanelPiece, type SkinLayout, type SurfaceMap } from './skin';
-import { circle, makeField } from './apertureField';
+import { circle, holeDiameter, makeField } from './apertureField';
 
 /** Baseline: the separate white porch canopy (F5 off). */
 function baselineCanopy(cfg: BuildingConfig, m: Materials): THREE.Group {
@@ -107,13 +107,14 @@ export function buildCanopy(cfg: BuildingConfig, layout: SkinLayout, m: Material
           const W = col.u1 - col.u0, H = r1 - r0;
           const dAt = (u: number, v: number) => {
             const q = map(u, v, 0);
-            const base = a.graded ? a.dMax + (a.dMin - a.dMax) * field(q.x, q.y, q.z, u) : cfg.skin.holes[cfg.skin.faces[col.faceIndex].holeType].d;
+            const base = a.graded ? holeDiameter(a, field(q.x, q.y, q.z, u)) : cfg.skin.holes[cfg.skin.faces[col.faceIndex].holeType].d;
             const fade = v >= 0 ? 0 : S(-v / (bend + D - R));
             return base * (1 + (cb.openness - 1) * fade);
           };
           const dRef = Math.max(0.05, dAt((col.u0 + col.u1) / 2, (r0 + r1) / 2));
-          const pitch = Math.max(dRef / a.fill, dRef + 2 * a.minLigament);
-          const kc = Math.max(1, Math.floor(W / pitch)), kr = Math.max(1, Math.floor(H / pitch));
+          const uniform = a.graded && a.layout === 'uniform';
+          const pitch = uniform ? (col.u1 - col.u0 > 0.3 ? W / Math.max(1, Math.round(a.holesAcross * W / 1.194)) : W) : Math.max(dRef / a.fill, dRef + 2 * a.minLigament);
+          const kc = Math.max(1, Math.round(W / pitch)), kr = Math.max(1, Math.floor(H / pitch + 0.15));
           const cw = W / kc, ch = H / kr;
           for (let i = 0; i < kc; i++) for (let j = 0; j < kr; j++) {
             const u = col.u0 + (i + 0.5) * cw, v = r0 + (j + 0.5) * ch;
