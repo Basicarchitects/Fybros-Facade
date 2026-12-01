@@ -11,12 +11,15 @@ export function deepMerge<T>(base: T, patch: unknown): T {
   return out as T;
 }
 
-export type PresetId = 'baseline' | 'gradedNW';
+export type PresetId = 'baseline' | 'gradedNW' | 'curvesArch' | 'curvesSwoop' | 'curvesWave';
 
 /** baseline = the measured replica with F3–F5 switched off. Later phases add presets here. */
 export const presets: Record<PresetId, { label: string; patch: unknown }> = {
   baseline: { label: 'Baseline (measured replica)', patch: {} },
   gradedNW: { label: 'F3 Graded N→W (large→small)', patch: { skin: { apertures: { graded: true } } } },
+  curvesArch: { label: 'F4 Curves · soft arch', patch: { skin: { apertures: { graded: true } }, curves: { enabled: true, zoneA: { shape: 'softArch' }, zoneB: { shape: 'softArch' } } } },
+  curvesSwoop: { label: 'F4 Curves · asymmetric swoop', patch: { skin: { apertures: { graded: true } }, curves: { enabled: true, zoneA: { shape: 'swoop' }, zoneB: { shape: 'swoop' } } } },
+  curvesWave: { label: 'F4 Curves · wave', patch: { skin: { apertures: { graded: true } }, curves: { enabled: true, zoneA: { shape: 'wave' }, zoneB: { shape: 'wave' } } } },
 };
 
 export function resolveConfig(preset: PresetId, overrides: unknown): BuildingConfig {

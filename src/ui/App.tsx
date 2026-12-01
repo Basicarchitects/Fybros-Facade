@@ -94,7 +94,7 @@ function Scene({ state, built }: { state: AppState; built: BuildResult }) {
     built.root.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
-      const l = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 25), mat);
+      const l = new THREE.LineSegments(mesh.userData.outline ?? new THREE.EdgesGeometry(mesh.geometry, 25), mat);
       l.applyMatrix4(mesh.matrixWorld);
       l.userData.layer = layerOf(mesh);
       g.add(l);
@@ -113,6 +113,7 @@ function Scene({ state, built }: { state: AppState; built: BuildResult }) {
       <primitive object={built.root} />
       {showEdges && <primitive object={edges} />}
       <primitive object={markers} />
+      {built.overlays.comb && <primitive object={built.overlays.comb} />}
       <ReadyFlag stats={built.stats} />
     </>
   );
@@ -154,7 +155,7 @@ export function App() {
   useEffect(() => { const t = setTimeout(() => setCfgKey(key), 250); return () => clearTimeout(t); }, [key]);
   const cfg = useMemo(() => { const [p, o] = JSON.parse(cfgKey); return resolveConfig(p, o); }, [cfgKey]);
   const built = useMemo(() => buildBuilding(cfg, state.style), [cfg, state.style]);
-  useGui(state, setState, built.stats.apertures);
+  useGui(state, setState, built);
 
   // master view is letterboxed to the reference image aspect so the overlay registers 1:1
   const [win, setWin] = useState({ w: innerWidth, h: innerHeight });

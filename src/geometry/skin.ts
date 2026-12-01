@@ -5,6 +5,7 @@ import {
   type PanelColumn, type Perimeter,
 } from './perimeter';
 import { MeshBuilder } from './util';
+import { zoneProfile } from './curves';
 
 /** A trimmed panel piece in unrolled (u, y) coordinates, counter-clockwise. */
 export interface PanelPiece {
@@ -115,8 +116,10 @@ export function layoutSkin(cfg: BuildingConfig): SkinLayout {
   const perimeter = buildPerimeter(s.outline);
   const columns = panelColumns(perimeter, s.faces, s.jointU);
   const rows = skinRows(cfg);
-  const bottom = normaliseProfile(s.bottomProfile);
-  const top = normaliseProfile(s.topProfile);
+  // F4: curved zones replace the measured rectilinear trims
+  const c = cfg.curves;
+  const bottom = normaliseProfile(c.enabled ? zoneProfile(c.zoneB, perimeter.length) : s.bottomProfile);
+  const top = normaliseProfile(c.enabled ? zoneProfile(c.zoneA, perimeter.length) : s.topProfile);
   const minSize = 0.04;                                            // min ligament — slivers below this are dropped
   const pieces: PanelPiece[] = [];
   for (const col of columns) {
@@ -276,15 +279,36 @@ export function buildSkin(cfg: BuildingConfig, layout: SkinLayout, mat: THREE.Ma
   const g = new THREE.Group();
   g.name = 'Skin';
   const byFace = new Map<FaceId, MeshBuilder>();
+  const outlines = new Map<FaceId, number[]>();
   for (const piece of layout.pieces) {
     const f = piece.column.face;
     if (!byFace.has(f)) byFace.set(f, new MeshBuilder());
     emitPiece(byFace.get(f)!, layout.perimeter, piece, cfg.skin.thickness, cfg.skin.cornerArcDivisions);
+    // SketchUp-style outlines: panel contour + hole rims (true loops, not crease detection)
+    const lines = (outlines.get(f) ?? outlines.set(f, []).get(f)!);
+    const seg = piece.column.seg;
+    const step = seg.kind === 'arc' ? (piece.column.u1 - piece.column.u0) / cfg.skin.cornerArcDivisions : Infinity;
+    for (const loop of [piece.outline, ...piece.holes]) {
+      for (let i = 0; i < loop.length; i++) {
+        const [ua, ya] = loop[i], [ub, yb] = loop[(i + 1) % loop.length];
+        const n = Math.max(1, Math.ceil(Math.abs(ub - ua) / step));
+        for (let k = 0; k < n; k++) {
+          const t0 = k / n, t1 = (k + 1) / n;
+          for (const t of [t0, t1]) {
+            const u = ua + (ub - ua) * t, p = evalPerimeter(layout.perimeter, u, seg);
+            lines.push(p.x + p.nx * 0.002, ya + (yb - ya) * t, p.z + p.nz * 0.002);
+          }
+        }
+      }
+    }
   }
   for (const [face, mb] of byFace) {
     if (mb.empty) continue;
     const m = new THREE.Mesh(mb.build(), mat);
     m.name = `Skin_${face}`;
+    const og = new THREE.BufferGeometry();
+    og.setAttribute('position', new THREE.Float32BufferAttribute(outlines.get(face) ?? [], 3));
+    m.userData.outline = og;                       // used by the viewer for edges; not exported
     m.castShadow = true;
     m.receiveShadow = true;
     g.add(m);

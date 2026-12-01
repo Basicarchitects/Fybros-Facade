@@ -7,13 +7,16 @@ import { buildGlazing } from './glazing';
 import { buildSite } from './site';
 import { buildCanopy } from './canopy';
 import { buildSignage } from './signage';
+import { buildCurveEdges, buildCurvatureComb, curveStats, type CurveStats } from './curves';
 import { applyApertures, type ApertureStats, type Hole } from './apertureField';
 
 export interface BuildResult {
   root: THREE.Group;
   skin: SkinLayout;
   holes: Hole[];
-  stats: { panels: number; trimmed: number; perFace: Record<string, number>; triangles: number; apertures: ApertureStats };
+  /** debug overlays — never exported */
+  overlays: { comb: THREE.LineSegments | null };
+  stats: { panels: number; trimmed: number; perFace: Record<string, number>; triangles: number; apertures: ApertureStats; curves: Record<'A' | 'B', CurveStats> | null };
 }
 
 /**
@@ -32,6 +35,7 @@ export function buildBuilding(cfg: BuildingConfig, style: StyleId = 'realistic')
     buildMassing(cfg, mats),
     buildGlazing(cfg, mats),
     buildSkin(cfg, skin, mats.skin),
+    buildCurveEdges(cfg, skin.perimeter, mats),
     buildCanopy(cfg, mats),
     buildSignage(cfg, mats),
   );
@@ -45,6 +49,7 @@ export function buildBuilding(cfg: BuildingConfig, style: StyleId = 'realistic')
   });
   return {
     root, skin, holes: ap.holes,
-    stats: { panels: skin.pieces.length, trimmed: skin.pieces.filter((p) => p.trimmed).length, perFace, triangles, apertures: ap.stats },
+    overlays: { comb: cfg.curves.enabled && cfg.curves.comb ? buildCurvatureComb(cfg, skin.perimeter) : null },
+    stats: { panels: skin.pieces.length, trimmed: skin.pieces.filter((p) => p.trimmed).length, perFace, triangles, apertures: ap.stats, curves: cfg.curves.enabled ? curveStats(cfg) : null },
   };
 }

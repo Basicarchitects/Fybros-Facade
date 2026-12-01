@@ -3,23 +3,58 @@ import { button, folder, useControls } from 'leva';
 import type { AppState } from '../model/urlState';
 import { presets, resolveConfig, type PresetId } from '../model/presets';
 import type { BuildingConfig } from '../model/config';
+import type { BuildResult } from '../geometry/buildBuilding';
 
-type Stats = { holes: number; violations: number; maxNeighbourDelta: number; neighbourOk: boolean; opennessPerFace: Record<string, number> } | null;
+/** A config-bound GUI parameter: path into BuildingConfig + leva schema. */
+type Param = { key: string; path: string[]; folder: string; schema: Record<string, unknown> };
 
-const apValues = (c: BuildingConfig) => {
-  const a = c.skin.apertures;
-  return {
-    graded: a.graded, mode: a.mode, dMax: a.dMax, dMin: a.dMin, invert: a.invert, easing: a.easing,
-    steps: a.steps, minLigament: a.minLigament, fill: a.fill,
-    showHoles: c.skin.showHoles, circleSegments: c.skin.circleSegments, thickness: c.skin.thickness,
-  };
-};
+const P = (folder: string, key: string, path: string, schema: Record<string, unknown> = {}): Param =>
+  ({ key, path: path.split('.'), folder, schema });
 
-/** leva panel. Groups: Preset / View / Massing / Skin / Apertures (Curves, Canopy, Materials follow in P4–P6). */
-export function useGui(state: AppState, onChange: (s: AppState) => void, stats: Stats) {
-  const cfg0 = resolveConfig(state.preset, state.overrides);
-  const ap0 = apValues(cfg0);
+const shapes = { 'Soft arch': 'softArch', 'Asymmetric swoop': 'swoop', Wave: 'wave' };
+
+export const params: Param[] = [
+  P('Skin', 'showHoles', 'skin.showHoles', { label: 'holes' }),
+  P('Skin', 'circleSegments', 'skin.circleSegments', { min: 8, max: 48, step: 4, label: 'circle segs (LOD)' }),
+  P('Skin', 'thickness', 'skin.thickness', { min: 0, max: 0.02, step: 0.001 }),
+  P('Apertures', 'graded', 'skin.apertures.graded'),
+  P('Apertures', 'mode', 'skin.apertures.mode', { options: { 'North → West': 'directional', Vertical: 'vertical', 'Around perimeter': 'around', Radial: 'radial' } }),
+  P('Apertures', 'dMax', 'skin.apertures.dMax', { min: 0.05, max: 1.1, step: 0.01, label: 'd max (m)' }),
+  P('Apertures', 'dMin', 'skin.apertures.dMin', { min: 0.05, max: 1.1, step: 0.01, label: 'd min (m)' }),
+  P('Apertures', 'invert', 'skin.apertures.invert'),
+  P('Apertures', 'easing', 'skin.apertures.easing', { options: ['linear', 'smoothstep', 'easeIn', 'easeOut'] }),
+  P('Apertures', 'steps', 'skin.apertures.steps', { min: 0, max: 12, step: 1, label: 'steps (0=cont.)' }),
+  P('Apertures', 'minLigament', 'skin.apertures.minLigament', { min: 0.01, max: 0.15, step: 0.005, label: 'min ligament' }),
+  P('Apertures', 'fill', 'skin.apertures.fill', { min: 0.4, max: 0.9, step: 0.01, label: 'fill d/pitch' }),
+  P('Curves', 'curved', 'curves.enabled', { label: 'curved zones' }),
+  P('Curves', 'shapeA', 'curves.zoneA.shape', { options: shapes, label: 'Zone A shape' }),
+  P('Curves', 'ampA', 'curves.zoneA.amp', { min: -6, max: -0.5, step: 0.05, label: 'Zone A depth' }),
+  P('Curves', 'u0A', 'curves.zoneA.u0', { min: 10, max: 30, step: 0.1, label: 'Zone A start u' }),
+  P('Curves', 'u1A', 'curves.zoneA.u1', { min: 30, max: 50, step: 0.1, label: 'Zone A end u' }),
+  P('Curves', 'shapeB', 'curves.zoneB.shape', { options: shapes, label: 'Zone B shape' }),
+  P('Curves', 'ampB', 'curves.zoneB.amp', { min: 1, max: 10, step: 0.05, label: 'Zone B height' }),
+  P('Curves', 'u0B', 'curves.zoneB.u0', { min: -2, max: 8, step: 0.1, label: 'Zone B start u' }),
+  P('Curves', 'u1B', 'curves.zoneB.u1', { min: 15, max: 35, step: 0.1, label: 'Zone B end u' }),
+  P('Curves', 'minRadius', 'curves.minRadius', { min: 0.5, max: 10, step: 0.1, label: 'min radius' }),
+  P('Curves', 'comb', 'curves.comb', { label: 'curvature comb' }),
+  P('Curves', 'combScale', 'curves.combScale', { min: 1, max: 100, step: 1, label: 'comb scale' }),
+];
+
+const get = (o: unknown, path: string[]) => path.reduce((a: any, k) => a?.[k], o);       // eslint-disable-line @typescript-eslint/no-explicit-any
+const valuesOf = (c: BuildingConfig) => Object.fromEntries(params.map((p) => [p.key, get(c, p.path)]));
+
+function setPath(o: Record<string, unknown>, path: string[], v: unknown) {
+  let cur = o;
+  for (const k of path.slice(0, -1)) cur = (cur[k] ??= {}) as Record<string, unknown>;
+  cur[path[path.length - 1]] = v;
+}
+
+/** leva panel. Groups: Preset / View / Massing / Skin / Apertures / Curves (Canopy, Materials follow in P5–P6). */
+export function useGui(state: AppState, onChange: (s: AppState) => void, built: BuildResult) {
+  const v0 = valuesOf(resolveConfig(state.preset, state.overrides));
   const ready = useRef(false);
+  const folders: Record<string, Record<string, unknown>> = {};
+  for (const p of params) (folders[p.folder] ??= {})[p.key] = { value: v0[p.key], ...p.schema };
 
   const [v, set] = useControls(() => ({
     Preset: { value: state.preset, options: Object.fromEntries(Object.entries(presets).map(([k, p]) => [p.label, k])) },
@@ -38,22 +73,9 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, stats: 
       site: state.layers.site, massing: state.layers.massing, glazing: state.layers.glazing,
       skin: state.layers.skin, canopy: state.layers.canopy, signage: state.layers.signage,
     }, { collapsed: true }),
-    Skin: folder({
-      showHoles: { value: ap0.showHoles, label: 'holes' },
-      circleSegments: { value: ap0.circleSegments, min: 8, max: 48, step: 4, label: 'circle segs (LOD)' },
-      thickness: { value: ap0.thickness, min: 0, max: 0.02, step: 0.001 },
-    }, { collapsed: true }),
-    Apertures: folder({
-      graded: ap0.graded,
-      mode: { value: ap0.mode, options: { 'North → West': 'directional', Vertical: 'vertical', 'Around perimeter': 'around', Radial: 'radial' } },
-      dMax: { value: ap0.dMax, min: 0.05, max: 1.1, step: 0.01, label: 'd max (m)' },
-      dMin: { value: ap0.dMin, min: 0.05, max: 1.1, step: 0.01, label: 'd min (m)' },
-      invert: ap0.invert,
-      easing: { value: ap0.easing, options: ['linear', 'smoothstep', 'easeIn', 'easeOut'] },
-      steps: { value: ap0.steps, min: 0, max: 12, step: 1, label: 'steps (0=cont.)' },
-      minLigament: { value: ap0.minLigament, min: 0.01, max: 0.15, step: 0.005, label: 'min ligament' },
-      fill: { value: ap0.fill, min: 0.4, max: 0.9, step: 0.01, label: 'fill d/pitch' },
-    }),
+    Skin: folder(folders.Skin as never, { collapsed: true }),
+    Apertures: folder(folders.Apertures as never),
+    Curves: folder(folders.Curves as never),
     'copy link': button(() => navigator.clipboard?.writeText(location.href)),
   }));
 
@@ -62,47 +84,41 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, stats: 
   useEffect(() => {
     if (v.Preset === lastPreset.current) return;
     lastPreset.current = v.Preset as PresetId;
-    set(apValues(resolveConfig(v.Preset as PresetId, {})));
+    set(valuesOf(resolveConfig(v.Preset as PresetId, {})) as never);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.Preset]);
 
   useEffect(() => {
     if (!ready.current) { ready.current = true; return; }
-    const base = apValues(resolveConfig(v.Preset as PresetId, {}));
-    const cur = apValues(resolveConfig(v.Preset as PresetId, {}));
-    Object.assign(cur, {
-      graded: v.graded, mode: v.mode, dMax: v.dMax, dMin: v.dMin, invert: v.invert, easing: v.easing, steps: v.steps,
-      minLigament: v.minLigament, fill: v.fill, showHoles: v.showHoles, circleSegments: v.circleSegments, thickness: v.thickness,
-    });
-    // overrides = only what differs from the preset
-    const apPatch: Record<string, unknown> = {}, skinPatch: Record<string, unknown> = {};
-    for (const k of Object.keys(cur) as (keyof typeof cur)[]) {
-      if (cur[k] === base[k]) continue;
-      if (k === 'showHoles' || k === 'circleSegments' || k === 'thickness') skinPatch[k] = cur[k];
-      else apPatch[k] = cur[k];
-    }
-    const overrides = Object.keys(apPatch).length || Object.keys(skinPatch).length
-      ? { skin: { ...skinPatch, ...(Object.keys(apPatch).length ? { apertures: apPatch } : {}) } } : {};
+    const base = valuesOf(resolveConfig(v.Preset as PresetId, {}));
+    const overrides: Record<string, unknown> = {};
+    const vv = v as Record<string, unknown>;
+    for (const p of params) if (vv[p.key] !== base[p.key]) setPath(overrides, p.path, vv[p.key]);
     onChange({
       ...state,
       preset: v.Preset as AppState['preset'],
       view: v.view as AppState['view'],
       style: v.style as AppState['style'],
-      edges: v.edges, compare: v.compare, refOpacity: v.refOpacity,
-      layers: { site: v.site, massing: v.massing, glazing: v.glazing, skin: v.skin, canopy: v.canopy, signage: v.signage },
+      edges: v.edges as boolean, compare: v.compare as boolean, refOpacity: v.refOpacity as number,
+      layers: { site: v.site, massing: v.massing, glazing: v.glazing, skin: v.skin, canopy: v.canopy, signage: v.signage } as AppState['layers'],
       overrides,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(v)]);
 
   // read-only acceptance readout
-  useControls('Apertures · readout', {
-    holes: { value: String(stats?.holes ?? '–'), editable: false },
-    violations: { value: String(stats?.violations ?? '–'), editable: false },
-    'max Δd neighbours': { value: stats ? `${(stats.maxNeighbourDelta * 100).toFixed(1)} % ${stats.neighbourOk ? 'OK' : 'OVER LIMIT'}` : '–', editable: false },
+  const a = built.stats.apertures, c = built.stats.curves;
+  useControls('Readout', {
+    holes: { value: String(a.holes), editable: false },
+    violations: { value: String(a.violations), editable: false },
+    'max Δd neighbours': { value: `${(a.maxNeighbourDelta * 100).toFixed(1)} % ${a.neighbourOk ? 'OK' : 'OVER LIMIT'}`, editable: false },
     'openness %': {
-      value: stats ? Object.entries(stats.opennessPerFace).filter(([f]) => !f.startsWith('corner')).map(([f, o]) => `${f} ${o}`).join(' · ') : '–',
+      value: Object.entries(a.opennessPerFace).filter(([f]) => !f.startsWith('corner')).map(([f, o]) => `${f} ${o}`).join(' · '),
       editable: false,
     },
-  }, [stats]);
+    curves: {
+      value: c ? `A Rmin ${c.A.minRadius} m ${c.A.radiusOk ? 'OK' : 'LOW'} · B Rmin ${c.B.minRadius} m ${c.B.radiusOk ? 'OK' : 'LOW'} · κ@joins≈0` : 'off',
+      editable: false,
+    },
+  }, [built]);
 }

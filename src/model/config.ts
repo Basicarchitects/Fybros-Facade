@@ -66,6 +66,17 @@ export interface ApertureField {
   maxNeighbourDelta: number;  // acceptance: max relative Δd between neighbouring holes
 }
 
+export type CurveShape = 'softArch' | 'swoop' | 'wave';
+
+/** F4 — a curved replacement for a rectilinear trim zone, defined over unrolled u. */
+export interface CurveZone {
+  u0: number;            // start (tangent join) on the perimeter
+  u1: number;            // end (tangent join)
+  base: number;          // straight edge height outside the zone
+  amp: number;           // peak offset from base (+ up, − down)
+  shape: CurveShape;
+}
+
 export interface MaterialSpec {
   name: string;          // exported material name
   color: string;         // sRGB hex
@@ -142,6 +153,16 @@ export interface BuildingConfig {
 
   camera: {
     master: { position: Vec3; target: Vec3; fov: number; aspect: number; refImage: string };
+  };
+
+  curves: {
+    enabled: boolean;      // false = measured rectilinear trims (baseline)
+    zoneA: CurveZone;      // top-right setback notch
+    zoneB: CurveZone;      // ground-level lift-off over the entrance
+    minRadius: number;     // acceptance: min radius of curvature (m)
+    edgeBand: number;      // depth of the fascia that follows the curved edge (m)
+    comb: boolean;         // curvature-comb debug overlay
+    combScale: number;
   };
 
   /** north direction in plan (x,z unit vector); west = north rotated 90° (seen from above) */
@@ -287,6 +308,17 @@ export const baselineConfig: BuildingConfig = {
     // solved from 2D↔3D correspondences on public/ref/master.png (tools/solve_camera.mjs)
     // rms reprojection error 9.8 px over 12 points (P1)
     master: { position: [72.15, 19.117, 0.737], target: [41.755, 14.923, -24.926], fov: 27.01, aspect: 991 / 750, refImage: 'ref/master.png' },
+  },
+
+  curves: {
+    enabled: false,
+    // extents = the measured trim zones (tangent points of the baseline profiles)
+    zoneA: { u0: 20.018, u1: 39.374, base: 23.596, amp: -3.312, shape: 'swoop' },   // M extents/depth
+    zoneB: { u0: 0.386, u1: 28.842, base: 3.522, amp: 5.644, shape: 'swoop' },     // M extents/height
+    minRadius: 2.0,                                                                      // A
+    edgeBand: 0.6,                                                                       // M skin → glass line cavity
+    comb: false,
+    combScale: 20,
   },
 
   north: [1, 0],                                                                      // user: face with the largest holes (x = 27.813) is north → west = −z (back face)
