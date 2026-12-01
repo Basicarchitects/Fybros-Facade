@@ -214,10 +214,14 @@ function Neighbour({ screen }: { screen: THREE.Texture }) {
 export function Surroundings({ cfg }: { cfg: BuildingConfig }) {
   const T = useTextures();
   const gnd = cfg.site.ground;
-  const yTop = gnd.y1, yRoad = gnd.y1 - 0.15;
+  // street sits right outside the boundary wall (no deep setback): footpath from the wall line, then the carriageway;
+  // laid over the site slab so the plot's paving does not run under the road
+  const wallPts = cfg.site.walls.flat();
+  const wallX = Math.max(...wallPts.map((p) => p[0])), wallZ = Math.max(...wallPts.map((p) => p[1]));
+  const yRoad = gnd.y1 + 0.01, yTop = gnd.y1 + 0.16;
   // street runs along the east (+x) edge of the plot, a cross street past the front (+z) edge
-  const fp0 = gnd.x1, fp1 = fp0 + 3, rd0 = fp1, rd1 = rd0 + 10, fp2 = rd1 + 3;
-  const cz0 = gnd.z1, cz1 = cz0 + 3, cr1 = cz1 + 10;
+  const fp0 = wallX + 0.1, fp1 = fp0 + 3, rd0 = fp1, rd1 = rd0 + 10, fp2 = rd1 + 3;
+  const cz0 = wallZ + 0.1, cz1 = cz0 + 3, cr1 = cz1 + 10;
   const zA = -200, zB = 200, xA = -200;
 
   const trees = useMemo<Tree[]>(() => {
@@ -243,8 +247,6 @@ export function Surroundings({ cfg }: { cfg: BuildingConfig }) {
       const a = r() * Math.PI * 2, d = 170 + r() * 120;
       out.push({ x: 22 + Math.cos(a) * d, z: -42 + Math.sin(a) * d, h: 12 + r() * 10, r: 5 + r() * 4 });
     }
-    for (let z = gnd.z0 + 1; z < gnd.z1 - 1; z += 1.3 + r() * 0.6)                                     // hedge inside the footpath
-      out.push({ x: fp0 - 0.9 - r() * 0.4, z, h: 0, r: 0.9 + r() * 0.5, bush: true });
     for (let z = -150; z < 60; z += 1.6 + r()) if (r() < 0.6) out.push({ x: fp2 + 1 + r() * 3, z, h: 0, r: 0.8 + r() * 0.6, bush: true });
     return out;
   }, [fp0, fp2, rd0, rd1, cz0, cz1, cr1, gnd.z0, gnd.z1, cfg.camera.master]);
@@ -272,7 +274,7 @@ export function Surroundings({ cfg }: { cfg: BuildingConfig }) {
     <group name="__surroundings">
       <Sky />
       {/* lawn everywhere else */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, yRoad - 0.02, 0]} receiveShadow>
+      <mesh rotation-x={-Math.PI / 2} position={[0, gnd.y1 - 0.17, 0]} receiveShadow>
         <planeGeometry args={[2400, 2400]} />
         <meshStandardMaterial map={T.grass} roughness={1} />
       </mesh>
@@ -293,13 +295,9 @@ export function Surroundings({ cfg }: { cfg: BuildingConfig }) {
       {slab(fp0, fp1, zA, cz1, yRoad, yTop, <meshStandardMaterial map={pav(fp1 - fp0, cz1 - zA)} roughness={0.85} />, 'fpW')}
       {slab(rd1, fp2, zA, zB, yRoad, yTop, <meshStandardMaterial map={pav(fp2 - rd1, zB - zA)} roughness={0.85} />, 'fpE')}
       {slab(xA, fp0, cz0, cz1, yRoad, yTop, <meshStandardMaterial map={pav(fp0 - xA, cz1 - cz0)} roughness={0.85} />, 'fpN')}
-      {slab(xA, rd0, cr1, cr1 + 3, yRoad, yTop, <meshStandardMaterial map={pav(rd0 - xA, 3)} roughness={0.85} />, 'fpS')}
+      {slab(xA, rd0, cr1, Math.max(cr1 + 3, gnd.z1 + 0.3), yRoad, yTop, <meshStandardMaterial map={pav(rd0 - xA, 3)} roughness={0.85} />, 'fpS')}
       {slab(fp1 - 0.15, fp1, zA, cz1, yRoad, yTop + 0.02, <meshStandardMaterial color="#b9b6ae" roughness={0.8} />, 'kW')}
       {slab(rd1, rd1 + 0.15, zA, zB, yRoad, yTop + 0.02, <meshStandardMaterial color="#b9b6ae" roughness={0.8} />, 'kE')}
-      {/* corten street wall along the plot edge (gaps for gate + entrance) */}
-      {[[gnd.z0, -60], [-58, -31], [-27, gnd.z1]].map(([a, b], i) =>
-        slab(fp0 - 0.25, fp0 - 0.05, a, b, yTop, yTop + 2.2,
-          <meshStandardMaterial map={T.corten} roughness={0.85} metalness={0.25} />, `cw${i}`))}
       <Vegetation trees={trees} leaves={T.leaves} />
       <Neighbour screen={T.screen} />
     </group>
