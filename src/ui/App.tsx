@@ -19,6 +19,7 @@ import { ToneMappingMode } from 'postprocessing';
 import { CameraPath, resolveKeys, summariseHits, type WalkSettings } from '../model/walkthrough';
 import { WalkProbe, WalkthroughRig, walkBridge, type WalkMode } from './Walkthrough';
 import { WalkthroughPanel } from './WalkthroughPanel';
+import { SunPanel, SunScene, sunStore, useSun } from './SunStudy';
 
 const query = new URLSearchParams(location.search);
 const recordMode = query.get('record') === '1';
@@ -241,7 +242,17 @@ export function App() {
   useEffect(() => { const t = setTimeout(() => setCfgKey(key), 250); return () => clearTimeout(t); }, [key]);
   const cfg = useMemo(() => { const [p, o] = JSON.parse(cfgKey); return resolveConfig(p, o); }, [cfgKey]);
   const built = useMemo(() => buildBuilding(cfg, state.style), [cfg, state.style]);
-  useGui(state, setState, built);
+  const guiSet = useGui(state, setState, built);
+  // sun study: real Chennai sun, shadows through the skin, ray-traced heat print on a floor
+  // (clock + settings live in sunStore, so playing the day never re-renders the app)
+  const sunOn = useSun('on'), sunFacade = useSun('facade');
+  const openSun = () => {
+    const p: Record<string, unknown> = { view: 'orbit', style: 'realistic' };
+    if (state.preset === 'baseline') p.Preset = 'curvesWave';     // F4 wave, circular apertures
+    guiSet(p);
+    sunStore.set({ on: true });
+  };
+  const sceneState = sunOn && !sunFacade ? { ...state, layers: { ...state.layers, skin: false } } : state;
   // side panel width: drag its left edge; remembered per browser
   const [panelW, setPanelW] = useState(() => { try { return +(localStorage.getItem('panelW') ?? 0) || 340; } catch { return 340; } });
   useEffect(() => { try { localStorage.setItem('panelW', String(Math.round(panelW))); } catch { /* ignore */ } }, [panelW]);
@@ -310,8 +321,8 @@ export function App() {
       <div className={sized ? 'viewport rec' : 'viewport'} style={{ width: box.w, height: box.h, transform: sized ? `scale(${recScale})` : undefined }}>
         <Canvas
           resize={{ offsetSize: true }}
-          dpr={widget || sized ? 1 : [1, 2]}
-          shadows={state.style === 'realistic'}
+          dpr={widget || sized ? 1 : sunOn ? [1, 1.5] : [1, 2]}
+          shadows={state.style === 'realistic' || sunOn}
           gl={{ antialias: true, preserveDrawingBuffer: true }}
           style={{ background: state.style === 'realistic' && state.environment ? '#dfe3e6' : '#ffffff' }}
         >
@@ -319,17 +330,19 @@ export function App() {
             ? <CameraRig view={state.view} cfg={cfg} />
             : <WalkthroughRig path={wPath} ws={state.walk} mode={wMode} time={wTime} onTime={setWTime} onEnd={() => setWMode('scrub')} />}
           <WalkProbe masterTarget={cfg.camera.master.target} />
-          <Lights style={state.style} />
-          <Scene state={state} built={built} />
+          {sunOn
+            ? <SunScene built={built} cfg={cfg} />
+            : <Lights style={state.style} />}
+          <Scene state={sceneState} built={built} />
           <ExportBridge built={built} />
           {state.style === 'realistic' && (
             <>
-              <Environment files="env/sky_1k.hdr" environmentIntensity={0.55} />
+              <Environment files="env/sky_1k.hdr" environmentIntensity={sunOn ? 0.3 : 0.55} />
               {state.environment && <fog attach="fog" args={['#e1e4e6', 120, 520]} />}
               {state.environment && <Surroundings cfg={cfg} />}
               {/* ambient occlusion grounds the building, trees and walls; ACES + light vignette = photographic */}
               <EffectComposer multisampling={0}>
-                <N8AO aoRadius={1.6} distanceFalloff={0.6} intensity={2.2} halfRes />
+                {sunOn ? <></> : <N8AO aoRadius={1.6} distanceFalloff={0.6} intensity={2.2} halfRes />}
                 <SMAA />
                 <GlassBloom built={built} />
                 <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
@@ -340,6 +353,7 @@ export function App() {
         </Canvas>
         {state.compare && lock && <CompareOverlay src={cfg.camera.master.refImage} opacity={state.refOpacity} />}
       </div>
+      {!widget && <SunPanel onOpen={openSun} />}
       {!widget && (
         <WalkthroughPanel ws={state.walk} setWs={setWalk} keys={wKeys} path={wPath}
           mode={wMode} setMode={setWMode} time={wTime} setTime={setWTime} />

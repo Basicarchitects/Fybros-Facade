@@ -29,3 +29,19 @@ html, body, #root { margin: 0; height: 100%; background: var(--bg); color: var(-
 .wt-checks .ok { color: #8fd18f; }
 .wt-checks .warn { color: #ffb36b; }
 .wt-msg { margin-top: 4px; }
+
+/* Sun study dock (top-left) */
+.sun-toggle { left: 132px; background: #b5531f; }
+.wt.sun { top: 12px; bottom: auto; width: min(540px, calc(100vw - 24px)); }
+.wt .seg { display: inline-flex; border: 1px solid #4a4a52; border-radius: 5px; overflow: hidden; }
+.wt .seg button { border: 0; border-radius: 0; padding: 5px 12px; background: #2c2c31; }
+.wt .seg button.sel { background: #e8e8e8; color: #1d1d1b; font-weight: 600; }
+.sun-read { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0 6px; }
+.sun-read span { display: block; color: #a5a5ad; }
+.sun-read b { font-size: 13px; font-variant-numeric: tabular-nums; }
+.sun-tab { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sun-tab th { text-align: right; color: #a5a5ad; font-weight: 500; padding: 2px 6px; }
+.sun-tab th:first-child, .sun-tab td:first-child { text-align: left; }
+.sun-tab td { text-align: right; padding: 3px 6px; border-top: 1px solid #333338; }
+.sun-tab td.ok { color: #8fd18f; font-weight: 600; }
+.sun-legend i { display: inline-block; width: 170px; height: 10px; border-radius: 2px; }

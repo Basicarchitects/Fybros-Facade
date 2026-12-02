@@ -83,7 +83,7 @@ function setPath(o: Record<string, unknown>, path: string[], v: unknown) {
 }
 
 /** leva panel. Groups: Preset / View / Massing / Skin / Apertures / Curves (Canopy, Materials follow in P5–P6). */
-export function useGui(state: AppState, onChange: (s: AppState) => void, built: BuildResult) {
+export function useGui(state: AppState, onChange: (s: AppState) => void, built: BuildResult): (v: Record<string, unknown>) => void {
   const v0 = valuesOf(resolveConfig(state.preset, state.overrides));
   const ready = useRef(false);
   const folders: Record<string, Record<string, unknown>> = {};
@@ -171,4 +171,5 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
       editable: false,
     },
   }, [built]);
+  return set as unknown as (v: Record<string, unknown>) => void;
 }
