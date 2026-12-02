@@ -20,6 +20,7 @@ import { CameraPath, resolveKeys, summariseHits, type WalkSettings } from '../mo
 import { WalkProbe, WalkthroughRig, walkBridge, type WalkMode } from './Walkthrough';
 import { WalkthroughPanel } from './WalkthroughPanel';
 import { SunPanel, SunScene, sunStore, useSun } from './SunStudy';
+import { OpennessPanel } from './OpennessPanel';
 
 const query = new URLSearchParams(location.search);
 const recordMode = query.get('record') === '1';
@@ -354,6 +355,7 @@ export function App() {
         {state.compare && lock && <CompareOverlay src={cfg.camera.master.refImage} opacity={state.refOpacity} />}
       </div>
       {!widget && <SunPanel onOpen={openSun} />}
+      {!widget && <OpennessPanel built={built} apply={guiSet} />}
       {!widget && (
         <WalkthroughPanel ws={state.walk} setWs={setWalk} keys={wKeys} path={wPath}
           mode={wMode} setMode={setWMode} time={wTime} setTime={setWTime} />

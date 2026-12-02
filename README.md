@@ -25,7 +25,7 @@ North = the long face with the Ø1000 holes (+x). West = back face (−z), east 
 | Preset | What it shows |
 |---|---|
 | Baseline | measured replica (per-face hole types, rectilinear trims, white slab canopy) |
-| F3 One size per facade · N+S large, E+W small | one hole per cell everywhere; **one aperture size per facade** (construction: the size cannot change within a facade), sized from the required openness: N Ø800 · S Ø775 · E Ø400 · W Ø400 → N 32.3 % · S 31.5 % · E 8.5 % · W 8.5 % (required 31 / 30 / 8.5 / 8.4 %). See `docs/aperture-schedule.md` |
+| F3 One size per facade · N large, S/E/W small | one hole per cell everywhere; **one aperture size per facade** (construction: the size cannot change within a facade), sized from the required openness: N Ø1000 · S Ø575 · E Ø550 · W Ø550 → N 50.2 % · S 17.4 % · E 15.8 % · W 16.0 % (required 49 / 17 / 15.5 / 15.5 %, from the glare-free openness study). See `docs/aperture-schedule.md` |
 | F4 Curves · soft arch / asymmetric swoop / wave | Zones A and B as G2 curves (min radius ≥ 2.3 m) |
 | F5 Canopy blended | the skin dips to a level peel line and rolls out into the canopy as one surface |
 
@@ -33,7 +33,7 @@ North = the long face with the Ø1000 holes (+x). West = back face (−z), east 
 Construction rule: the aperture size cannot change within a facade. `skin.apertures.sizing = 'perFace'` (default) gives every
 facade one size; corner panels take the size of the short face they turn from (FR/FL → East, BR/BL → West).
 With `autoSize` on, each facade's size is solved for its **required openness** (`targetOpenness`, % of skin panel area,
-from the F4 sun/heat study: N 31 · S 30 · E 8.5 · W 8.4) and rounded **up** to the 25 mm tool step (`dRound`), so the
+from the per-facade openness study, ◐ Openness study panel: N 49 · S 17 · E 15.5 · W 15.5) and rounded **up** to the 25 mm tool step (`dRound`), so the
 requirement is met. While auto-size is on, the Ø sliders show the solved sizes; dragging one switches auto-size off and uses your sizes (tick it again to re-solve). The panel shows only the sliders that act on the current mode: the Baseline (measured replica) has fixed measured holes, so tick *parametric* (or pick an F3–F5 preset) to size them. The canopy peel keeps the north size and
 thins the holes out toward its tip instead of shrinking them. `sizing = 'field'` keeps the old continuous grading (concept only).
 GUI → Readout shows *apertures per facade* and *open % achieved / required*.

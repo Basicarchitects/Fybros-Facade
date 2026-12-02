@@ -41,8 +41,9 @@ const M = (() => {
   const weight = HI => Math.min(1.4, Math.max(0.04, (HI-31)/12));
   // faces: id, outward normal (x,z)
   const FACES = { N:[1,0], S:[-1,0], E:[0,1], W:[0,-1] };
-  const OPEN = { uniform:{N:.31,S:.31,E:.31,W:.31}, f4:{N:.31,S:.30,E:.085,W:.084} };
-  const DIAM = { uniform:{N:.95,S:.95,E:.95,W:.95}, f4:{N:.80,S:.775,E:.425,W:.40} };
+  // f4 = as built in the facade tool (curvesWave preset) after the per-facade optimisation below; prev = the earlier heat-only split
+  const OPEN = { uniform:{N:.31,S:.31,E:.31,W:.31}, f4:{N:.502,S:.173,E:.159,W:.158}, prev:{N:.31,S:.30,E:.085,W:.084} };
+  const DIAM = { uniform:{N:.95,S:.95,E:.95,W:.95}, f4:{N:1.0,S:.575,E:.55,W:.55}, prev:{N:.80,S:.775,E:.425,W:.40} };
   // fraction of a hole's area seen at incidence: thick panel + small hole -> narrower aperture
   const angleFactor = (cosInc, d) => { const tan = Math.sqrt(Math.max(0,1-cosInc*cosInc))/Math.max(cosInc,1e-3); return Math.max(0, 1 - PANEL_T*tan/d); };
   // beam test from floor point (x,z) toward sun s: returns face or null
@@ -87,6 +88,71 @@ const M = (() => {
     for(let h=5.5;h<=19;h+=0.25){ const s=sun(m,15,h); if(s.y<=0.02) continue; const q=irr(m,s);
       for(const f in FACES){ const n=FACES[f]; const c=s.x*n[0]+s.z*n[1]; r[f]+= (Math.max(0,c)*q.dni + q.dhi*0.5)*0.25/1000; } }
     return r; }
-  return {sun,temp,feels,rh,heatIndex,irr,weight,beamFace,heatmap,verticalIncident,OPEN,DIAM,FACES,PX,PZ,H,CAV,NX,NZ,STEP,CLIM,DAYS,LAT,LON,angleFactor,SHGC};
+
+  // ---- openness optimisation: one perimeter zone per face, openness P (0..1) ----
+  // Daylight: sky + ground light through the skin (P) and glass (TAU), split-flux (direct strip + inter-reflected).
+  // Glare: annual sunlight exposure ASE(1000 lux, 250 h); dappled sun covers P*angleFactor of the beam footprint.
+  // Energy: lighting dimmed to 500 lux (LPD) + solar & lighting heat removed at COP.
+  const OPT = { TAU:0.62, ZD:4.5, WP:0.75, LPD:7.5, COP:3.2, TARGET:500, SDA_LUX:300, SDA_MIN:0.55, ASE_LUX:1000, ASE_H:250, ASE_MAX:0.10, OVER_LUX:3000, OVER_T:0.10, OVER_MAX:0.10,
+    RHO:0.5, MF:0.85, KB:95, KD:120, GROUND:0.2, CELL:1.19*1.22, OCC:[8,18] };
+  const holeD = (P) => Math.sqrt(P*OPT.CELL*4/Math.PI);
+  const FLEN = { N:PZ, S:PZ, E:PX, W:PX };
+  function faceStudy(face, P){
+    const n=FACES[face], len=FLEN[face], Aw=len*H, Az=len*OPT.ZD, d=holeD(P);
+    const pts=[]; for(let x=0.125;x<OPT.ZD;x+=0.25) pts.push(x);
+    const okH=new Float32Array(pts.length), sunH=new Float32Array(pts.length), hiH=new Float32Array(pts.length);
+    const a=OPT.WP>0?0:0, top=H-OPT.WP;   // window strip from work plane (0) to head (top), relative to work plane
+    const Atot = 2*Az + 2*OPT.ZD*H + len*H; // floor, ceiling, side walls, back plane of the zone
+    let occ=0, light=0, solar=0, peak=0, hours=0;
+    for(let m=0;m<12;m++) for(const day of [8,22]) for(let h=5.5;h<19;h+=0.5){
+      const s=sun(m,day,h+0.25); if(s.y<=0.02) continue;
+      const sc=DAYS[m]/2*0.5;              // hours represented by this sample
+      const r=irr(m,s), ghi=r.dni*s.y+r.dhi;
+      const cn=s.x*n[0]+s.z*n[1];
+      const EvD=(r.dhi*0.5+ghi*OPT.GROUND*0.5);             // W/m2 diffuse + ground on the face
+      // beam reaching the glass: holes thin the beam, the cavity floor stops the steep part
+      let beamW=0, reach=0, af=0;
+      if(cn>1e-3){ const tp=s.y/cn; af=angleFactor(cn,d); const fr=Math.max(0,1-CAV*tp/H);
+        beamW=r.dni*cn*P*af*fr; reach=Math.max(0,H/tp-CAV); }
+      const qs=(beamW+EvD*P)*SHGC*Aw/1000;                 // kW into the zone
+      solar+=qs*sc; peak=Math.max(peak,qs*1000/Az);
+      const inOcc = h+0.25>=OPT.OCC[0] && h+0.25<OPT.OCC[1];
+      if(!inOcc) continue;
+      occ+=sc;
+      const exitL = EvD*OPT.KD*P*OPT.TAU + beamW*OPT.KB*OPT.TAU*0.15;  // lux leaving the glass (beam partly diffused by frit/blinds)
+      const irc = exitL*Aw*OPT.RHO/(Atot*(1-OPT.RHO));
+      const sunLux = r.dni*cn*OPT.KB*OPT.TAU;              // inside a sun fleck
+      let defSum=0;
+      pts.forEach((x,i)=>{
+        const xx=x+0; const F=0.5*(1 - xx/Math.sqrt(xx*xx+top*top)); // strip from work plane to head (infinite length)
+        const E=(exitL*F+irc)*OPT.MF;  // configuration factor of the window strip + inter-reflected, x maintenance
+        if(E>=OPT.SDA_LUX) okH[i]+=sc;
+        if(E>OPT.OVER_LUX) hiH[i]+=sc;
+        if(beamW>0 && x<=reach && sunLux>=OPT.ASE_LUX) sunH[i]+=sc*P*af;
+        defSum+=Math.max(0,1-E/OPT.TARGET);
+      });
+      light+=OPT.LPD*Az*(defSum/pts.length)*sc/1000;
+    }
+    let sda=0, ase=0, over=0; pts.forEach((_,i)=>{ if(okH[i]>=0.5*occ) sda++; if(sunH[i]>=OPT.ASE_H) ase++; if(hiH[i]>=OPT.OVER_T*occ) over++; });
+    sda/=pts.length; ase/=pts.length; over/=pts.length;
+    const lightA=light/Az, coolA=(solar+light)/OPT.COP/Az;
+    return { P, d, sda, ase, over, light:lightA, cool:coolA, total:lightA+coolA, peak, solar:solar/Az };
+  }
+  // objective 'daylight' = largest glare-free openness (north: HVAC covers the heat); 'energy' = lowest energy inside the glare-free range
+  const passes = (r) => r.sda>=OPT.SDA_MIN && r.ase<=OPT.ASE_MAX && r.over<=OPT.OVER_MAX;
+  function optimise(face, lo=0.02, hi=0.6, step=0.005, objective='energy'){
+    const rows=[]; for(let P=lo;P<=hi+1e-9;P+=step) rows.push(faceStudy(face,P));
+    const feas=rows.filter(passes);
+    const pick=objective==='daylight'&&feas.length ? feas[feas.length-1] : (feas.length?feas:rows).reduce((a,b)=>b.total<a.total?b:a);
+    const eMin=rows.reduce((a,b)=>b.total<a.total?b:a);
+    const next=rows.find(r=>r.P>pick.P+1e-9);
+    const limit=!next?'range':next.ase>OPT.ASE_MAX?'ase':next.over>OPT.OVER_MAX?'over':'sda';
+    const near=objective==='daylight'?[]:feas.filter(r=>r.total<=pick.total*1.03);   // sweet-spot band: compliant and within 3 % of the best energy
+    const target=Math.round(pick.P*200)/2;                 // % rounded to 0.5
+    return { face, rows, best:pick, unconstrained:eMin, target, objective, limit,
+      lo: feas.length?Math.min(...feas.map(r=>r.P)):null, hi: feas.length?Math.max(...feas.map(r=>r.P)):null,
+      bandLo: near.length?Math.min(...near.map(r=>r.P)):null, bandHi: near.length?Math.max(...near.map(r=>r.P)):null };
+  }
+  return {faceStudy,optimise,passes,OPT,holeD,sun,temp,feels,rh,heatIndex,irr,weight,beamFace,heatmap,verticalIncident,OPEN,DIAM,FACES,PX,PZ,H,CAV,NX,NZ,STEP,CLIM,DAYS,LAT,LON,angleFactor,SHGC};
 })();
 if (typeof module!=='undefined') module.exports=M;

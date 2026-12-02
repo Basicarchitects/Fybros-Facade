@@ -10,12 +10,13 @@ const svgEl = (tag, attrs, parent) => { const e = document.createElementNS(NS, t
 const fmtH = (h) => { const hh = Math.floor(h), mm = Math.round((h - hh) * 60); return `${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`; };
 
 /* ---------- tabs (hash routed) ---------- */
-const TABS = ['design', 'sun-heat'];
-let drawn = false;
+const TABS = ['design', 'sun-heat', 'optimum'];
+let drawn = false, optDrawn = false;
 function route() {
   const id = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'design';
   for (const t of TABS) { $(t).hidden = t !== id; $('tab-' + t).setAttribute('aria-selected', String(t === id)); }
   if (id === 'sun-heat') { if (!drawn) { drawn = true; drawAll(); } }
+  if (id === 'optimum') { if (!optDrawn) { optDrawn = true; drawOptimum(); } }
   window.scrollTo({ top: 0 });
 }
 window.addEventListener('hashchange', route);
@@ -50,22 +51,23 @@ function drawKeyPlan() {
   const sc = 13, ox = (420 - PZ * sc) / 2, oy = 52, w = PZ * sc, h = PX * sc;
   svgEl('rect', { x: ox, y: oy, width: w, height: h, fill: 'var(--bg)', stroke: 'var(--line)' }, svg);
   const faces = [
-    ['N', ox, oy, ox + w, oy, 'N 31% · Ø800', 210, oy - 10],
-    ['S', ox, oy + h, ox + w, oy + h, 'S 30% · Ø775', 210, oy + h + 20],
-    ['E', ox + w, oy, ox + w, oy + h, 'E 8.5%', ox + w + 8, oy + h / 2 + 4],
-    ['W', ox, oy, ox, oy + h, 'W 8.4%', ox - 8, oy + h / 2 + 4],
+    ['N', ox, oy, ox + w, oy, 'N 50% · Ø1000', 210, oy - 10],
+    ['S', ox, oy + h, ox + w, oy + h, 'S 17% · Ø575', 210, oy + h + 20],
+    ['E', ox + w, oy, ox + w, oy + h, 'E 16% · Ø550', ox + w + 8, oy + h / 2 + 4],
+    ['W', ox, oy, ox, oy + h, 'W 16% · Ø550', ox - 8, oy + h / 2 + 4],
   ];
   for (const [f, x1, y1, x2, y2, lbl, tx, ty] of faces) {
     svgEl('line', { x1, y1, x2, y2, stroke: `var(${FACE_VAR[f]})`, 'stroke-width': f === 'N' || f === 'S' ? 7 : 3, 'stroke-linecap': 'round' }, svg);
     const t = svgEl('text', { x: tx, y: ty, 'font-size': 12, fill: 'var(--ink)', 'text-anchor': f === 'E' ? 'start' : f === 'W' ? 'end' : 'middle' }, svg); t.textContent = lbl;
   }
   // hole dots along faces, sized by grading
+  const rr = (f) => 4.6 * M.DIAM.f4[f] / 0.75; // dot radius ∝ hole size
   for (let i = 0; i < 18; i++) { const z = (i + .5) / 18; const x = ox + z * w;
-    svgEl('circle', { cx: x, cy: oy + 12, r: 4.2 - Math.abs(z - .5) * 2.2, fill: 'var(--f-n)', opacity: .55 }, svg);
-    svgEl('circle', { cx: x, cy: oy + h - 12, r: 3.9 - Math.abs(z - .5) * 2.2, fill: 'var(--f-s)', opacity: .55 }, svg); }
+    svgEl('circle', { cx: x, cy: oy + 12, r: rr('N'), fill: 'var(--f-n)', opacity: .55 }, svg);
+    svgEl('circle', { cx: x, cy: oy + h - 12, r: rr('S'), fill: 'var(--f-s)', opacity: .55 }, svg); }
   for (let i = 0; i < 6; i++) { const y = oy + 26 + i * (h - 52) / 5;
-    svgEl('circle', { cx: ox + w - 11, cy: y, r: 1.6, fill: 'var(--f-e)' }, svg);
-    svgEl('circle', { cx: ox + 11, cy: y, r: 1.5, fill: 'var(--f-w)' }, svg); }
+    svgEl('circle', { cx: ox + w - 12, cy: y, r: rr('E'), fill: 'var(--f-e)', opacity: .7 }, svg);
+    svgEl('circle', { cx: ox + 12, cy: y, r: rr('W'), fill: 'var(--f-w)', opacity: .7 }, svg); }
   const n = svgEl('g', { transform: `translate(${ox + w + 30},${oy - 30})` }, svg);
   svgEl('path', { d: 'M0,-12 L6,6 L0,2 L-6,6 Z', fill: 'var(--ink)' }, n);
   const t = svgEl('text', { x: 0, y: 20, 'font-size': 11, 'text-anchor': 'middle', fill: 'var(--ink)' }, n); t.textContent = 'N';
@@ -81,7 +83,7 @@ function drawStats() {
   $('stats').innerHTML = `
     <div class="stat"><b>${dw.toFixed(1)} m</b><span>Reach of west sun into the office, 15 May 16:15. Sun ${(w.alt * D).toFixed(0)}° high, feels like ${M.feels(4, 16.25).toFixed(0)} °C.</span></div>
     <div class="stat"><b>${dn.toFixed(1)} m</b><span>Reach of north sun on 21 June at noon. Sun ${(nn.alt * D).toFixed(0)}° high, stopped at the slab edge.</span></div>
-    <div class="stat"><b>−${cut}%</b><span>Heat-weighted solar gain through the east and west faces with F4 grading, compared with large holes all round.</span></div>`;
+    <div class="stat"><b>−${cut}%</b><span>Heat-weighted solar gain through the east and west faces with the optimised F4 sizes, compared with large holes all round.</span></div>`;
 }
 
 /* ---------- sun path ---------- */
@@ -265,7 +267,7 @@ function drawSections() {
     pp.innerHTML = `${c.when}. Sun ${(s.alt * D).toFixed(0)}° high, feels like ${HI.toFixed(0)} °C. ${hot ? 'Passes under the slab and lands deep in the plan, so the holes are kept small.' : 'Stopped at the slab edge and cavity, so large holes are safe.'}`;
     el.appendChild(pp); box.appendChild(el);
   }
-  $('secHead').textContent = `The same 3.35 m window takes ${nDepth.toFixed(1)} m of sun on the north face and ${wDepth.toFixed(1)} m on the west face`;
+  if ($('secHead')) $('secHead').textContent = `The same 3.35 m window takes ${nDepth.toFixed(1)} m of sun on the north face and ${wDepth.toFixed(1)} m on the west face`;
 }
 
 /* ---------- heat maps ---------- */
@@ -328,7 +330,7 @@ function drawHeat() {
   }
   $('stripBars').innerHTML = html;
   const wl = (a.W / a.N).toFixed(1), el = (a.E / a.N).toFixed(1);
-  $('hmText').innerHTML = `With the same large holes all round (A), the floor just inside the west glass takes <b>${wl}×</b> the heat of the north perimeter and the east takes <b>${el}×</b>. The west beam also reaches several metres into the plan. With the F4 grading (B), the east and west perimeters drop to <b>${b.E.toFixed(0)}</b> and <b>${b.W.toFixed(0)} kWh/m²</b>, below the north and south bands. The long faces keep their large openings, daylight and views at almost no extra heat.`;
+  $('hmText').innerHTML = `With the same large holes all round (A), the floor just inside the west glass takes <b>${wl}×</b> the heat of the north perimeter and the east takes <b>${el}×</b>. The west beam also reaches several metres into the plan. With the optimised F4 sizes (B), the west perimeter drops from <b>${a.W.toFixed(0)}</b> to <b>${b.W.toFixed(0)} kWh/m²</b> and the east from <b>${a.E.toFixed(0)}</b> to <b>${b.E.toFixed(0)}</b>. West stays the warmest band, because it is kept open enough to daylight its zone (tab 03).`;
 }
 function setupTips() {
   const tip = $('tip');
@@ -374,6 +376,131 @@ function drawMonthly() {
     const d = data[i]; tip.textContent = `${MONTHS[i]} · N ${d.N.toFixed(1)} · W ${d.W.toFixed(1)} · S ${d.S.toFixed(1)} · E ${d.E.toFixed(1)}`;
     tip.hidden = false; tip.style.left = Math.min(e.clientX + 14, innerWidth - 300) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; });
   hit.addEventListener('mouseleave', () => { guide.setAttribute('opacity', 0); tip.hidden = true; });
+}
+
+/* ---------- tab 3: per-facade optimisation ---------- */
+const PREV = M.OPEN.prev, BUILT = M.OPEN.f4;
+const DIA_MM = { N: 1000, S: 575, E: 550, W: 550 };
+const OBJ = { N: 'daylight', S: 'energy', E: 'energy', W: 'energy' };
+const FACE_DESC = { N: 'long face', S: 'long face', E: 'short face, signage', W: 'short face, back' };
+function drawOptimum() {
+  const res = {}; for (const f of ['N', 'S', 'E', 'W']) res[f] = M.optimise(f, 0.02, 0.6, 0.005, OBJ[f]);
+  const at = (f, P) => M.faceStudy(f, P);
+  const pc = (v, d = 1) => (v * 100).toFixed(d) + '%';
+  // shared y scale for energy so faces compare directly
+  let eMax = 0; for (const f in res) for (const r of res[f].rows) eMax = Math.max(eMax, r.total);
+  eMax = Math.ceil(eMax / 10) * 10;
+  // area-weighted totals (zone floor areas differ: long vs short faces)
+  const zA = { N: M.PZ * 4.5, S: M.PZ * 4.5, E: M.PX * 4.5, W: M.PX * 4.5 };
+  let eB = 0, eP = 0, eU = 0; let failP = 0, failU = 0;
+  for (const f in res) { const b = at(f, BUILT[f]), p = at(f, PREV[f]), u = at(f, 0.31);
+    eB += b.total * zA[f]; eP += p.total * zA[f]; eU += u.total * zA[f];
+    if (!M.passes(p)) failP++; if (!M.passes(u)) failU++; }
+  $('optStats').innerHTML = `
+    <div class="stat"><b>4 of 4</b><span>Facades glare-free as built (daylight, direct sun and over-lit tests). The earlier heat-only split passed ${4 - failP} of 4, and 31% on every face passes ${4 - failU} of 4.</span></div>
+    <div class="stat"><b>${pc(BUILT.N, 0)}</b><span>North openness (Ø1000): the largest the north face can open and stay glare-free. Above ${pc(res.N.hi, 1)} the zone is over-lit.</span></div>
+    <div class="stat"><b>${Math.abs(1 - eB / eP) < 0.01 ? "≈ 0%" : (eB > eP ? "+" : "−") + Math.abs(Math.round((1 - eB / eP) * 100)) + "%"}</b><span>Perimeter cooling + lighting electricity compared with the earlier split. Shown for information: HVAC covers the heat.</span></div>`;
+
+  const grid = $('optGrid'); grid.innerHTML = '';
+  for (const f of ['N', 'S', 'E', 'W']) grid.appendChild(optCard(f, res[f], eMax, at, pc));
+
+  // table
+  let h = `<thead><tr><th>Facade</th><th>Glare-free range</th><th>Sweet spot</th><th>Recommended</th><th>As built</th><th>sDA / ASE / over-lit built</th><th>kWh/m²·yr built</th><th>Peak solar W/m²</th><th>Earlier split</th></tr></thead><tbody>`;
+  for (const f of ['N', 'S', 'E', 'W']) {
+    const o = res[f], b = at(f, BUILT[f]), p = at(f, PREV[f]);
+    const why = [];
+    if (p.sda < M.OPT.SDA_MIN) why.push(`sDA ${pc(p.sda, 0)}: too dark`);
+    if (p.ase > M.OPT.ASE_MAX) why.push(`ASE ${pc(p.ase, 0)}: too much sun`);
+    if (p.over > M.OPT.OVER_MAX) why.push(`over-lit ${pc(p.over, 0)}`);
+    if (!why.length) why.push(OBJ[f] === 'daylight' ? `${pc(BUILT[f] - PREV[f], 0)} less daylight` : `+${Math.round((p.total / b.total - 1) * 100)}% energy`);
+    h += `<tr><td><span class="sw" style="background:var(${FACE_VAR[f]})"></span>${FACE_NAME[f]}</td>
+      <td class="n">${pc(o.lo, 1)} – ${pc(o.hi, 1)}</td>
+      <td class="n">${o.objective === 'daylight' ? 'max glare-free' : pc(o.bandLo, 1) + ' – ' + pc(o.bandHi, 1)}</td>
+      <td class="n"><b>${o.target}%</b></td>
+      <td class="n">${pc(BUILT[f])} · Ø${DIA_MM[f]}</td>
+      <td class="n">${pc(b.sda, 0)} / ${pc(b.ase, 0)} / ${pc(b.over, 0)}</td>
+      <td class="n">${b.total.toFixed(1)}</td>
+      <td class="n">${b.peak.toFixed(0)}</td>
+      <td class="n">${pc(PREV[f])} · <span class="${!M.passes(p) ? 'bad' : ''}">${why.join(', ')}</span></td></tr>`;
+  }
+  $('optTable').innerHTML = h + '</tbody>';
+}
+
+function optCard(f, o, eMax, at, pc) {
+  const card = document.createElement('div'); card.className = 'opt';
+  const b = at(f, BUILT[f]), p = at(f, PREV[f]);
+  card.innerHTML = `<div class="hd"><h3><span class="sw" style="background:var(${FACE_VAR[f]})"></span>${FACE_NAME[f]} <span class="muted" style="font:500 13px var(--body)">· ${FACE_DESC[f]}</span></h3><span class="pill">${pc(BUILT[f])} · Ø${DIA_MM[f]}</span></div>`;
+  const W = 520, l = 40, r = 12, x0 = 0.02, x1 = 0.6; const iw = W - l - r;
+  const X = (P) => l + (P - x0) / (x1 - x0) * iw;
+  const rows = o.rows;
+  const mk = (H, t, b, yMax, unit, ticks) => {
+    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img' });
+    const ih = H - t - b; const Y = (v) => t + ih - v / yMax * ih;
+    // bands
+    if (o.lo != null) svgEl('rect', { x: X(o.lo), y: t, width: X(o.hi) - X(o.lo), height: ih, fill: 'var(--ink)', opacity: .07 }, svg);
+    if (o.bandLo != null) svgEl('rect', { x: X(o.bandLo), y: t, width: Math.max(2, X(o.bandHi) - X(o.bandLo)), height: ih, fill: 'var(--ink)', opacity: .13 }, svg);
+    for (const v of ticks) { svgEl('line', { x1: l, x2: W - r, y1: Y(v), y2: Y(v), stroke: 'var(--line)', 'stroke-width': 1 }, svg);
+      const tx = svgEl('text', { x: l - 6, y: Y(v) + 4, 'font-size': 10.5, 'text-anchor': 'end', fill: 'var(--muted)' }, svg); tx.textContent = v; }
+    const u = svgEl('text', { x: l + 4, y: t - 4, 'font-size': 10.5, fill: 'var(--muted)' }, svg); u.textContent = unit;
+    return { svg, Y, ih, t };
+  };
+  const path = (svg, Y, key, scale, attrs) => { const d = rows.map((q, i) => (i ? 'L' : 'M') + X(q.P).toFixed(1) + ',' + Y(q[key] * scale).toFixed(1)).join('');
+    return svgEl('path', Object.assign({ d, fill: 'none', 'stroke-linejoin': 'round' }, attrs), svg); };
+  // --- energy chart
+  const E = mk(200, 16, 6, eMax, 'kWh per m² of zone, per year', [0, 10, 20, 30, 40, 50].filter((v) => v <= eMax));
+  E.svg.setAttribute('aria-label', `${FACE_NAME[f]} facade: annual lighting, cooling and total energy against openness`);
+  path(E.svg, E.Y, 'light', 1, { stroke: 'var(--muted)', 'stroke-width': 2, 'stroke-dasharray': '2 3' });
+  path(E.svg, E.Y, 'cool', 1, { stroke: 'var(--heat-2)', 'stroke-width': 2, 'stroke-dasharray': '6 3' });
+  path(E.svg, E.Y, 'total', 1, { stroke: 'var(--ink)', 'stroke-width': 2.5 });
+  // direct labels at right end
+  const last = rows[rows.length - 1];
+  { const q = rows[0], xx = X(q.P) + 2; const T = (y, txt) => { const t = svgEl('text', { x: xx, y, 'font-size': 10.5, fill: 'var(--ink)' }, E.svg); t.textContent = txt; };
+    T(E.Y(q.total) - 7, 'total'); T(E.Y(q.light) + 15, 'lighting'); T(E.Y(q.cool) + 15, 'cooling'); }
+  // built + previous markers
+  svgEl('line', { x1: X(BUILT[f]), x2: X(BUILT[f]), y1: E.t, y2: E.t + E.ih, stroke: `var(${FACE_VAR[f]})`, 'stroke-width': 2 }, E.svg);
+  svgEl('circle', { cx: X(BUILT[f]), cy: E.Y(b.total), r: 5, fill: `var(${FACE_VAR[f]})`, stroke: 'var(--paper)', 'stroke-width': 2 }, E.svg);
+  svgEl('circle', { cx: X(PREV[f]), cy: E.Y(p.total), r: 5, fill: 'var(--paper)', stroke: 'var(--ink)', 'stroke-width': 1.5 }, E.svg);
+  { const t = svgEl('text', { x: X(PREV[f]), y: E.Y(p.total) - 9, 'font-size': 10.5, 'text-anchor': 'middle', fill: 'var(--muted)' }, E.svg); t.textContent = 'earlier'; }
+  { const t = svgEl('text', { x: X(BUILT[f]) + 5, y: E.t + 12, 'font-size': 10.5, 'font-weight': 600, fill: 'var(--ink)' }, E.svg); t.textContent = 'as built'; }
+  // --- daylight chart
+  const D = mk(150, 14, 26, 1, 'share of the zone', []);
+  D.svg.setAttribute('aria-label', `${FACE_NAME[f]} facade: daylight autonomy and sunlight exposure against openness`);
+  for (const v of [0, .5, 1]) { svgEl('line', { x1: l, x2: W - r, y1: D.Y(v), y2: D.Y(v), stroke: 'var(--line)' }, D.svg);
+    const tx = svgEl('text', { x: l - 6, y: D.Y(v) + 4, 'font-size': 10.5, 'text-anchor': 'end', fill: 'var(--muted)' }, D.svg); tx.textContent = v * 100 + '%'; }
+  // thresholds
+  svgEl('line', { x1: l, x2: W - r, y1: D.Y(M.OPT.SDA_MIN), y2: D.Y(M.OPT.SDA_MIN), stroke: 'var(--glass)', 'stroke-width': 1, 'stroke-dasharray': '1 3' }, D.svg);
+  svgEl('line', { x1: l, x2: W - r, y1: D.Y(M.OPT.ASE_MAX), y2: D.Y(M.OPT.ASE_MAX), stroke: 'var(--accent)', 'stroke-width': 1, 'stroke-dasharray': '1 3' }, D.svg);
+  path(D.svg, D.Y, 'sda', 1, { stroke: 'var(--glass)', 'stroke-width': 2.5 });
+  path(D.svg, D.Y, 'ase', 1, { stroke: 'var(--accent)', 'stroke-width': 2, 'stroke-dasharray': '6 3' });
+  path(D.svg, D.Y, 'over', 1, { stroke: 'var(--heat-2)', 'stroke-width': 2, 'stroke-dasharray': '2 3' });
+  { const q = rows.find((z) => z.sda >= .95) || rows[rows.length - 1]; const t = svgEl('text', { x: X(q.P) + 6, y: D.Y(1) + 12, 'font-size': 10.5, fill: 'var(--ink)' }, D.svg); t.textContent = 'sDA ≥ 55% needed'; }
+  { const t = svgEl('text', { x: W - r - 2, y: D.Y(Math.max(last.ase, .1)) - 5, 'font-size': 10.5, 'text-anchor': 'end', fill: 'var(--ink)' }, D.svg); t.textContent = 'ASE ≤ 10% allowed'; }
+  svgEl('line', { x1: X(BUILT[f]), x2: X(BUILT[f]), y1: D.t, y2: D.t + D.ih, stroke: `var(${FACE_VAR[f]})`, 'stroke-width': 2 }, D.svg);
+  for (const v of [.1, .2, .3, .4, .5, .6]) { const tx = svgEl('text', { x: X(v), y: 150 - 8, 'font-size': 10.5, 'text-anchor': 'middle', fill: 'var(--muted)' }, D.svg); tx.textContent = Math.round(v * 100) + '%'; }
+  card.appendChild(E.svg); card.appendChild(D.svg);
+  // verdict
+  const lim = o.limit === 'over' ? `Above ${pc(o.hi, 1)} more than 10% of the zone goes over 3000 lux for 10% of office hours (over-lit glare). Direct sun never limits this face: the slab edge stops the high north sun.`
+    : `Above ${pc(o.hi, 1)} the low ${f === 'S' ? 'winter' : f === 'E' ? 'morning' : 'afternoon'} sun lands on desks for more than 250 h a year.`;
+  const choice = o.objective === 'daylight' ? `Set to the glare-free maximum, <b style="color:var(--ink)">${o.target}%</b>, for the most daylight` : `Lowest energy inside the glare-free range at <b style="color:var(--ink)">${o.target}%</b>`;
+  const pp = document.createElement('p');
+  pp.innerHTML = `Below ${pc(o.lo, 1)} the zone fails sDA and runs on electric light. ${lim} ${choice}; built at ${pc(BUILT[f])}: sDA ${pc(b.sda, 0)}, ASE ${pc(b.ase, 0)}, over-lit ${pc(b.over, 0)}, ${b.total.toFixed(1)} kWh/m²·yr. Earlier value ${pc(PREV[f])}: sDA ${pc(p.sda, 0)}, ASE ${pc(p.ase, 0)}.`;
+  card.appendChild(pp);
+  // hover: crosshair on both charts + tooltip
+  const tip = $('tip');
+  const guides = [E, D].map((c) => svgEl('line', { x1: 0, x2: 0, y1: c.t, y2: c.t + c.ih, stroke: 'var(--ink)', 'stroke-width': 1, opacity: 0, 'pointer-events': 'none' }, c.svg));
+  for (const c of [E, D]) {
+    const hit = svgEl('rect', { x: l, y: 0, width: iw, height: c.svg.viewBox.baseVal.height, fill: 'transparent' }, c.svg);
+    hit.addEventListener('pointermove', (e) => {
+      const rc = c.svg.getBoundingClientRect(); const x = (e.clientX - rc.left) * W / rc.width;
+      const P = Math.max(x0, Math.min(x1, x0 + (x - l) / iw * (x1 - x0)));
+      const q = rows.reduce((a, z) => Math.abs(z.P - P) < Math.abs(a.P - P) ? z : a);
+      guides.forEach((g) => { g.setAttribute('x1', X(q.P)); g.setAttribute('x2', X(q.P)); g.setAttribute('opacity', .5); });
+      tip.textContent = `${FACE_NAME[f]} ${pc(q.P)} open (Ø${Math.round(q.d * 1000)}) · total ${q.total.toFixed(1)} · cooling ${q.cool.toFixed(1)} · light ${q.light.toFixed(1)} kWh/m² · sDA ${pc(q.sda, 0)} · ASE ${pc(q.ase, 0)}`;
+      tip.hidden = false; tip.style.left = Math.max(8, Math.min(e.clientX + 14, innerWidth - 560)) + 'px'; tip.style.top = (e.clientY + 16) + 'px';
+    });
+    hit.addEventListener('pointerleave', () => { guides.forEach((g) => g.setAttribute('opacity', 0)); tip.hidden = true; });
+  }
+  return card;
 }
 
 function drawAll() {

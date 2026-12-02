@@ -262,7 +262,7 @@ export const baselineConfig: BuildingConfig = {
       graded: false,
       sizing: "perFace",              // boss 2026-12-02: aperture size cannot change within a facade (construction)
       autoSize: true,                 // size each facade from its required openness
-      targetOpenness: { N: 31, S: 30, E: 8.5, W: 8.4 },   // required % (F4 sun/heat study, docs/analysis)
+      targetOpenness: { N: 49, S: 17, E: 15.5, W: 15.5 },   // required %: N = max glare-free daylight (builds Ø1000 ≈ 50 %, limit 50.5 %), S/E/W = energy optimum inside the glare-free range (src/model/openness.ts, Openness study panel)
       facadeD: { N: 0.80, S: 0.80, E: 0.40, W: 0.40 },     // used when autoSize is off
       dRound: 0.025,                  // A: 25 mm punching-tool step
       mode: "bloom",                  // user: north + south large, east + west small
