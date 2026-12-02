@@ -117,25 +117,26 @@ svg text{font-family:var(--body)}
     <div class="two">
       <figure class="fig" style="margin:0">
         <img class="render" alt="F4 wave option: terracotta perforated skin with large round holes on the long north face and small holes on the short east face, wave-shaped cut-outs at the top and over the entrance" src="data:image/jpeg;base64,{{RENDER}}">
-        <figcaption>Master view from the north-east. North face on the right (Ø1000 holes), east signage face on the left (Ø300 to Ø450).</figcaption>
+        <figcaption>Master view from the north-east. North face on the right, east signage face on the left. Render shows the earlier graded holes; the buildable scheme uses one size per facade (N Ø800, E Ø425).</figcaption>
       </figure>
       <div class="stack">
         <div>
           <div class="eyebrow">Option F4 · wave</div>
           <h2>One continuous skin. The holes grow where the sun is high and shrink where it is low.</h2>
         </div>
-        <p>The 50 mm perforated skin wraps the office block 600 mm outside the glass. Two G2 wave cuts open it at the roof terrace and over the entrance. Hole size is graded geometrically around the perimeter. The holes are largest on the two long faces, north and south, and smallest at the centre of the short east and west faces.</p>
+        <p>The 50 mm perforated skin wraps the office block 600 mm outside the glass. Two G2 wave cuts open it at the roof terrace and over the entrance. Each facade has one hole size, because the size cannot change within a facade for construction. The holes are large on the two long faces, north (Ø800) and south (Ø775), and small on the short east (Ø425) and west (Ø400) faces; corner panels take the size of the short face they turn from.</p>
         <div class="fig">
           <svg id="planKey" viewBox="0 0 420 210" role="img" aria-label="Key plan: long north and south faces with large holes, short east and west faces with small holes"></svg>
         </div>
         <dl class="facts">
-          <dt>Openness</dt><dd class="mono">N 31% · S 30% · E 8.5% · W 8.4%</dd>
-          <dt>Hole size</dt><dd class="mono">Ø1000 (N) → Ø300 (W centre)</dd>
+          <dt>Openness required</dt><dd class="mono">N 31% · S 30% · E 8.5% · W 8.4%</dd>
+          <dt>Openness achieved</dt><dd class="mono">N 31.7% · S 31.4% · E 9.6% · W 8.4%</dd>
+          <dt>Hole size</dt><dd class="mono">One per facade: N Ø800 · S Ø775 · E Ø425 · W Ø400</dd>
           <dt>Skin</dt><dd>50 mm panels, 600 mm cavity to glass</dd>
           <dt>Floors</dt><dd class="mono">3.8 m slab to slab · 3.35 m clear glass</dd>
           <dt>Curves</dt><dd>Zone A roof and Zone B entrance as waves, min. radius 2.3 m</dd>
         </dl>
-        <a class="cta" href="#sun-heat">Why the holes are graded this way →</a>
+        <a class="cta" href="#sun-heat">Why the hole size differs by facade →</a>
       </div>
     </div>
   </section>
@@ -282,7 +283,7 @@ svg text{font-family:var(--body)}
         <li>Weighting: each hour counts by (heat index − 31 °C) / 12, clamped to 0.04–1.4. Comfortable hours count almost nothing and hot, humid afternoons count most.</li>
         <li>Geometry comes from the Fybros model: glass line 9.4 × 25.9 m, 3.35 m clear glazing, slab edge and skin 600 mm outside the glass, 50 mm panels. The sun beam must pass under the slab edge at the skin plane.</li>
         <li>Transmission = face openness × hole incidence factor (1 − panel depth × tan θ / hole Ø) × glass SHGC 0.5. Sky light enters each perimeter in proportion to openness and fades over about 1.4 m. Corners are treated as square. Roof, internal loads and the wave cut-outs are not modelled.</li>
-        <li>Openness: A uses 31% on every face. B uses the F4 values N 31%, S 30%, E 8.5%, W 8.4%, with mean hole sizes N Ø950, S Ø880, E Ø360, W Ø340.</li>
+        <li>Openness: A uses 31% on every face. B uses the F4 values N 31%, S 30%, E 8.5%, W 8.4%, with one hole size per facade: N Ø800, S Ø775, E Ø425, W Ø400.</li>
       </ul>
     </details>
   </section>

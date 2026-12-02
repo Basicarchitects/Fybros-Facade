@@ -1,8 +1,27 @@
-import type { ApertureField, ApertureShape, BuildingConfig, Vec2 } from '../model/config';
+import type { ApertureField, ApertureShape, BuildingConfig, Facade, PerFacade, Vec2 } from '../model/config';
 import { evalPerimeter } from './perimeter';
 import { distToLoop, pointInPoly, type PanelPiece, type SkinLayout } from './skin';
 
 export interface Hole { piece: PanelPiece; u: number; y: number; d: number; violation: boolean; x: number; z: number; /** d relative to its cell (halftone tone) */ tone: number }
+
+/** skin face id → facade (north = +x face). Corner panels go with the short face they turn from. */
+export const FACADE_OF: Record<string, Facade> = {
+  right: 'N', left: 'S', front: 'E', cornerFR: 'E', cornerFL: 'E', back: 'W', cornerBR: 'W', cornerBL: 'W',
+};
+export const FACADES: Facade[] = ['N', 'S', 'E', 'W'];
+export const FACADE_NAME: Record<Facade, string> = { N: 'North', S: 'South', E: 'East', W: 'West' };
+
+/** per-facade aperture schedule: what is built and how open it is */
+export interface FacadeStats {
+  /** aperture size (m): one value when sizing = perFace; [min, max] when the size varies */
+  d: number | [number, number];
+  holes: number;
+  panelArea: number;   // m² of skin panel (trimmed outline)
+  openArea: number;    // m² of aperture
+  openness: number;    // %
+  target: number;      // required %
+  ok: boolean;         // openness ≥ target − 0.5 %
+}
 
 export interface ApertureStats {
   holes: number;
@@ -15,6 +34,10 @@ export interface ApertureStats {
   dRange: [number, number];
   /** uniform grid: factor applied to the size range so the largest hole fits the cell */
   dScale: number;
+  /** schedule per facade (N/S/E/W incl. their corners) */
+  facades: PerFacade<FacadeStats>;
+  /** true when every facade has a single aperture size */
+  constantPerFacade: boolean;
 }
 
 const ease = (t: number, e: ApertureField['easing']) =>
@@ -188,35 +211,28 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
     dScale = Math.min(1, (minCell - 2 * a.minLigament) / a.dMax);
   }
   const dOf = (t: number) => holeDiameter(a, t) * dScale;
+  const perFace = a.graded && a.sizing === 'perFace';
   // per-face grids: size each hole relative to its cell, so the open-area tone stays continuous
   // where the grid density changes (N/S coarse grid → corner/E/W fine grid): halftone, not a step
   const nsCol = layout.columns.find((c) => c.face === 'right');
-  const refCell = nsAcross > 0 && nsCol ? (nsCol.u1 - nsCol.u0) / nsAcross : 0;
-  const holes: Hole[] = [];
-  const area: Record<string, [number, number]> = {};
+  const refCell = !perFace && nsAcross > 0 && nsCol ? (nsCol.u1 - nsCol.u0) / nsAcross : 0;
 
-  for (const piece of layout.pieces) {
-    piece.holes = [];
+  /** hole grid of one panel (computed on the full panel so trimmed pieces stay aligned with their neighbours) */
+  const gridOf = (piece: PanelPiece, dFixedFor: (face: string) => number) => {
     const col = piece.column;
     const [y0, y1] = layout.rows[piece.row];
     const W = col.u1 - col.u0, H = y1 - y0;
-    const face = col.face;
-    area[face] ??= [0, 0];
-    area[face][0] += polyArea(piece.outline);
-    if (!s.showHoles) continue;
-
-    // grid: measured per-face types (baseline) or field-driven density (graded).
-    // Grid is computed on the full panel so trimmed pieces stay aligned with their neighbours.
     let kc: number, kr: number, dFixed = 0, edgeKeep: number;
     if (!a.graded) {
       const ht = s.holes[s.faces[col.faceIndex].holeType];
       kc = ht.cols; kr = Math.max(1, Math.round(H / ht.pitch)); dFixed = ht.d;
       edgeKeep = Math.min(a.minLigament, (Math.min(W / kc, H / kr) - ht.d) / 2) - 1e-6;
-    } else if (a.layout === 'uniform') {
-      // same grid on every panel → continuous halftone; only the diameter follows the field
-      kc = kcOf(face);
+    } else if (a.layout === 'uniform' || perFace) {
+      // same grid on every panel → continuous halftone; only the size follows the field / facade
+      kc = kcOf(col.face);
       kr = Math.max(1, Math.floor((H / (W / kc)) * (a.rowDensity ?? 1) + 0.15));
       edgeKeep = a.minLigament;
+      if (perFace) dFixed = dFixedFor(col.face);
     } else {
       // pitch from the largest hole the field asks for anywhere on this panel
       const dPanel = Math.max(...[[col.u0, y0], [col.u1, y0], [col.u0, y1], [col.u1, y1], [(col.u0 + col.u1) / 2, (y0 + y1) / 2]]
@@ -225,28 +241,86 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
       kc = Math.max(1, Math.floor(W / pitch)); kr = Math.max(1, Math.floor(H / pitch));   // floor: cells never smaller than the pitch
       edgeKeep = a.minLigament;
     }
-    const cw = W / kc, ch = H / kr;
-    for (let i = 0; i < kc; i++) {
-      for (let j = 0; j < kr; j++) {
-        const u = col.u0 + (i + 0.5) * cw, y = y0 + (j + 0.5) * ch;
-        const p = at(u, y, col.seg);
-        let d = a.graded ? dOf(p.t) * (refCell > 0 ? Math.min(cw, ch) / refCell : 1) : dFixed;
-        let violation = false;
-        if (a.graded) {
-          const dAllowed = Math.min(cw, ch) - 2 * a.minLigament;     // ligament to cell edge on both sides
-          // per-face grids: a hole larger than its cell is capped (ligament kept) – intended, not a violation
-          if (d > dAllowed) { violation = nsAcross <= 0; d = Math.max(0.01, dAllowed); }
+    return { col, y0, kc, kr, cw: W / kc, ch: H / kr, dFixed, edgeKeep };
+  };
+
+  // perFace: the largest aperture every cell of a facade can take with its ligament (one size per facade)
+  const capOf: PerFacade<number> = { N: Infinity, S: Infinity, E: Infinity, W: Infinity };
+  if (perFace) for (const piece of layout.pieces) {
+    const g = gridOf(piece, () => 0);
+    const f = FACADE_OF[g.col.face] ?? 'N';
+    capOf[f] = Math.min(capOf[f], Math.min(g.cw, g.ch) - 2 * a.minLigament);
+  }
+
+  let holes: Hole[] = [];
+  let area: Record<string, [number, number]> = {};
+  const place = (dFac: PerFacade<number>) => {
+    holes = []; area = {};
+    const dFor = (face: string) => dFac[FACADE_OF[face] ?? 'N'];
+    for (const piece of layout.pieces) {
+      piece.holes = [];
+      const face = piece.column.face;
+      area[face] ??= [0, 0];
+      area[face][0] += polyArea(piece.outline);
+      if (!s.showHoles) continue;
+      const { col, y0, kc, kr, cw, ch, dFixed, edgeKeep } = gridOf(piece, dFor);
+      for (let i = 0; i < kc; i++) {
+        for (let j = 0; j < kr; j++) {
+          const u = col.u0 + (i + 0.5) * cw, y = y0 + (j + 0.5) * ch;
+          const p = at(u, y, col.seg);
+          let d = !a.graded || perFace ? dFixed : dOf(p.t) * (refCell > 0 ? Math.min(cw, ch) / refCell : 1);
+          let violation = false;
+          if (a.graded && !perFace) {
+            const dAllowed = Math.min(cw, ch) - 2 * a.minLigament;     // ligament to cell edge on both sides
+            // per-face grids: a hole larger than its cell is capped (ligament kept) – intended, not a violation
+            if (d > dAllowed) { violation = nsAcross <= 0; d = Math.max(0.01, dAllowed); }
+          }
+          const r = d / 2;
+          // trimmed pieces: drop holes that would cut the trim edge or leave a sliver < ligament
+          if (piece.trimmed && (!pointInPoly(u, y, piece.outline) || distToLoop(u, y, piece.outline) < r + edgeKeep)) continue;
+          const loops = apertureLoops(a.graded ? a.shape : undefined, u, y, d, s.circleSegments, layout.columns.indexOf(col) * kc + i + j + piece.row * kr, a.minLigament);
+          piece.holes.push(...loops);
+          holes.push({ piece, u, y, d, violation, x: p.x, z: p.z, tone: refCell > 0 ? d / Math.min(cw, ch) : d });
+          for (const l of loops) area[face][1] += polyArea(l);
         }
-        const r = d / 2;
-        // trimmed pieces: drop holes that would cut the trim edge or leave a sliver < ligament
-        if (piece.trimmed && (!pointInPoly(u, y, piece.outline) || distToLoop(u, y, piece.outline) < r + edgeKeep)) continue;
-        const loops = apertureLoops(a.graded ? a.shape : undefined, u, y, d, s.circleSegments, layout.columns.indexOf(col) * kc + i + j + piece.row * kr, a.minLigament);
-        piece.holes.push(...loops);
-        holes.push({ piece, u, y, d, violation, x: p.x, z: p.z, tone: refCell > 0 ? d / Math.min(cw, ch) : d });
-        for (const l of loops) area[face][1] += polyArea(l);
       }
     }
-  }
+  };
+  const facadeSums = () => {
+    const out = {} as PerFacade<[number, number]>;
+    for (const f of FACADES) out[f] = [0, 0];
+    for (const [face, [pa, ha]] of Object.entries(area)) { const f = FACADE_OF[face]; if (f) { out[f][0] += pa; out[f][1] += ha; } }
+    return out;
+  };
+
+  const dFac: PerFacade<number> = { ...a.facadeD };
+  if (perFace) {
+    const step = Math.max(0.001, a.dRound || 0.001);
+    const fit = (f: Facade, d: number) => Math.max(step, Math.min(d, Math.floor(capOf[f] / step + 1e-9) * step));
+    for (const f of FACADES) dFac[f] = fit(f, dFac[f]);
+    if (a.autoSize && s.showHoles) {
+      // solve d per facade for its required openness (open area ∝ d², trimmed edges drop holes → iterate)
+      for (let it = 0; it < 5; it++) {
+        place(dFac);
+        const sums = facadeSums();
+        for (const f of FACADES) {
+          const [pa, ha] = sums[f];
+          if (pa <= 0) continue;
+          const now = (100 * ha) / pa;
+          dFac[f] = Math.min(capOf[f], now > 0 ? dFac[f] * Math.sqrt(a.targetOpenness[f] / now) : dFac[f] * 1.5);
+        }
+      }
+      for (const f of FACADES) dFac[f] = fit(f, Math.ceil(dFac[f] / step - 1e-6) * step);   // round up: meet the requirement
+      place(dFac);
+      const sums = facadeSums();                                                            // one more step where rounding fell short
+      let bumped = false;
+      for (const f of FACADES) {
+        const [pa, ha] = sums[f];
+        if (pa > 0 && (100 * ha) / pa < a.targetOpenness[f] && dFac[f] + step <= capOf[f] + 1e-9) { dFac[f] += step; bumped = true; }
+      }
+      if (bumped) place(dFac);
+    } else place(dFac);
+  } else place(dFac);
 
   // neighbour Δd via spatial hash in unrolled space
   const cell = 1.3;
@@ -272,6 +346,18 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
   const ds = holes.map((h) => h.d);
   const opennessPerFace: Record<string, number> = {};
   for (const [f, [pa, ha]] of Object.entries(area)) opennessPerFace[f] = +(100 * ha / (pa || 1)).toFixed(1);
+  const sums = facadeSums();
+  const facades = {} as PerFacade<FacadeStats>;
+  for (const f of FACADES) {
+    const fd = holes.filter((h) => FACADE_OF[h.piece.column.face] === f).map((h) => h.d);
+    const lo = fd.length ? Math.min(...fd) : 0, hi = fd.length ? Math.max(...fd) : 0;
+    const [pa, ha] = sums[f], openness = pa > 0 ? (100 * ha) / pa : 0;
+    facades[f] = {
+      d: hi - lo < 1e-6 ? +hi.toFixed(3) : [+lo.toFixed(3), +hi.toFixed(3)],
+      holes: fd.length, panelArea: +pa.toFixed(1), openArea: +ha.toFixed(1), openness: +openness.toFixed(1),
+      target: a.targetOpenness[f], ok: openness >= a.targetOpenness[f] - 0.5,
+    };
+  }
   return {
     holes,
     stats: {
@@ -282,6 +368,8 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
       opennessPerFace,
       dScale: +dScale.toFixed(3),
       dRange: ds.length ? [+Math.min(...ds).toFixed(3), +Math.max(...ds).toFixed(3)] : [0, 0],
+      facades,
+      constantPerFacade: FACADES.every((f) => typeof facades[f].d === 'number'),
     },
   };
 }

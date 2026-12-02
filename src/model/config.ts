@@ -52,8 +52,25 @@ export type Easing = "linear" | "smoothstep" | "easeIn" | "easeOut";
 export type ApertureShape = "circle" | "triangle" | "hexagon" | "diamond" | "rectIrregular" | "slots" | "split";
 
 /** F3 — graded aperture field over the skin. */
+/** the four facades; corner panels belong to the short face they turn from (FR/FL → E, BR/BL → W) */
+export type Facade = "N" | "S" | "E" | "W";
+export type PerFacade<T> = Record<Facade, T>;
+
 export interface ApertureField {
   graded: boolean;            // false = measured per-face hole types (baseline)
+  /**
+   * perFace = ONE aperture size per facade (construction: the size cannot change within a facade);
+   * field = size varies continuously with the field (concept only, not buildable).
+   */
+  sizing: "perFace" | "field";
+  /** perFace: size each facade's aperture so its openness meets targetOpenness (rounded to dRound) */
+  autoSize: boolean;
+  /** perFace: required openness per facade, % of skin panel area (from the sun/heat study) */
+  targetOpenness: PerFacade<number>;
+  /** perFace, autoSize off: the aperture size of each facade (m) */
+  facadeD: PerFacade<number>;
+  /** perFace: fabrication step the sizes are rounded to (m) */
+  dRound: number;
   mode: FieldMode;
   /** uniform = same hole grid on every panel, only diameters vary (seamless halftone); adaptive = density follows size */
   layout: "uniform" | "adaptive";
@@ -243,6 +260,11 @@ export const baselineConfig: BuildingConfig = {
     openings: [{ name: 'L4 terrace band', u0: 23.327, u1: 38.161, y0: 14.585, y1: 18.282 }],
     apertures: {
       graded: false,
+      sizing: "perFace",              // boss 2026-12-02: aperture size cannot change within a facade (construction)
+      autoSize: true,                 // size each facade from its required openness
+      targetOpenness: { N: 31, S: 30, E: 8.5, W: 8.4 },   // required % (F4 sun/heat study, docs/analysis)
+      facadeD: { N: 0.80, S: 0.80, E: 0.40, W: 0.40 },     // used when autoSize is off
+      dRound: 0.025,                  // A: 25 mm punching-tool step
       mode: "bloom",                  // user: north + south large, east + west small
       layout: "uniform",
       holesAcross: 1,                 // one continuous grid on every face (a density switch reads as a hard break)

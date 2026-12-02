@@ -22,7 +22,8 @@ const S = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t *
  *   v < −πR/2  deck, out to the projection (with optional droop)
  * v is true arc length, so circular holes stay circular and the aperture field flows over the bend.
  */
-export function buildCanopy(cfg: BuildingConfig, layout: SkinLayout, m: Materials): THREE.Group {
+/** dNorth: the north facade's single aperture size (perFace sizing) – the canopy peels out of the north face */
+export function buildCanopy(cfg: BuildingConfig, layout: SkinLayout, m: Materials, dNorth = 0): THREE.Group {
   const cb = cfg.canopyBlend;
   if (!cb.enabled) return baselineCanopy(cfg, m);
 
@@ -98,6 +99,8 @@ export function buildCanopy(cfg: BuildingConfig, layout: SkinLayout, m: Material
   // aperture field continues; openness fades towards the free edge
   const a = cfg.skin.apertures;
   const field = makeField(cfg, layout);
+  // perFace: the size cannot change within the facade → keep the north size, thin the holes out toward the tip instead
+  const perFace = a.graded && a.sizing === 'perFace' && dNorth > 0;
   const pieces: PanelPiece[] = [];
   for (const col of cols) {
     rows.forEach(([r0, r1], ri) => {
@@ -107,10 +110,11 @@ export function buildCanopy(cfg: BuildingConfig, layout: SkinLayout, m: Material
           const W = col.u1 - col.u0, H = r1 - r0;
           const dAt = (u: number, v: number) => {
             const q = map(u, v, 0);
-            const base = a.graded ? holeDiameter(a, field(q.x, q.y, q.z, u)) : cfg.skin.holes[cfg.skin.faces[col.faceIndex].holeType].d;
-            const fade = v >= 0 ? 0 : S(-v / (bend + D - R));
-            return base * (1 + (cb.openness - 1) * fade);
+            const base = perFace ? dNorth : a.graded ? holeDiameter(a, field(q.x, q.y, q.z, u)) : cfg.skin.holes[cfg.skin.faces[col.faceIndex].holeType].d;
+            return perFace ? base : base * keepAt(v);
           };
+          /** openness factor along the peel: 1 on the wall → cb.openness at the tip */
+          const keepAt = (v: number) => 1 + (cb.openness - 1) * (v >= 0 ? 0 : S(-v / (bend + D - R)));
           const dRef = Math.max(0.05, dAt((col.u0 + col.u1) / 2, (r0 + r1) / 2));
           const uniform = a.graded && a.layout === 'uniform';
           const pitch = uniform ? (col.u1 - col.u0 > 0.3 ? W / Math.max(1, Math.round(a.holesAcross * W / 1.194)) : W) : Math.max(dRef / a.fill, dRef + 2 * a.minLigament);
@@ -120,6 +124,10 @@ export function buildCanopy(cfg: BuildingConfig, layout: SkinLayout, m: Material
             const u = col.u0 + (i + 0.5) * cw, v = r0 + (j + 0.5) * ch;
             const d = Math.min(dAt(u, v), Math.min(cw, ch) - 2 * a.minLigament);
             if (d < 0.04) continue;                                       // solid zone
+            if (perFace) {                                                // same size, fewer holes toward the tip
+              const h = Math.sin(u * 127.1 + v * 311.7) * 43758.5453;
+              if (h - Math.floor(h) > keepAt(v) * keepAt(v)) continue;  // area factor = size factor² of the graded version
+            }
             if (!inside(u, v, p.outline, d / 2 + a.minLigament)) continue;
             piece.holes.push(...apertureLoops(a.graded ? a.shape : undefined, u, v, d, cfg.skin.circleSegments, Math.round(u / cw) + j + ri * kr, a.minLigament));
           }

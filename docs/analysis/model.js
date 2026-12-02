@@ -42,7 +42,7 @@ const M = (() => {
   // faces: id, outward normal (x,z)
   const FACES = { N:[1,0], S:[-1,0], E:[0,1], W:[0,-1] };
   const OPEN = { uniform:{N:.31,S:.31,E:.31,W:.31}, f4:{N:.31,S:.30,E:.085,W:.084} };
-  const DIAM = { uniform:{N:.95,S:.95,E:.95,W:.95}, f4:{N:.95,S:.88,E:.36,W:.34} };
+  const DIAM = { uniform:{N:.95,S:.95,E:.95,W:.95}, f4:{N:.80,S:.775,E:.425,W:.40} };
   // fraction of a hole's area seen at incidence: thick panel + small hole -> narrower aperture
   const angleFactor = (cosInc, d) => { const tan = Math.sqrt(Math.max(0,1-cosInc*cosInc))/Math.max(cosInc,1e-3); return Math.max(0, 1 - PANEL_T*tan/d); };
   // beam test from floor point (x,z) toward sun s: returns face or null

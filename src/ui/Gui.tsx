@@ -27,6 +27,17 @@ export const params: Param[] = [
   P('Skin', 'circleSegments', 'skin.circleSegments', { min: 8, max: 48, step: 4, label: 'circle segs (LOD)' }),
   M('Skin', 'thickness', 'skin.thickness', { min: 0, max: 0.1, step: 0.005 }),
   P('Apertures', 'graded', 'skin.apertures.graded'),
+  P('Apertures', 'sizing', 'skin.apertures.sizing', { options: { 'One size per facade (buildable)': 'perFace', 'Graded within facade (concept)': 'field' }, label: 'aperture sizing' }),
+  P('Apertures', 'autoSize', 'skin.apertures.autoSize', { label: 'size from required %' }),
+  P('Apertures', 'reqN', 'skin.apertures.targetOpenness.N', { min: 0, max: 60, step: 0.5, label: 'required % North' }),
+  P('Apertures', 'reqS', 'skin.apertures.targetOpenness.S', { min: 0, max: 60, step: 0.5, label: 'required % South' }),
+  P('Apertures', 'reqE', 'skin.apertures.targetOpenness.E', { min: 0, max: 60, step: 0.5, label: 'required % East' }),
+  P('Apertures', 'reqW', 'skin.apertures.targetOpenness.W', { min: 0, max: 60, step: 0.5, label: 'required % West' }),
+  M('Apertures', 'dN', 'skin.apertures.facadeD.N', { min: 0.05, max: 1.2, step: 0.025, label: 'Ø North' }),
+  M('Apertures', 'dS', 'skin.apertures.facadeD.S', { min: 0.05, max: 1.2, step: 0.025, label: 'Ø South' }),
+  M('Apertures', 'dE', 'skin.apertures.facadeD.E', { min: 0.05, max: 1.2, step: 0.025, label: 'Ø East' }),
+  M('Apertures', 'dW', 'skin.apertures.facadeD.W', { min: 0.05, max: 1.2, step: 0.025, label: 'Ø West' }),
+  M('Apertures', 'dRound', 'skin.apertures.dRound', { min: 0.005, max: 0.1, step: 0.005, label: 'size step' }),
   P('Apertures', 'mode', 'skin.apertures.mode', { options: { 'North bloom': 'bloom', 'North → West': 'directional', Vertical: 'vertical', 'Around perimeter': 'around', Radial: 'radial' } }),
   P('Apertures', 'shape', 'skin.apertures.shape', { options: { Circle: 'circle', Triangle: 'triangle', Hexagon: 'hexagon', Diamond: 'diamond', 'Irregular rectangles': 'rectIrregular', 'Barcode slots': 'slots', 'Split rectangles': 'split' }, label: 'aperture shape' }),
   P('Apertures', 'layout', 'skin.apertures.layout', { options: { 'Uniform grid (seamless)': 'uniform', 'Adaptive density': 'adaptive' } }),
@@ -161,6 +172,17 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
     holes: { value: String(a.holes), editable: false },
     violations: { value: `${a.violations}${a.dScale < 1 ? ` · sizes ×${a.dScale} to fit grid` : ''}`, editable: false },
     'max Δd neighbours': { value: `${(a.maxNeighbourDelta * 100).toFixed(1)} % ${a.neighbourOk ? 'OK' : 'OVER LIMIT'}`, editable: false },
+    'apertures per facade': {
+      value: (['N', 'S', 'E', 'W'] as const).map((f) => {
+        const x = a.facades[f], d = typeof x.d === 'number' ? `Ø${Math.round(x.d * 1000)}` : `Ø${Math.round(x.d[0] * 1000)}–${Math.round(x.d[1] * 1000)}`;
+        return `${f} ${d} ×${x.holes}`;
+      }).join(' · '),
+      editable: false,
+    },
+    'open % achieved / required': {
+      value: (['N', 'S', 'E', 'W'] as const).map((f) => `${f} ${a.facades[f].openness}/${a.facades[f].target} ${a.facades[f].ok ? 'OK' : 'LOW'}`).join(' · '),
+      editable: false,
+    },
     'openness %': {
       value: (['right', 'left', 'front', 'back'] as const).filter((f) => f in a.opennessPerFace)
         .map((f) => `${({ right: 'North', left: 'South', front: 'East', back: 'West' })[f]} ${a.opennessPerFace[f]}%`).join(' · '),

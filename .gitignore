@@ -4,3 +4,4 @@ dist
 out
 tsconfig.tsbuildinfo
 .vercel
+tools/tmp/

@@ -25,9 +25,22 @@ North = the long face with the Ø1000 holes (+x). West = back face (−z), east 
 | Preset | What it shows |
 |---|---|
 | Baseline | measured replica (per-face hole types, rectilinear trims, white slab canopy) |
-| F3 Graded · N+S large, E+W small | one hole per cell everywhere (seamless); mirrored bloom on the north and south faces (Ø1000) grading geometrically to Ø350 at the east and west face centres; openness N 31 % · S 30 % · E 8.5 % · W 8.4 % |
+| F3 One size per facade · N+S large, E+W small | one hole per cell everywhere; **one aperture size per facade** (construction: the size cannot change within a facade), sized from the required openness: N Ø800 · S Ø775 · E Ø400 · W Ø400 → N 32.3 % · S 31.5 % · E 8.5 % · W 8.5 % (required 31 / 30 / 8.5 / 8.4 %). See `docs/aperture-schedule.md` |
 | F4 Curves · soft arch / asymmetric swoop / wave | Zones A and B as G2 curves (min radius ≥ 2.3 m) |
 | F5 Canopy blended | the skin dips to a level peel line and rolls out into the canopy as one surface |
+
+## Aperture sizing (one size per facade)
+Construction rule: the aperture size cannot change within a facade. `skin.apertures.sizing = 'perFace'` (default) gives every
+facade one size; corner panels take the size of the short face they turn from (FR/FL → East, BR/BL → West).
+With `autoSize` on, each facade's size is solved for its **required openness** (`targetOpenness`, % of skin panel area,
+from the F4 sun/heat study: N 31 · S 30 · E 8.5 · W 8.4) and rounded **up** to the 25 mm tool step (`dRound`), so the
+requirement is met. Turn `autoSize` off to set Ø North/South/East/West directly. The canopy peel keeps the north size and
+thins the holes out toward its tip instead of shrinking them. `sizing = 'field'` keeps the old continuous grading (concept only).
+GUI → Readout shows *apertures per facade* and *open % achieved / required*.
+Headless schedule for every preset:
+```bash
+npx esbuild tools/openness_report.ts --bundle --platform=node --outfile=tools/tmp/openness.cjs && node tools/tmp/openness.cjs
+```
 
 ## Exports (GUI → Export)
 - **GLB** for Rhino: one node per element, layers = Site / Massing / Glazing / Skin / CurveEdges / Canopy / Signage, named materials, asset block cleaned (no generator).
@@ -59,7 +72,7 @@ URL mode: `/?record=1&preset=tour&fps=30&duration=10&w=1920&h=1080[&mb=1&sub=8][
 ## Status
 - P1 massing / glazing / site / camera ✔
 - P2 real holes + materials ✔ (swatches ΔE2000 ≤ 5 vs reference)
-- P3 graded apertures ✔ (N+S bloom: 0 ligament violations, max neighbour Δd 7.5 %)
+- P3 apertures ✔ one size per facade, every facade meets its required openness (all presets)
 - P4 curved zones ✔ (3 presets, κ = 0 at joins, curvature comb)
 - P5 canopy blend ✔
 - P6 exports ✔

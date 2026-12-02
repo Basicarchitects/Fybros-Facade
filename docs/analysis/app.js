@@ -50,8 +50,8 @@ function drawKeyPlan() {
   const sc = 13, ox = (420 - PZ * sc) / 2, oy = 52, w = PZ * sc, h = PX * sc;
   svgEl('rect', { x: ox, y: oy, width: w, height: h, fill: 'var(--bg)', stroke: 'var(--line)' }, svg);
   const faces = [
-    ['N', ox, oy, ox + w, oy, 'N 31% · Ø1000', 210, oy - 10],
-    ['S', ox, oy + h, ox + w, oy + h, 'S 30% · Ø880', 210, oy + h + 20],
+    ['N', ox, oy, ox + w, oy, 'N 31% · Ø800', 210, oy - 10],
+    ['S', ox, oy + h, ox + w, oy + h, 'S 30% · Ø775', 210, oy + h + 20],
     ['E', ox + w, oy, ox + w, oy + h, 'E 8.5%', ox + w + 8, oy + h / 2 + 4],
     ['W', ox, oy, ox, oy + h, 'W 8.4%', ox - 8, oy + h / 2 + 4],
   ];

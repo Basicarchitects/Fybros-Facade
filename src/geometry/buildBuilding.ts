@@ -42,7 +42,7 @@ export function buildBuilding(cfg: BuildingConfig, style: StyleId = 'realistic')
     buildGlazing(cfg, mats),
     skinGroup,
     buildCurveEdges(cfg, skin.perimeter, mats, (u) => sampleProfile(skin.bottom, u)),
-    buildCanopy(cfg, skin, mats),
+    buildCanopy(cfg, skin, mats, typeof ap.stats.facades.N.d === 'number' ? ap.stats.facades.N.d : 0),
     buildSignage(cfg, mats),
   );
 
