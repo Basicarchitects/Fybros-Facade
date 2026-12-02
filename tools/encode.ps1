@@ -1,6 +1,6 @@
 # Encodes a PNG frame sequence (frame_00001.png …) to an H.264 MP4 that plays in VLC and on phones.
 # Usage:  powershell -ExecutionPolicy Bypass -File tools/encode.ps1 -Frames out/walkthrough/tour_10s [-Out walkthrough_1080p.mp4] [-Fps 30]
-# ffmpeg: from PATH, else the copy bundled with imageio-ffmpeg in .venv (pip install -r requirements.txt).
+# ffmpeg: from PATH, else the copy bundled with imageio-ffmpeg in .venv (pip install -r tools/requirements.txt).
 param(
   [Parameter(Mandatory = $true)][string]$Frames,
   [string]$Out = '',
