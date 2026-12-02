@@ -39,7 +39,7 @@ export const params: Param[] = [
   P('Apertures', 'bloomMirror', 'skin.apertures.bloomMirror', { label: 'mirror (S blooms too)' }),
   P('Apertures', 'bloomMirrorGain', 'skin.apertures.bloomMirrorGain', { min: 0, max: 1, step: 0.05, label: 'S bloom strength' }),
   P('Apertures', 'bloomCore', 'skin.apertures.bloomCore', { min: 0, max: 0.8, step: 0.05, label: 'bloom core' }),
-  M('Apertures', 'dMax', 'skin.apertures.dMax', { min: 0.05, max: 1.1, step: 0.01, label: 'd max' }),
+  M('Apertures', 'dMax', 'skin.apertures.dMax', { min: 0.05, max: 2.0, step: 0.01, label: 'd max' }),
   M('Apertures', 'dMin', 'skin.apertures.dMin', { min: 0.05, max: 1.1, step: 0.01, label: 'd min' }),
   P('Apertures', 'invert', 'skin.apertures.invert'),
   P('Apertures', 'easing', 'skin.apertures.easing', { options: ['linear', 'smoothstep', 'easeIn', 'easeOut'] }),
