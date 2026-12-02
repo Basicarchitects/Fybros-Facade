@@ -34,7 +34,7 @@ Construction rule: the aperture size cannot change within a facade. `skin.apertu
 facade one size; corner panels take the size of the short face they turn from (FR/FL → East, BR/BL → West).
 With `autoSize` on, each facade's size is solved for its **required openness** (`targetOpenness`, % of skin panel area,
 from the F4 sun/heat study: N 31 · S 30 · E 8.5 · W 8.4) and rounded **up** to the 25 mm tool step (`dRound`), so the
-requirement is met. Turn `autoSize` off to set Ø North/South/East/West directly. The canopy peel keeps the north size and
+requirement is met. While auto-size is on, the Ø sliders show the solved sizes; dragging one switches auto-size off and uses your sizes (tick it again to re-solve). The panel shows only the sliders that act on the current mode: the Baseline (measured replica) has fixed measured holes, so tick *parametric* (or pick an F3–F5 preset) to size them. The canopy peel keeps the north size and
 thins the holes out toward its tip instead of shrinking them. `sizing = 'field'` keeps the old continuous grading (concept only).
 GUI → Readout shows *apertures per facade* and *open % achieved / required*.
 Headless schedule for every preset:

@@ -20,43 +20,52 @@ const M = (folder: string, key: string, path: string, schema: Record<string, unk
 const toMM = (v: unknown): unknown => Array.isArray(v) ? v.map(toMM) : typeof v === 'number' ? Math.round(v * 1000) : v;
 const fromMM = (v: unknown): unknown => Array.isArray(v) ? v.map(fromMM) : typeof v === 'number' ? v / 1000 : v;
 
+/** leva visibility: show only the sliders that act on the current mode. Measured replica (graded off) uses the
+ *  fixed measured hole types; field sliders only act when sizing = field; the solver step only with auto-size */
+type Get = (k: string) => unknown;
+const graded = (get: Get) => get('Apertures.graded') === true;
+const GRADED = { render: graded };
+const FIELD = { render: (get: Get) => graded(get) && get('Apertures.sizing') === 'field' };
+const PERFACE = { render: (get: Get) => graded(get) && get('Apertures.sizing') === 'perFace' };
+const AUTO = { render: (get: Get) => PERFACE.render(get) && get('Apertures.autoSize') === true };
+
 const shapes = { 'Soft arch': 'softArch', 'Asymmetric swoop': 'swoop', Wave: 'wave' };
 
 export const params: Param[] = [
   P('Skin', 'showHoles', 'skin.showHoles', { label: 'holes' }),
   P('Skin', 'circleSegments', 'skin.circleSegments', { min: 8, max: 48, step: 4, label: 'circle segs (LOD)' }),
   M('Skin', 'thickness', 'skin.thickness', { min: 0, max: 0.1, step: 0.005 }),
-  P('Apertures', 'graded', 'skin.apertures.graded'),
-  P('Apertures', 'sizing', 'skin.apertures.sizing', { options: { 'One size per facade (buildable)': 'perFace', 'Graded within facade (concept)': 'field' }, label: 'aperture sizing' }),
-  P('Apertures', 'autoSize', 'skin.apertures.autoSize', { label: 'size from required %' }),
-  P('Apertures', 'reqN', 'skin.apertures.targetOpenness.N', { min: 0, max: 60, step: 0.5, label: 'required % North' }),
-  P('Apertures', 'reqS', 'skin.apertures.targetOpenness.S', { min: 0, max: 60, step: 0.5, label: 'required % South' }),
-  P('Apertures', 'reqE', 'skin.apertures.targetOpenness.E', { min: 0, max: 60, step: 0.5, label: 'required % East' }),
-  P('Apertures', 'reqW', 'skin.apertures.targetOpenness.W', { min: 0, max: 60, step: 0.5, label: 'required % West' }),
-  M('Apertures', 'dN', 'skin.apertures.facadeD.N', { min: 0.05, max: 1.2, step: 0.025, label: 'Ø North' }),
-  M('Apertures', 'dS', 'skin.apertures.facadeD.S', { min: 0.05, max: 1.2, step: 0.025, label: 'Ø South' }),
-  M('Apertures', 'dE', 'skin.apertures.facadeD.E', { min: 0.05, max: 1.2, step: 0.025, label: 'Ø East' }),
-  M('Apertures', 'dW', 'skin.apertures.facadeD.W', { min: 0.05, max: 1.2, step: 0.025, label: 'Ø West' }),
-  M('Apertures', 'dRound', 'skin.apertures.dRound', { min: 0.005, max: 0.1, step: 0.005, label: 'size step' }),
-  P('Apertures', 'mode', 'skin.apertures.mode', { options: { 'North bloom': 'bloom', 'North → West': 'directional', Vertical: 'vertical', 'Around perimeter': 'around', Radial: 'radial' } }),
-  P('Apertures', 'shape', 'skin.apertures.shape', { options: { Circle: 'circle', Triangle: 'triangle', Hexagon: 'hexagon', Diamond: 'diamond', 'Irregular rectangles': 'rectIrregular', 'Barcode slots': 'slots', 'Split rectangles': 'split' }, label: 'aperture shape' }),
-  P('Apertures', 'layout', 'skin.apertures.layout', { options: { 'Uniform grid (seamless)': 'uniform', 'Adaptive density': 'adaptive' } }),
-  P('Apertures', 'holesAcross', 'skin.apertures.holesAcross', { min: 1, max: 6, step: 1, label: 'holes across panel' }),
-  P('Apertures', 'rowDensity', 'skin.apertures.rowDensity', { min: 0.5, max: 3, step: 0.1, label: 'row density' }),
-  P('Apertures', 'interp', 'skin.apertures.interp', { options: { Geometric: 'geometric', Linear: 'linear' }, label: 'size interp' }),
-  M('Apertures', 'bloomU', 'skin.apertures.bloomCenter', { label: 'bloom centre (u, y)' }),
-  M('Apertures', 'bloomS', 'skin.apertures.bloomCenterS', { min: 45, max: 68, step: 0.1, label: 'S bloom centre u' }),
-  M('Apertures', 'bloomR', 'skin.apertures.bloomRadius', { label: 'bloom radius (u, y)' }),
-  P('Apertures', 'bloomMirror', 'skin.apertures.bloomMirror', { label: 'mirror (S blooms too)' }),
-  P('Apertures', 'bloomMirrorGain', 'skin.apertures.bloomMirrorGain', { min: 0, max: 1, step: 0.05, label: 'S bloom strength' }),
-  P('Apertures', 'bloomCore', 'skin.apertures.bloomCore', { min: 0, max: 0.8, step: 0.05, label: 'bloom core' }),
-  M('Apertures', 'dMax', 'skin.apertures.dMax', { min: 0.05, max: 2.0, step: 0.01, label: 'd max' }),
-  M('Apertures', 'dMin', 'skin.apertures.dMin', { min: 0.05, max: 1.1, step: 0.01, label: 'd min' }),
-  P('Apertures', 'invert', 'skin.apertures.invert'),
-  P('Apertures', 'easing', 'skin.apertures.easing', { options: ['linear', 'smoothstep', 'easeIn', 'easeOut'] }),
-  P('Apertures', 'steps', 'skin.apertures.steps', { min: 0, max: 12, step: 1, label: 'steps (0=cont.)' }),
+  P('Apertures', 'graded', 'skin.apertures.graded', { label: 'parametric (off = measured)' }),
+  P('Apertures', 'sizing', 'skin.apertures.sizing', { ...GRADED, options: { 'One size per facade (buildable)': 'perFace', 'Graded within facade (concept)': 'field' }, label: 'aperture sizing' }),
+  P('Apertures', 'autoSize', 'skin.apertures.autoSize', { ...PERFACE,  label: 'size from required %' }),
+  P('Apertures', 'reqN', 'skin.apertures.targetOpenness.N', { ...PERFACE,  min: 0, max: 60, step: 0.5, label: 'required % North' }),
+  P('Apertures', 'reqS', 'skin.apertures.targetOpenness.S', { ...PERFACE,  min: 0, max: 60, step: 0.5, label: 'required % South' }),
+  P('Apertures', 'reqE', 'skin.apertures.targetOpenness.E', { ...PERFACE,  min: 0, max: 60, step: 0.5, label: 'required % East' }),
+  P('Apertures', 'reqW', 'skin.apertures.targetOpenness.W', { ...PERFACE,  min: 0, max: 60, step: 0.5, label: 'required % West' }),
+  M('Apertures', 'dN', 'skin.apertures.facadeD.N', { ...PERFACE,  min: 0.05, max: 1.2, step: 0.025, label: 'Ø North' }),
+  M('Apertures', 'dS', 'skin.apertures.facadeD.S', { ...PERFACE,  min: 0.05, max: 1.2, step: 0.025, label: 'Ø South' }),
+  M('Apertures', 'dE', 'skin.apertures.facadeD.E', { ...PERFACE,  min: 0.05, max: 1.2, step: 0.025, label: 'Ø East' }),
+  M('Apertures', 'dW', 'skin.apertures.facadeD.W', { ...PERFACE,  min: 0.05, max: 1.2, step: 0.025, label: 'Ø West' }),
+  M('Apertures', 'dRound', 'skin.apertures.dRound', { ...AUTO,  min: 0.005, max: 0.1, step: 0.005, label: 'size step' }),
+  P('Apertures', 'mode', 'skin.apertures.mode', { ...FIELD,  options: { 'North bloom': 'bloom', 'North → West': 'directional', Vertical: 'vertical', 'Around perimeter': 'around', Radial: 'radial' } }),
+  P('Apertures', 'shape', 'skin.apertures.shape', { ...GRADED, options: { Circle: 'circle', Triangle: 'triangle', Hexagon: 'hexagon', Diamond: 'diamond', 'Irregular rectangles': 'rectIrregular', 'Barcode slots': 'slots', 'Split rectangles': 'split' }, label: 'aperture shape' }),
+  P('Apertures', 'layout', 'skin.apertures.layout', { ...FIELD,  options: { 'Uniform grid (seamless)': 'uniform', 'Adaptive density': 'adaptive' } }),
+  P('Apertures', 'holesAcross', 'skin.apertures.holesAcross', { ...GRADED, min: 1, max: 6, step: 1, label: 'holes across panel' }),
+  P('Apertures', 'rowDensity', 'skin.apertures.rowDensity', { ...GRADED, min: 0.5, max: 3, step: 0.1, label: 'row density' }),
+  P('Apertures', 'interp', 'skin.apertures.interp', { ...FIELD,  options: { Geometric: 'geometric', Linear: 'linear' }, label: 'size interp' }),
+  M('Apertures', 'bloomU', 'skin.apertures.bloomCenter', { ...FIELD, label: 'bloom centre (u, y)' }),
+  M('Apertures', 'bloomS', 'skin.apertures.bloomCenterS', { ...FIELD,  min: 45, max: 68, step: 0.1, label: 'S bloom centre u' }),
+  M('Apertures', 'bloomR', 'skin.apertures.bloomRadius', { ...FIELD, label: 'bloom radius (u, y)' }),
+  P('Apertures', 'bloomMirror', 'skin.apertures.bloomMirror', { ...FIELD, label: 'mirror (S blooms too)' }),
+  P('Apertures', 'bloomMirrorGain', 'skin.apertures.bloomMirrorGain', { ...FIELD,  min: 0, max: 1, step: 0.05, label: 'S bloom strength' }),
+  P('Apertures', 'bloomCore', 'skin.apertures.bloomCore', { ...FIELD,  min: 0, max: 0.8, step: 0.05, label: 'bloom core' }),
+  M('Apertures', 'dMax', 'skin.apertures.dMax', { ...FIELD,  min: 0.05, max: 2.0, step: 0.01, label: 'd max' }),
+  M('Apertures', 'dMin', 'skin.apertures.dMin', { ...FIELD,  min: 0.05, max: 1.1, step: 0.01, label: 'd min' }),
+  P('Apertures', 'invert', 'skin.apertures.invert', FIELD),
+  P('Apertures', 'easing', 'skin.apertures.easing', { ...FIELD,  options: ['linear', 'smoothstep', 'easeIn', 'easeOut'] }),
+  P('Apertures', 'steps', 'skin.apertures.steps', { ...FIELD,  min: 0, max: 12, step: 1, label: 'steps (0=cont.)' }),
   M('Apertures', 'minLigament', 'skin.apertures.minLigament', { min: 0.01, max: 0.15, step: 0.005, label: 'min ligament' }),
-  P('Apertures', 'fill', 'skin.apertures.fill', { min: 0.4, max: 0.9, step: 0.01, label: 'fill d/pitch' }),
+  P('Apertures', 'fill', 'skin.apertures.fill', { ...FIELD,  min: 0.4, max: 0.9, step: 0.01, label: 'fill d/pitch' }),
   P('Curves', 'curved', 'curves.enabled', { label: 'curved zones' }),
   P('Curves', 'shapeA', 'curves.zoneA.shape', { options: shapes, label: 'Zone A shape' }),
   M('Curves', 'ampA', 'curves.zoneA.amp', { min: -6, max: -0.5, step: 0.05, label: 'Zone A depth' }),
@@ -136,6 +145,7 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
   useEffect(() => {
     if (v.Preset === lastPreset.current) return;
     lastPreset.current = v.Preset as PresetId;
+    synced.current = null;
     set(valuesOf(resolveConfig(v.Preset as PresetId, {})) as never);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.Preset]);
@@ -147,6 +157,36 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
     lastEnv.current = v.environment as boolean;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.environment]);
+
+  // Ø sliders: while auto-size is on they show the solved size per facade; dragging one switches to manual sizes
+  const D_KEYS = { N: 'dN', S: 'dS', E: 'dE', W: 'dW' } as const;
+  const synced = useRef<Record<string, number> | null>(null);
+  const dragged = useRef(false);   // a Ø drag is waiting for auto-size to switch off: don't snap the slider back
+  const solved = built.stats.apertures.facades;
+  const gv = v as unknown as Record<string, unknown>;
+  useEffect(() => {
+    if (gv.graded !== true || gv.sizing !== 'perFace' || gv.autoSize !== true) { synced.current = null; dragged.current = false; return; }
+    if (dragged.current) return;
+    const next: Record<string, number> = {};
+    for (const [f, k] of Object.entries(D_KEYS)) {
+      const d = solved[f as keyof typeof D_KEYS].d;
+      if (typeof d === 'number' && d > 0) next[k] = Math.round(d * 1000);
+    }
+    synced.current = { ...(gv as Record<string, number>), ...next };
+    const vv = gv;
+    if (Object.entries(next).some(([k, d]) => vv[k] !== d)) set(next as never);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [built, gv.graded, gv.sizing, gv.autoSize]);
+  const prevD = useRef<Record<string, unknown>>({});
+  useEffect(() => {
+    // only a Ø that changed since the last render AND differs from the solved size is a user drag
+    const s0 = synced.current, before = prevD.current;
+    prevD.current = Object.fromEntries(Object.values(D_KEYS).map((k) => [k, gv[k]]));
+    if (!s0 || gv.autoSize !== true) return;
+    const moved = Object.values(D_KEYS).some((k) => k in before && gv[k] !== before[k] && gv[k] !== s0[k]);
+    if (moved) { synced.current = null; dragged.current = true; set({ autoSize: false } as never); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gv.dN, gv.dS, gv.dE, gv.dW]);
 
   useEffect(() => {
     if (!ready.current) { ready.current = true; return; }
