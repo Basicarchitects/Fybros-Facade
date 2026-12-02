@@ -4,7 +4,7 @@ import type { Materials } from '../materials/materials';
 import { box, group, mesh, MeshBuilder, setOutline } from './util';
 import { evalPerimeter, sampleProfile, segAt } from './perimeter';
 import { clipPanel, emitPiece, type PanelPiece, type SkinLayout, type SurfaceMap } from './skin';
-import { aperture, holeDiameter, makeField } from './apertureField';
+import { apertureLoops, holeDiameter, makeField } from './apertureField';
 
 /** Baseline: the separate white porch canopy (F5 off). */
 function baselineCanopy(cfg: BuildingConfig, m: Materials): THREE.Group {
@@ -121,7 +121,7 @@ export function buildCanopy(cfg: BuildingConfig, layout: SkinLayout, m: Material
             const d = Math.min(dAt(u, v), Math.min(cw, ch) - 2 * a.minLigament);
             if (d < 0.04) continue;                                       // solid zone
             if (!inside(u, v, p.outline, d / 2 + a.minLigament)) continue;
-            piece.holes.push(aperture(a.graded ? a.shape : undefined, u, v, d, cfg.skin.circleSegments, Math.round(u / cw) + j + ri * kr));
+            piece.holes.push(...apertureLoops(a.graded ? a.shape : undefined, u, v, d, cfg.skin.circleSegments, Math.round(u / cw) + j + ri * kr, a.minLigament));
           }
         }
         pieces.push(piece);

@@ -49,7 +49,7 @@ export type StyleId = 'realistic' | 'diagram' | 'sketch';
 export type FieldMode = "bloom" | "directional" | "vertical" | "around" | "radial";
 export type Easing = "linear" | "smoothstep" | "easeIn" | "easeOut";
 /** aperture outline; size d = width of the shape (fits the same cell + ligament as a circle of diameter d) */
-export type ApertureShape = "circle" | "triangle" | "hexagon" | "diamond";
+export type ApertureShape = "circle" | "triangle" | "hexagon" | "diamond" | "rectIrregular" | "slots" | "split";
 
 /** F3 — graded aperture field over the skin. */
 export interface ApertureField {

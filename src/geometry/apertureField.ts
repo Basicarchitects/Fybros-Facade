@@ -106,6 +106,56 @@ export function aperture(shape: ApertureShape | undefined, u: number, y: number,
   }
 }
 
+/** deterministic 0..1 noise from a position + channel, so irregular openings never change between renders/exports */
+function hash(u: number, y: number, c: number): number {
+  const v = Math.sin(u * 127.1 + y * 311.7 + c * 74.7) * 43758.5453;
+  return v - Math.floor(v);
+}
+const rect = (x0: number, y0: number, x1: number, y1: number): Vec2[] => [[x0, y1], [x1, y1], [x1, y0], [x0, y0]];   // clockwise
+
+/**
+ * All opening loops of one cell. Rectangular families stay inside the same d × d box as a circle of
+ * diameter d (same cell, same ligament); sub-openings keep `gap` of solid metal between them.
+ */
+export function apertureLoops(shape: ApertureShape | undefined, u: number, y: number, d: number, segs: number, k: number, gap: number): Vec2[][] {
+  const r = d / 2, x0 = u - r, y0 = y - r;
+  const h = (c: number) => hash(u, y, c);
+  switch (shape) {
+    case 'rectIrregular': {                                   // one rectangle, random proportion + slide in the box
+      const a = 0.38 + 0.62 * h(1);
+      const [w, hh] = h(2) < 0.5 ? [d, d * a] : [d * a, d];
+      const ox = (d - w) * h(3), oy = (d - hh) * h(4);
+      return [rect(x0 + ox, y0 + oy, x0 + ox + w, y0 + oy + hh)];
+    }
+    case 'slots': {                                           // barcode: 2–3 vertical bars, random widths + heights
+      const n = d < 0.45 ? 1 : d < 0.8 ? 2 : 3;
+      const ws = Array.from({ length: n }, (_, i) => 0.5 + h(10 + i));
+      const free = d - gap * (n - 1), sum = ws.reduce((p, q) => p + q, 0);
+      const out: Vec2[][] = [];
+      let x = x0;
+      ws.forEach((wi, i) => {
+        const w = (free * wi) / sum, hh = d * (0.55 + 0.45 * h(20 + i)), oy = (d - hh) * h(30 + i);
+        out.push(rect(x, y0 + oy, x + w, y0 + oy + hh));
+        x += w + gap;
+      });
+      return out;
+    }
+    case 'split': {                                           // Mondrian: one vertical + one horizontal cut, 2–4 rectangles
+      if (d < 0.45) return [rect(x0, y0 + d * 0.2, x0 + d, y0 + d * 0.8)];
+      const cx = x0 + gap / 2 + (d - gap) * (0.28 + 0.44 * h(1));
+      const cyL = y0 + gap / 2 + (d - gap) * (0.25 + 0.5 * h(2));
+      const cyR = h(5) < 0.5 ? cyL : y0 + gap / 2 + (d - gap) * (0.25 + 0.5 * h(3));   // stagger the cut sometimes
+      const cells = [
+        rect(x0, y0, cx - gap / 2, cyL - gap / 2), rect(x0, cyL + gap / 2, cx - gap / 2, y0 + d),
+        rect(cx + gap / 2, y0, x0 + d, cyR - gap / 2), rect(cx + gap / 2, cyR + gap / 2, x0 + d, y0 + d),
+      ];
+      const drop = h(4) < 0.45 ? Math.floor(h(6) * 4) : -1;  // sometimes leave one quarter solid
+      return cells.filter((_, i) => i !== drop);
+    }
+    default: return [aperture(shape, u, y, d, segs, k)];
+  }
+}
+
 function polyArea(p: Vec2[]): number {
   let s = 0;
   for (let i = 0; i < p.length; i++) { const [a, b] = p[i], [c, d] = p[(i + 1) % p.length]; s += a * d - c * b; }
@@ -190,10 +240,10 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
         const r = d / 2;
         // trimmed pieces: drop holes that would cut the trim edge or leave a sliver < ligament
         if (piece.trimmed && (!pointInPoly(u, y, piece.outline) || distToLoop(u, y, piece.outline) < r + edgeKeep)) continue;
-        const loop = aperture(a.graded ? a.shape : undefined, u, y, d, s.circleSegments, layout.columns.indexOf(col) * kc + i + j + piece.row * kr);
-        piece.holes.push(loop);
+        const loops = apertureLoops(a.graded ? a.shape : undefined, u, y, d, s.circleSegments, layout.columns.indexOf(col) * kc + i + j + piece.row * kr, a.minLigament);
+        piece.holes.push(...loops);
         holes.push({ piece, u, y, d, violation, x: p.x, z: p.z, tone: refCell > 0 ? d / Math.min(cw, ch) : d });
-        area[face][1] += polyArea(loop);
+        for (const l of loops) area[face][1] += polyArea(l);
       }
     }
   }

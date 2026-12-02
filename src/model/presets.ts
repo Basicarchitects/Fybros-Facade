@@ -11,7 +11,7 @@ export function deepMerge<T>(base: T, patch: unknown): T {
   return out as T;
 }
 
-export type PresetId = 'baseline' | 'gradedNW' | 'curvesArch' | 'curvesSwoop' | 'curvesWave' | 'waveTri' | 'waveHex' | 'waveDiamond' | 'canopyBlend';
+export type PresetId = 'baseline' | 'gradedNW' | 'curvesArch' | 'curvesSwoop' | 'curvesWave' | 'waveTri' | 'waveHex' | 'waveDiamond' | 'waveRectIrr' | 'waveSlots' | 'waveSplit' | 'canopyBlend';
 
 /** baseline = the measured replica with F3–F5 switched off. Later phases add presets here. */
 export const presets: Record<PresetId, { label: string; patch: unknown }> = {
@@ -24,6 +24,9 @@ export const presets: Record<PresetId, { label: string; patch: unknown }> = {
   waveTri: { label: 'F4 Wave · triangle apertures', patch: { skin: { apertures: { graded: true, shape: 'triangle', dMax: 1.5 } }, curves: { enabled: true, zoneA: { shape: 'wave' }, zoneB: { shape: 'wave' } } } },
   waveHex: { label: 'F4 Wave · hexagon apertures', patch: { skin: { apertures: { graded: true, shape: 'hexagon', dMax: 1.5 } }, curves: { enabled: true, zoneA: { shape: 'wave' }, zoneB: { shape: 'wave' } } } },
   waveDiamond: { label: 'F4 Wave · diamond apertures', patch: { skin: { apertures: { graded: true, shape: 'diamond', dMax: 1.5 } }, curves: { enabled: true, zoneA: { shape: 'wave' }, zoneB: { shape: 'wave' } } } },
+  waveRectIrr: { label: 'F4 Wave · irregular rectangles', patch: { skin: { apertures: { graded: true, shape: 'rectIrregular', dMax: 1.5 } }, curves: { enabled: true, zoneA: { shape: 'wave' }, zoneB: { shape: 'wave' } } } },
+  waveSlots: { label: 'F4 Wave · barcode slots', patch: { skin: { apertures: { graded: true, shape: 'slots', dMax: 1.5 } }, curves: { enabled: true, zoneA: { shape: 'wave' }, zoneB: { shape: 'wave' } } } },
+  waveSplit: { label: 'F4 Wave · split rectangles', patch: { skin: { apertures: { graded: true, shape: 'split', dMax: 1.5 } }, curves: { enabled: true, zoneA: { shape: 'wave' }, zoneB: { shape: 'wave' } } } },
 };
 
 export function resolveConfig(preset: PresetId, overrides: unknown): BuildingConfig {
