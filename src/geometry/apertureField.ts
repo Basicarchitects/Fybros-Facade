@@ -1,4 +1,4 @@
-import type { ApertureField, BuildingConfig, Vec2 } from '../model/config';
+import type { ApertureField, ApertureShape, BuildingConfig, Vec2 } from '../model/config';
 import { evalPerimeter } from './perimeter';
 import { distToLoop, pointInPoly, type PanelPiece, type SkinLayout } from './skin';
 
@@ -81,6 +81,29 @@ export function circle(u: number, y: number, r: number, n: number): Vec2[] {
     pts.push([u + r * Math.cos(th), y + r * Math.sin(th)]);
   }
   return pts;
+}
+
+/**
+ * One aperture outline (clockwise) centred on its cell at (u, y); d = the shape's width, so every
+ * shape fits the same cell + ligament as a circle of diameter d. k = cell index: triangles flip
+ * up/down in a checkerboard so neighbouring cells interlock, diamonds and hexagons stay upright.
+ */
+export function aperture(shape: ApertureShape | undefined, u: number, y: number, d: number, segs: number, k = 0): Vec2[] {
+  const r = d / 2;
+  const reg = (n: number, R: number, rot: number, dy = 0): Vec2[] => {
+    const pts: Vec2[] = [];
+    for (let i = 0; i < n; i++) { const th = rot - (2 * Math.PI * i) / n; pts.push([u + R * Math.cos(th), y + dy + R * Math.sin(th)]); }
+    return pts;
+  };
+  switch (shape) {
+    case 'triangle': {                                        // isosceles, base = height = d, fills the d × d box
+      const s = k % 2 === 0 ? 1 : -1;                         // up / down
+      return [[u, y + s * r], [u + r, y - s * r], [u - r, y - s * r]];
+    }
+    case 'hexagon': return reg(6, r, Math.PI / 2);           // pointy-top, d vertex to vertex (fits the cell both ways)
+    case 'diamond': return reg(4, r, Math.PI / 2);
+    default: return circle(u, y, r, segs);
+  }
 }
 
 function polyArea(p: Vec2[]): number {
@@ -167,9 +190,10 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
         const r = d / 2;
         // trimmed pieces: drop holes that would cut the trim edge or leave a sliver < ligament
         if (piece.trimmed && (!pointInPoly(u, y, piece.outline) || distToLoop(u, y, piece.outline) < r + edgeKeep)) continue;
-        piece.holes.push(circle(u, y, r, s.circleSegments));
+        const loop = aperture(a.graded ? a.shape : undefined, u, y, d, s.circleSegments, layout.columns.indexOf(col) * kc + i + j + piece.row * kr);
+        piece.holes.push(loop);
         holes.push({ piece, u, y, d, violation, x: p.x, z: p.z, tone: refCell > 0 ? d / Math.min(cw, ch) : d });
-        area[face][1] += Math.PI * r * r;
+        area[face][1] += polyArea(loop);
       }
     }
   }

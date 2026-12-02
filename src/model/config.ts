@@ -48,6 +48,8 @@ export type StyleId = 'realistic' | 'diagram' | 'sketch';
 
 export type FieldMode = "bloom" | "directional" | "vertical" | "around" | "radial";
 export type Easing = "linear" | "smoothstep" | "easeIn" | "easeOut";
+/** aperture outline; size d = width of the shape (fits the same cell + ligament as a circle of diameter d) */
+export type ApertureShape = "circle" | "triangle" | "hexagon" | "diamond";
 
 /** F3 — graded aperture field over the skin. */
 export interface ApertureField {
@@ -76,6 +78,7 @@ export interface ApertureField {
   radialCenter: Vec3;         // "radial": attractor point
   radialRadius: number;
   maxNeighbourDelta: number;  // acceptance: max relative Δd between neighbouring holes
+  shape?: ApertureShape;      // undefined = circle (measured replica)
 }
 
 export type CurveShape = 'softArch' | 'swoop' | 'wave';
@@ -262,6 +265,7 @@ export const baselineConfig: BuildingConfig = {
       radialCenter: [27.8, 12, -42.8],
       radialRadius: 30,
       maxNeighbourDelta: 0.08,
+      shape: "circle",                // A: aperture outline (F4 wave options: triangle / hexagon / diamond)
     },
     // Zone B, measured from trimmed panel extents. Lines run at slope 1.027 (≈45.8°).
     bottomProfile: [

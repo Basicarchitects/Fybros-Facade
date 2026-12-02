@@ -28,6 +28,7 @@ export const params: Param[] = [
   M('Skin', 'thickness', 'skin.thickness', { min: 0, max: 0.1, step: 0.005 }),
   P('Apertures', 'graded', 'skin.apertures.graded'),
   P('Apertures', 'mode', 'skin.apertures.mode', { options: { 'North bloom': 'bloom', 'North → West': 'directional', Vertical: 'vertical', 'Around perimeter': 'around', Radial: 'radial' } }),
+  P('Apertures', 'shape', 'skin.apertures.shape', { options: { Circle: 'circle', Triangle: 'triangle', Hexagon: 'hexagon', Diamond: 'diamond' }, label: 'aperture shape' }),
   P('Apertures', 'layout', 'skin.apertures.layout', { options: { 'Uniform grid (seamless)': 'uniform', 'Adaptive density': 'adaptive' } }),
   P('Apertures', 'holesAcross', 'skin.apertures.holesAcross', { min: 1, max: 6, step: 1, label: 'holes across panel' }),
   P('Apertures', 'rowDensity', 'skin.apertures.rowDensity', { min: 0.5, max: 3, step: 0.1, label: 'row density' }),
