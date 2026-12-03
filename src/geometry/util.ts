@@ -7,10 +7,13 @@ export class MeshBuilder {
   pos: number[] = [];
   nrm: number[] = [];
   idx: number[] = [];
+  uv: number[] = [];
 
-  vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number): number {
+  /** uv in metres (texture scale); default = planar (x + z, y) */
+  vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number, u = x + z, v = y): number {
     this.pos.push(x, y, z);
     this.nrm.push(nx, ny, nz);
+    this.uv.push(u, v);
     return this.pos.length / 3 - 1;
   }
 
@@ -32,6 +35,7 @@ export class MeshBuilder {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nrm, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.setIndex(this.idx);
     g.computeBoundingSphere();
     return g;

@@ -78,6 +78,8 @@ export const params: Param[] = [
   M('Curves', 'minRadius', 'curves.minRadius', { min: 0.5, max: 10, step: 0.1, label: 'min radius' }),
   P('Curves', 'comb', 'curves.comb', { label: 'curvature comb' }),
   P('Curves', 'combScale', 'curves.combScale', { min: 1, max: 100, step: 1, label: 'comb scale' }),
+  P('Anjali comments', 'filletOn', 'skin.fillet.enabled', { label: 'fillet corners' }),
+  M('Anjali comments', 'filletR', 'skin.fillet.radius', { min: 0.2, max: 3, step: 0.05, label: 'fillet radius' }),
   P('Canopy', 'canopyOn', 'canopyBlend.enabled', { label: 'blend into skin' }),
   M('Canopy', 'projection', 'canopyBlend.projection', { min: 1, max: 5, step: 0.05 }),
   M('Canopy', 'cu0', 'canopyBlend.u0', { min: 10, max: 25, step: 0.1, label: 'start u' }),

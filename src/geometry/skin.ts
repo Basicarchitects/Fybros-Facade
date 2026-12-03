@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import type { BuildingConfig, FaceId, Profile, Vec2 } from '../model/config';
-import {
+import { filletProfile,
   buildPerimeter, evalPerimeter, normaliseProfile, panelColumns, profileBreaks, sampleProfile,
   type PanelColumn, type Perimeter,
 } from './perimeter';
 import { MeshBuilder, setOutline } from './util';
 import { zoneProfile } from './curves';
+import { stairCut } from './stair';
 
 /** A trimmed panel piece in unrolled (u, y) coordinates, counter-clockwise. */
 export interface PanelPiece {
@@ -132,6 +133,18 @@ function peelEdge(cfg: BuildingConfig, edge: Profile, L: number): Profile {
   return out;
 }
 
+/** "Anjali comments": the rectangular opening with filleted corners (same extent, rounded corners only). */
+function roundedOpening(o: { u0: number; u1: number; y0: number; y1: number }, r: number) {
+  const R = Math.min(r, (o.y1 - o.y0) / 2, (o.u1 - o.u0) / 2);
+  const dy = (u: number) => { const dx = Math.min(u - o.u0, o.u1 - u); return dx >= R ? 0 : R - Math.sqrt(Math.max(0, R * R - (R - dx) ** 2)); };
+  const BIG = 1e3, inside = (u: number) => u >= o.u0 && u <= o.u1;
+  return {
+    u0: o.u0, u1: o.u1,
+    lo: (u: number) => (inside(u) ? o.y0 + dy(u) : BIG),
+    hi: (u: number) => (inside(u) ? o.y1 - dy(u) : BIG),
+  };
+}
+
 /** Smooth lens replacing a rectangular opening: superellipse in (u, y), swelling a little upward. */
 function lensOf(o: { u0: number; u1: number; y0: number; y1: number }) {
   const yc = (o.y0 + o.y1) / 2, h = (o.y1 - o.y0) / 2, p = 2.6;
@@ -148,11 +161,13 @@ function lensOf(o: { u0: number; u1: number; y0: number; y1: number }) {
 }
 
 /** Profile f(u, base(u)) sampled finely across one panel column (base vertices kept). */
-function combine(base: Profile, col: PanelColumn, f: (u: number, y: number) => number): Profile {
-  const us = new Set<number>([col.u0, col.u1, ...profileBreaks(base, col.u0, col.u1)]);
+function combine(base: Profile, col: PanelColumn, f: (u: number, y: number) => number, extra: number[] = []): Profile {
+  const us = new Set<number>([col.u0, col.u1, ...profileBreaks(base, col.u0, col.u1), ...extra.filter((u) => u > col.u0 && u < col.u1)]);
   for (let u = col.u0; u < col.u1; u += 0.04) us.add(u);
   return normaliseProfile([...us].sort((a, b) => a - b).map((u) => [u, f(u, sampleProfile(base, u))] as [number, number]));
 }
+
+const lensBreaks = (l: { u0: number; u1: number }) => [l.u0 - 1e-4, l.u0, l.u1, l.u1 + 1e-4];
 
 export function layoutSkin(cfg: BuildingConfig): SkinLayout {
   const s = cfg.skin;
@@ -161,21 +176,23 @@ export function layoutSkin(cfg: BuildingConfig): SkinLayout {
   const rows = skinRows(cfg);
   // F4: curved zones replace the measured rectilinear trims
   const c = cfg.curves;
-  let bottom = normaliseProfile(c.enabled ? zoneProfile(c.zoneB, perimeter.length) : s.bottomProfile);
-  const top = normaliseProfile(c.enabled ? zoneProfile(c.zoneA, perimeter.length) : s.topProfile);
+  const fil = !c.enabled && s.fillet?.enabled ? s.fillet.radius : 0;    // "Anjali comments": fillet the measured trims
+  let bottom = normaliseProfile(c.enabled ? zoneProfile(c.zoneB, perimeter.length) : fil ? filletProfile(s.bottomProfile, fil) : s.bottomProfile);
+  const top = normaliseProfile(c.enabled ? zoneProfile(c.zoneA, perimeter.length) : fil ? filletProfile(s.topProfile, fil) : s.topProfile);
   if (cfg.canopyBlend.enabled) bottom = normaliseProfile(peelEdge(cfg, bottom, perimeter.length));
+  bottom = stairCut(cfg, bottom);                                  // skin stops at both sides of the MS stair
   const minSize = 0.04;                                            // min ligament — slivers below this are dropped
   const pieces: PanelPiece[] = [];
   // fluid option: the open terrace band becomes a smooth lens (superellipse ends, tips in the joints)
-  const lenses = c.enabled ? s.openings.map(lensOf) : [];
+  const lenses = c.enabled ? s.openings.map(lensOf) : fil ? s.openings.map((o) => roundedOpening(o, fil)) : [];
   for (const col of columns) {
     const lens = lenses.find((l) => col.u1 > l.u0 && col.u0 < l.u1);
     const bands: [Profile, Profile][] = lens
-      ? [[bottom, combine(top, col, (u, t) => Math.min(t, lens.lo(u)))], [combine(bottom, col, (u, b) => Math.max(b, lens.hi(u))), top]]
+      ? [[bottom, combine(top, col, (u, t) => Math.min(t, lens.lo(u)), lensBreaks(lens))], [combine(bottom, col, (u, b) => Math.max(b, lens.hi(u)), lensBreaks(lens)), top]]
       : [[bottom, top]];
     rows.forEach(([y0, y1], r) => {
       const uc = (col.u0 + col.u1) / 2, yc = (y0 + y1) / 2;
-      if (!c.enabled && s.openings.some((o) => uc > o.u0 && uc < o.u1 && yc > o.y0 && yc < o.y1)) return;   // measured open area
+      if (!lenses.length && s.openings.some((o) => uc > o.u0 && uc < o.u1 && yc > o.y0 && yc < o.y1)) return;   // measured open area
       for (const [bt, tp] of bands) {
         for (const p of clipPanel(col, y0, y1, bt, tp, minSize)) {
           pieces.push({ column: col, row: r, outline: p.outline, trimmed: p.trimmed, holes: [] });
@@ -298,7 +315,7 @@ export function emitPiece(
     const base = mb.pos.length / 3;
     for (const [u, y] of all) {
       const m = map(u, y, off);
-      mb.vertex(m.x, m.y, m.z, m.nx * sign, m.ny * sign, m.nz * sign);
+      mb.vertex(m.x, m.y, m.z, m.nx * sign, m.ny * sign, m.nz * sign, u, y);   // uv = unrolled metres (GRC texture)
     }
     for (const [a, b, c] of tris) {
       const ccw = cross2(all[a], all[b], all[c]) > 0;      // CCW in (u,y) faces outward

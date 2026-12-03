@@ -156,3 +156,39 @@ export function sampleProfile(p: Profile, u: number): number {
 export function profileBreaks(p: Profile, a: number, b: number): number[] {
   return p.filter(([u]) => u > a + 1e-9 && u < b - 1e-9).map(([u]) => u);
 }
+
+/**
+ * Fillet every corner of a profile polyline (u, y) with radius r (limited per corner to half the
+ * shorter adjacent edge). Vertical steps are allowed in the input; the arcs stay monotonic in u.
+ */
+export function filletProfile(p: Profile, r: number, step = 0.05): Profile {
+  if (r <= 0 || p.length < 3) return p;
+  const out: Profile = [p[0]];
+  // shortened neighbour lengths so consecutive fillets never overlap
+  for (let i = 1; i < p.length - 1; i++) {
+    const P = p[i], A = p[i - 1], B = p[i + 1];
+    const a: Vec2 = [A[0] - P[0], A[1] - P[1]], b: Vec2 = [B[0] - P[0], B[1] - P[1]];
+    const la = Math.hypot(a[0], a[1]), lb = Math.hypot(b[0], b[1]);
+    if (la < 1e-6 || lb < 1e-6) { out.push(P); continue; }
+    const da: Vec2 = [a[0] / la, a[1] / la], db: Vec2 = [b[0] / lb, b[1] / lb];
+    const cos = Math.max(-1, Math.min(1, da[0] * db[0] + da[1] * db[1]));
+    const ang = Math.acos(cos);                          // interior angle between the two edges
+    if (ang > Math.PI - 1e-3) { out.push(P); continue; } // collinear
+    const half = ang / 2;
+    let t = r / Math.tan(half);
+    t = Math.min(t, la / 2, lb / 2);
+    const rr = t * Math.tan(half);
+    const T1: Vec2 = [P[0] + da[0] * t, P[1] + da[1] * t], T2: Vec2 = [P[0] + db[0] * t, P[1] + db[1] * t];
+    const bis: Vec2 = [da[0] + db[0], da[1] + db[1]], lbis = Math.hypot(bis[0], bis[1]);
+    const dc = rr / Math.sin(half);
+    const C: Vec2 = [P[0] + (bis[0] / lbis) * dc, P[1] + (bis[1] / lbis) * dc];
+    const a0 = Math.atan2(T1[1] - C[1], T1[0] - C[0]), a1 = Math.atan2(T2[1] - C[1], T2[0] - C[0]);
+    let d = a1 - a0;
+    while (d > Math.PI) d -= 2 * Math.PI;
+    while (d < -Math.PI) d += 2 * Math.PI;
+    const n = Math.max(4, Math.ceil((Math.abs(d) * rr) / step));
+    for (let k = 0; k <= n; k++) { const q = a0 + (d * k) / n; out.push([C[0] + rr * Math.cos(q), C[1] + rr * Math.sin(q)]); }
+  }
+  out.push(p[p.length - 1]);
+  return out;
+}

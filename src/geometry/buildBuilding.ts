@@ -8,6 +8,7 @@ import { buildSite } from './site';
 import { buildCanopy } from './canopy';
 import { buildSignage } from './signage';
 import { buildSupports } from './supports';
+import { buildStair, buildOHT } from './stair';
 import { buildCurveEdges, buildCurvatureComb, curveStats, type CurveStats } from './curves';
 import { sampleProfile } from './perimeter';
 import { applyApertures, type ApertureStats, type Hole } from './apertureField';
@@ -44,6 +45,8 @@ export function buildBuilding(cfg: BuildingConfig, style: StyleId = 'realistic')
     buildCurveEdges(cfg, skin.perimeter, mats, (u) => sampleProfile(skin.bottom, u)),
     buildCanopy(cfg, skin, mats, typeof ap.stats.facades.N.d === 'number' ? ap.stats.facades.N.d : 0),
     buildSignage(cfg, mats),
+    buildStair(cfg, mats),
+    buildOHT(cfg, mats),
   );
 
   const perFace: Record<string, number> = {};

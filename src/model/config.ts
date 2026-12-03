@@ -141,6 +141,8 @@ export interface BuildingConfig {
     topProfile: Profile;
     /** unperforated open areas: no skin where a panel centre falls inside [u0,u1]×[y0,y1] */
     openings: { name: string; u0: number; u1: number; y0: number; y1: number }[];
+    /** "Anjali comments": fillet the sharp corners of the Zone A/B edges and of the L4 cutout (nothing else changes) */
+    fillet: { enabled: boolean; radius: number };
   };
 
   floors: {
@@ -219,6 +221,28 @@ export interface BuildingConfig {
     combScale: number;
   };
 
+  /** MS dog-leg staircase outside the back (west) face; the skin stops at its sides */
+  stair: {
+    x0: number; x1: number;          // plan extent along the back face (outer stringer faces)
+    z0: number; z1: number;          // z0 = outer face, z1 = building edge
+    cornerR: number;                 // plan radius of the two outer corners
+    floorLandingX: Vec2;             // landing at each floor (door side)
+    midLandingX: Vec2;               // half-landing
+    flightX: Vec2;                   // treads span
+    innerFlightZ: Vec2;              // flight next to the building (rises floor → half-landing)
+    outerFlightZ: Vec2;              // outer flight (rises half-landing → next floor)
+    treads: number;                  // treads per flight
+    levels: number[];                // landing FFLs, bottom → top (model y)
+    landingThickness: number;
+    treadThickness: number;
+    stringer: Vec2;                  // [width, depth]
+    railHeight: number;
+    skinCutTop: number;              // skin removed over the stair from the ground up to this height
+  };
+
+  /** overhead water tanks on the mumty roof */
+  oht: { centres: Vec2[]; diameter: number; y0: number; height: number };
+
   /** north direction in plan (x,z unit vector); west = north rotated 90° (seen from above) */
   north: Vec2;
 }
@@ -258,6 +282,7 @@ export const baselineConfig: BuildingConfig = {
     showHoles: true,
     // M: north row 4 cols 12–18, the whole back-right corner row 4, back face row 4 cols 1–2 → open L4 band
     openings: [{ name: 'L4 terrace band', u0: 23.327, u1: 38.161, y0: 14.585, y1: 18.282 }],
+    fillet: { enabled: false, radius: 1.2 },                                          // A (limited per corner to half the shorter edge)
     apertures: {
       graded: false,
       sizing: "perFace",              // boss 2026-12-02: aperture size cannot change within a facade (construction)
@@ -380,7 +405,7 @@ export const baselineConfig: BuildingConfig = {
   },
 
   materials: {
-    skin:     { name: 'Skin_Aluminium_Orange', color: '#ffa16f', roughness: 0.55, metalness: 0.15 },  // M Kd; PBR A
+    skin:     { name: 'Skin_GRC_Orange',      color: '#ffa16f', roughness: 0.9,  metalness: 0.0 },   // M Kd; GRC finish (matte, non-metallic) — user 2026-12-03
     glass:    { name: 'Glass_Grey',           color: '#868b90', roughness: 0.05, metalness: 0.0, opacity: 0.8 },     // tuned to ref ΔE
     mullion:  { name: 'Mullion_Black',        color: '#15171a', roughness: 0.4,  metalness: 0.6 },
     slab:     { name: 'Slab_Concrete',        color: '#c8c8cb', roughness: 0.8,  metalness: 0.0 },   // M Kd
@@ -410,6 +435,38 @@ export const baselineConfig: BuildingConfig = {
     edgeBand: 0.6,                                                                       // M skin → glass line cavity
     comb: false,
     combScale: 20,
+  },
+
+  // D = read from "Fybros architecture drawing.pdf" (A-102 L01 plan, A-104 roof plan, A-203 west elevation), 1:100.
+  // Plan frame: skin outer face = model skin outline (C −975 → x 17.103, back skin face → z −56.390); y_model = FFL − 0.104
+  // (L01 FFL +3600 → 3.496 = model L1 slab top).
+  stair: {
+    x0: 19.504, x1: 23.653,          // D 4150 overall (950 half-landing + 9×250 treads + 950 landing)
+    z0: -57.921, z1: -55.770,        // D 2150 deep, 1530 beyond the skin face, inner face on the building line
+    cornerR: 0.55,                   // D
+    floorLandingX: [22.704, 23.653], // D door side (north end)
+    midLandingX: [19.504, 20.453],   // D
+    flightX: [20.453, 22.704],       // D 2250 (09 eq.)
+    innerFlightZ: [-56.740, -55.840],// D 900 wide, "UP"
+    outerFlightZ: [-57.872, -56.969],// D 900 wide, "DN"; 230 well between
+    treads: 9,                       // D T-250
+    levels: [0.496, 3.496, 7.296, 11.096, 14.896],   // D stilt FFL +600 → L04 FFL +15000 (A-203: stair ends at L04)
+    landingThickness: 0.15,          // A
+    treadThickness: 0.04,            // A
+    stringer: [0.05, 0.2],           // A (50 mm stringer zone, D)
+    railHeight: 1.0,                 // A
+    skinCutTop: 18.28,               // A top of skin row 4 (= measured L4 terrace band top): headroom over the L04 landing; skin resumes above
+  },
+
+  oht: {
+    // D A-104 roof plan: 7 tanks Ø1800 × H2200 (4 + 3 grid, 2100 c/c) between grids C and B
+    centres: [
+      [19.023, -52.810], [19.023, -50.711], [19.023, -48.611], [19.023, -46.510],
+      [21.123, -52.810], [21.123, -50.711], [21.123, -48.611],
+    ],
+    diameter: 1.8,
+    y0: 22.696,                      // D mumty FFL +22675 = 900 below parapet (+23575 = model volume top 23.596)
+    height: 2.2,
   },
 
   north: [1, 0],                                                                      // user: face with the largest holes (x = 27.813) is north → west = −z (back face)
