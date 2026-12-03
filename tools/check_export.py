@@ -5,7 +5,7 @@ code path as the GUI buttons, then validates them.
   - skin panels: watertight shells, consistent winding, no degenerate faces
   - metadata hygiene: no 'claude' / 'anthropic' / 'three.js' / generator strings in any export
 
-Usage:  .venv/Scripts/python -I tools/check_export.py [--preset canopyBlend] [--url http://localhost:5173]
+Usage:  .venv/Scripts/python -I tools/check_export.py [--preset curvesSwoop] [--url http://localhost:5173]
 Writes out/exports/fybros_<preset>.{glb,obj,mtl,png} and out/exports/check_<preset>.json
 """
 import argparse
@@ -49,7 +49,7 @@ def export(url: str, preset: str) -> dict:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--preset", default="canopyBlend")
+    ap.add_argument("--preset", default="curvesSwoop")
     ap.add_argument("--url", default="http://localhost:5173")
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)

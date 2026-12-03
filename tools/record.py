@@ -101,7 +101,7 @@ def main() -> int:
     ap.add_argument("--duration", type=float, default=0)
     ap.add_argument("--fps", type=int, default=30)
     ap.add_argument("--size", default="1920x1080")
-    ap.add_argument("--building", default="canopyBlend", help="building preset (F1–F5)")
+    ap.add_argument("--building", default="curvesSwoop", help="building preset (F1–F5)")
     ap.add_argument("--mb", action="store_true", help="motion blur (accumulated subframes)")
     ap.add_argument("--sub", type=int, default=8)
     ap.add_argument("--hq", action="store_true", help="path traced frames")

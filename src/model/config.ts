@@ -273,7 +273,7 @@ export const baselineConfig: BuildingConfig = {
   skin: {
     outline: { x0: 17.103, x1: 27.813, z0: -56.390, z1: -29.200, r: 2.425 },          // M
     yBase: 3.522,                                                                     // M
-    rowHeights: [3.645, 3.645, 3.645, 3.645, 2.439, 2.798],                            // M
+    rowHeights: [3.6733, 3.7486, 3.7486, 3.6736, 3.6736, 1.2993],                    // user 2026-12-03: panel joints on slab mid-lines (was M 3.645×4, 2.439, 2.798)
     jointU: 0.050,                                                                    // M horizontal joint (pitch 1.244 − 1.194)
     jointV: 0.0514,                                                                   // M vertical joint (5 joints close 3.522 → 23.596)
     thickness: 0.05,                                                                  // user: 50 mm panels

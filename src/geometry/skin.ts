@@ -227,7 +227,7 @@ function lensOf(o: { u0: number; u1: number; y0: number; y1: number }) {
   return {
     u0: o.u0, u1: o.u1,
     lo: (u: number) => { const k = g(u); return k < 0 ? BIG : yc - (h + 0.15) * k; },
-    hi: (u: number) => { const k = g(u); return k < 0 ? BIG : yc + (h + 0.45) * k; },
+    hi: (u: number) => { const k = g(u); return k < 0 ? BIG : yc + (h - 0.15) * k; }   // user 2026-12-03: lens top = terrace slab soffit, upper panels cover the slab,
   };
 }
 
@@ -251,7 +251,8 @@ export function layoutSkin(cfg: BuildingConfig): SkinLayout {
   let bottom = normaliseProfile(c.enabled ? zoneProfile(c.zoneB, perimeter.length) : fil ? sCurveProfile(filletProfile(s.bottomProfile, fil), s.bottomProfile, s.fillet.bottomSCurves ?? []) : s.bottomProfile);
   const top = normaliseProfile(c.enabled ? zoneProfile(c.zoneA, perimeter.length) : fil ? sCurveProfile(filletProfile(s.fillet.topProfile ?? s.topProfile, fil), s.fillet.topProfile ?? s.topProfile, s.fillet.sCurves ?? []) : s.topProfile);
   if (cfg.canopyBlend.enabled) bottom = normaliseProfile(peelEdge(cfg, bottom, perimeter.length));
-  bottom = stairCut(cfg, bottom);                                  // skin stops at both sides of the MS stair
+  const stairLensOn = !!(fil && cfg.stair.cutFillet);
+  if (!stairLensOn) bottom = stairCut(cfg, bottom);                // skin stops at both sides of the MS stair
   const minSize = 0.04;                                            // min ligament — slivers below this are dropped
   const pieces: PanelPiece[] = [];
   // fluid option: the open terrace band becomes a smooth lens (superellipse ends, tips in the joints)
@@ -267,16 +268,43 @@ export function layoutSkin(cfg: BuildingConfig): SkinLayout {
     const q = { ...o, u0: cl ? cl.u0 : o.u0, u1: squareU1 || !cr ? o.u1 : cr.u1 };
     return roundedOpening(q, s.fillet.openingRadius ?? 1.2, squareU1, 1, cl ? cl.u1 - cl.u0 : undefined);
   };
-  const lenses = c.enabled ? s.openings.map(lensOf) : fil ? s.openings.map(snapRows).map((o) => s.fillet.openingEnd === 'nose' || s.fillet.openingEnd === 'halfNose' ? noseOpening({ ...o, u1: s.fillet.noseU1 ?? s.fillet.openingU1 ?? o.u1 }, columns, s.fillet.noseFillet ?? 0.3, s.fillet.openingEnd === 'halfNose' ? 0.5 : 1) : onePanelOpening({ ...o, u1: s.fillet.openingU1 ?? o.u1 }, !!s.fillet.openingU1)) : [];
+  type Lens = { u0: number; u1: number; lo: (u: number) => number; hi: (u: number) => number; nose?: boolean };
+  const lenses: Lens[] = c.enabled ? s.openings.map(lensOf) : fil ? s.openings.map(snapRows).map((o) => s.fillet.openingEnd === 'nose' || s.fillet.openingEnd === 'halfNose' ? noseOpening({ ...o, u1: s.fillet.noseU1 ?? s.fillet.openingU1 ?? o.u1 }, columns, s.fillet.noseFillet ?? 0.3, s.fillet.openingEnd === 'halfNose' ? 0.5 : 1) : onePanelOpening({ ...o, u1: s.fillet.openingU1 ?? o.u1 }, !!s.fillet.openingU1)) : [];
+  // Anjali 2/3: the stair cut as a rounded opening over whole panel columns, top at a row joint, fillets top AND bottom
+  if (stairLensOn) {
+    const st = cfg.stair, seg = perimeter.segs.find((q) => q.face === 'back' && q.kind === 'line');
+    if (seg) {
+      const uOf = (x: number) => Math.min(seg.u0 + seg.len, Math.max(seg.u0, seg.u0 + (seg.p0![0] - x)));
+      const ua = uOf(st.x1), ub = uOf(st.x0);
+      const ca = columns.find((cc) => ua > cc.u0 - 1e-3 && ua < cc.u1), cbs = columns.filter((cc) => cc.u0 < ub - 1e-3);
+      const u0 = ca ? ca.u0 : ua, u1 = cbs.length ? cbs[cbs.length - 1].u1 : ub;
+      const y1 = rows.map(([, b]) => b).reduce((p, b) => (Math.abs(b - st.skinCutTop) < Math.abs(p - st.skinCutTop) ? b : p));
+      const y0 = sampleProfile(bottom, (u0 + u1) / 2);
+      const ry = st.cutFillet!.top, rx = (ca ? ca.u1 - ca.u0 : 1.2);
+      const join = lenses.some((l) => l.u1 > u0 - 1e-3 && l.u0 < u0);   // L4 cutout continues to the left: that top corner stays square
+      const dy = (dx: number) => (dx >= rx ? 0 : ry - ry * Math.sqrt(Math.max(0, 1 - ((rx - dx) / rx) ** 2)));
+      const inside = (u: number) => u >= u0 && u <= u1;
+      lenses.push({
+        u0, u1,
+        lo: (u) => (inside(u) ? y0 - 1e-3 + dy(Math.min(u - u0, u1 - u)) : 1e3),
+        hi: (u) => (inside(u) ? y1 - (join ? (u1 - u < rx ? dy(u1 - u) : 0) : dy(Math.min(u - u0, u1 - u))) : 1e3),
+      });
+    }
+  }
+  const unionLens = (ls: Lens[]): Lens | undefined => ls.length < 2 ? ls[0] : {
+    u0: Math.min(...ls.map((l) => l.u0)), u1: Math.max(...ls.map((l) => l.u1)),
+    lo: (u) => Math.min(...ls.map((l) => l.lo(u))),
+    hi: (u) => { const h = ls.filter((l) => l.lo(u) < 1e3 - 1).map((l) => l.hi(u)); return h.length ? Math.max(...h) : 1e3; },
+  };
   for (const col of columns) {
-    const lens = lenses.find((l) => col.u1 > l.u0 && col.u0 < l.u1);
+    const lens = unionLens(lenses.filter((l) => col.u1 > l.u0 && col.u0 < l.u1));
     const bands: [Profile, Profile][] = lens
       ? [[bottom, combine(top, col, (u, t) => Math.min(t, lens.lo(u)), lensBreaks(lens))], [combine(bottom, col, (u, b) => Math.max(b, lens.hi(u)), lensBreaks(lens)), top]]
       : [[bottom, top]];
     rows.forEach(([y0, y1], r) => {
       const uc = (col.u0 + col.u1) / 2, yc = (y0 + y1) / 2;
       if (!lenses.length && s.openings.some((o) => uc > o.u0 && uc < o.u1 && yc > o.y0 && yc < o.y1)) return;   // measured open area
-      const np = lens && (lens as { nose?: boolean }).nose ? nosePiece(col, y0, y1, bottom, top, lens) : null;
+      const np = lens ? nosePiece(col, y0, y1, bottom, top, lens) : null;
       if (np && np !== 'none') { pieces.push({ column: col, row: r, outline: np, trimmed: true, holes: [] }); return; }
       for (const [bt, tp] of np === 'none' ? [[bottom, top] as [Profile, Profile]] : bands) {
         for (const p of clipPanel(col, y0, y1, bt, tp, minSize)) {
