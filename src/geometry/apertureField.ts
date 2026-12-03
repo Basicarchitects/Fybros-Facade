@@ -1,4 +1,4 @@
-import type { ApertureField, ApertureShape, BuildingConfig, Facade, PerFacade, Vec2 } from '../model/config';
+import type { ApertureField, ApertureShape, BuildingConfig, Facade, HoleType, PerFacade, Vec2 } from '../model/config';
 import { evalPerimeter } from './perimeter';
 import { distToLoop, pointInPoly, type PanelPiece, type SkinLayout } from './skin';
 
@@ -186,6 +186,16 @@ function polyArea(p: Vec2[]): number {
 }
 
 /** Fills piece.holes for every panel piece; returns the hole list + acceptance stats. */
+/** measured hole type of a panel column; a filleted corner panel copies its nearest neighbouring face (middle panel → the long N/S face) */
+export function holeTypeOf(cfg: BuildingConfig, col: PanelPiece['column']): HoleType {
+  const F = cfg.skin.faces, f = F[col.faceIndex];
+  if (!f.id.startsWith('corner')) return f.holeType;
+  const prev = F[(col.faceIndex + F.length - 1) % F.length], next = F[(col.faceIndex + 1) % F.length];
+  const pos = (col.col + 0.5) / f.cols;
+  if (Math.abs(pos - 0.5) < 1e-6) return (prev.id === 'right' || prev.id === 'left' ? prev : next).holeType;
+  return (pos < 0.5 ? prev : next).holeType;
+}
+
 export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes: Hole[]; stats: ApertureStats } {
   const s = cfg.skin, a = s.apertures;
   const field = makeField(cfg, layout);
@@ -224,7 +234,7 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
     const W = col.u1 - col.u0, H = y1 - y0;
     let kc: number, kr: number, dFixed = 0, edgeKeep: number;
     if (!a.graded) {
-      const ht = s.holes[s.faces[col.faceIndex].holeType];
+      const ht = s.holes[holeTypeOf(cfg, col)];
       kc = ht.cols; kr = Math.max(1, Math.round(H / ht.pitch)); dFixed = ht.d;
       edgeKeep = Math.min(a.minLigament, (Math.min(W / kc, H / kr) - ht.d) / 2) - 1e-6;
     } else if (a.layout === 'uniform' || perFace) {

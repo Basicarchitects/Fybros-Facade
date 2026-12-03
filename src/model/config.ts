@@ -37,6 +37,8 @@ export interface FaceSpec {
   holeType: HoleType;
 }
 
+export type PaneSpec = number | [number, 'frost' | 'recess' | 'void'];
+
 export interface RoundedRect {
   x0: number; x1: number; z0: number; z1: number;
   /** corner radius; per-corner override [FL, FR, BR, BL] */
@@ -156,7 +158,14 @@ export interface BuildingConfig {
     glassLine: RoundedRect;          // outer face of floor glazing
     /** glazed storeys [bottom, top] */
     glazing: Vec2[];
-    mullion: { width: number; depth: number; pitchLong: number; pitchShort: number; perCorner: number };
+    mullion: { width: number; depth: number };
+    /** glass panes on each straight face in travel order (mm, scaled to the face): a number = clear glass,
+     *  [w, 'frost'] = frosted pane in front of a column, [w, 'recess'] = solid wall set back 150, [w, 'void'] = open cutout (1350 deep).
+     *  Every filleted corner is two curved panes split at 45°. */
+    panes: Record<'front' | 'right' | 'back' | 'left', PaneSpec[]>;
+    /** perimeter RC columns (plan boxes) behind the glass, from stilt FFL to the terrace slab */
+    columns: { x0: number; x1: number; z0: number; z1: number }[];
+    columnY: Vec2;
     frameLine: RoundedRect;          // line the mullions/bands sit on
   };
 
@@ -216,7 +225,7 @@ export interface BuildingConfig {
   };
 
   materials: Record<
-    'skin' | 'glass' | 'mullion' | 'slab' | 'slabEdge' | 'concrete' | 'wall' | 'ground' | 'canopy' | 'signage' | 'volume' | 'support' | 'stair',
+    'skin' | 'glass' | 'glassFrosted' | 'mullion' | 'slab' | 'slabEdge' | 'concrete' | 'wall' | 'ground' | 'canopy' | 'signage' | 'volume' | 'support' | 'stair' | 'catwalk' | 'partition' | 'door',
     MaterialSpec
   >;
 
@@ -271,7 +280,7 @@ export const baselineConfig: BuildingConfig = {
   meta: { name: 'Fybros Chennai — facade', units: 'm' },
 
   skin: {
-    outline: { x0: 17.103, x1: 27.813, z0: -56.390, z1: -29.200, r: 2.425 },          // M
+    outline: { x0: 16.503, x1: 28.413, z0: -56.990, z1: -28.600, r: 3.0 },            // user 2026-12-03: skin outer face 600 outside the plan slab edge, concentric R3000 (was M 17.103…27.813, −56.390…−29.200, r 2.425)
     yBase: 3.522,                                                                     // M
     rowHeights: [3.6733, 3.7486, 3.7486, 3.6736, 3.6736, 1.2993],                    // user 2026-12-03: panel joints on slab mid-lines (was M 3.645×4, 2.439, 2.798)
     jointU: 0.050,                                                                    // M horizontal joint (pitch 1.244 − 1.194)
@@ -367,12 +376,29 @@ export const baselineConfig: BuildingConfig = {
   floors: {
     slabs: [[2.970, 3.496], lvl(1, 3.346, 3.496), lvl(2, 3.346, 3.496), lvl(3, 3.346, 3.496), [18.471, 18.621]]   // D terrace FFL +18725 (3725 above L04, not 3800)
       .map((s, i) => (i === 0 ? s : [s[0], s[0] + 0.15])) as Vec2[],                 // M (L1 526 mm, others 150 mm)
-    slabOutline: { x0: 17.153, x1: 27.763, z0: -56.340, z1: -29.250, r: 2.4 },        // M extents; r D = R2400 slab edge on L01–L04 plans (was A 2.375)
+    slabOutline: { x0: 17.103, x1: 27.813, z0: -56.390, z1: -29.200, r: 2.4 },        // D 10.710 × 27.190, R2400 slab edge on L01–L04 plans (was M 10.61 × 27.09, r 2.375)
     bands: [lvl(0, 3.346, 3.546), lvl(1, 3.346, 3.546), lvl(2, 3.346, 3.546), lvl(3, 3.346, 3.546)], // M
     ceilings: [],                    // D section: no ceiling plates (were M 26 mm plates at +6080 … read as extra slabs)
-    glassLine: { x0: 17.741, x1: 27.176, z0: -55.752, z1: -29.837, r: 1.362 },        // M
+    glassLine: { x0: 17.703, x1: 27.213, z0: -55.790, z1: -29.800, r: 1.8 },          // D R1800 glass line, 600 in from the slab edge (plans; elevations: 541 + 1259 corner panes)
     glazing: [lvl(0, 3.548, 7.119), lvl(1, 3.548, 7.119), lvl(2, 3.548, 7.119), [14.948, 18.471]], // M; L4 stops under the terrace slab (D)
-    mullion: { width: 0.025, depth: 0.075, pitchLong: 23.19 / 18, pitchShort: 6.71 / 6, perCorner: 2 }, // M (perCorner A)
+    mullion: { width: 0.025, depth: 0.075 },                                          // M
+    panes: {                         // D elevations without skin (north A-202, east/west A-203, south A-204), typical floor
+      front: [1182, 1182, 1182, 1182, 1182],                                                              // east
+      right: [[550, 'frost'], 1165, 1165, 1165, 1165, [550, 'frost'], 1227, 1227, 1227, [550, 'frost'],
+              941, 941, 941, 941, 941, 941, 941, [550, 'frost'], 1165, 1165, 1165, 1165, [550, 'frost']],  // north
+      back: [892, 892, 950, 1058, 1058, 1058],                                                           // west
+      left: [[550, 'frost'], 1175, 1571, 855, [1035, 'recess'], [425, 'frost'], 1308, 1307, 1308, 1332, [2010, 'recess'],
+             1140, 935, 1205, [550, 'void'], [425, 'frost'], 1159, 1159, 1158, 1159, [600, 'frost']],    // south (−150 walls, 1350 cutout)
+    },
+    columns: [                       // D plans (same grid on every floor)
+      { x0: 17.839, x1: 18.439, z0: -54.008, z1: -53.408 }, { x0: 17.839, x1: 18.439, z0: -48.797, z1: -48.347 },
+      { x0: 17.839, x1: 18.439, z0: -43.167, z1: -42.567 }, { x0: 17.839, x1: 18.439, z0: -41.657, z1: -41.057 },
+      { x0: 17.839, x1: 18.439, z0: -37.277, z1: -36.827 }, { x0: 17.839, x1: 18.439, z0: -32.217, z1: -31.617 },
+      { x0: 26.449, x1: 27.049, z0: -54.008, z1: -53.408 }, { x0: 26.599, x1: 27.049, z0: -48.797, z1: -48.197 },
+      { x0: 26.599, x1: 27.049, z0: -41.657, z1: -41.057 }, { x0: 26.599, x1: 27.049, z0: -37.427, z1: -36.827 },
+      { x0: 26.449, x1: 27.049, z0: -32.217, z1: -31.617 },
+    ],
+    columnY: [0.496, 18.471],        // D stilt FFL → terrace slab underside
     frameLine: { x0: 17.703, x1: 27.213, z0: -55.790, z1: -29.800, r: 1.4 },          // M
   },
 
@@ -417,7 +443,7 @@ export const baselineConfig: BuildingConfig = {
     waveLength: 0.9,
   },
 
-  signage: { x0: 19.936, x1: 24.894, y0: 18.559, y1: 20.034, zFace: -29.200, depth: 0.05, text: 'fybros' }, // M (glyphs TODO: logo.svg)
+  signage: { x0: 19.936, x1: 24.894, y0: 18.559, y1: 20.034, zFace: -28.600, depth: 0.05, text: 'fybros' }, // M (glyphs TODO: logo.svg)
 
   site: {
     ground: { x0: 1.747, x1: 47.780, z0: -77.593, z1: -2.053, y0: 0, y1: 0.496 },      // M
@@ -443,6 +469,7 @@ export const baselineConfig: BuildingConfig = {
 
   materials: {
     skin:     { name: 'Skin_GRC_Orange',      color: '#ffa16f', roughness: 0.9,  metalness: 0.0 },   // M Kd; GRC finish (matte, non-metallic) — user 2026-12-03
+    glassFrosted: { name: 'Glass_Frosted', color: '#d9dde0', roughness: 0.55, metalness: 0.0, opacity: 0.93 },  // A — pane in front of each column
     glass:    { name: 'Glass_Grey',           color: '#868b90', roughness: 0.05, metalness: 0.0, opacity: 0.8 },     // tuned to ref ΔE
     mullion:  { name: 'Mullion_Black',        color: '#15171a', roughness: 0.4,  metalness: 0.6 },
     slab:     { name: 'Slab_Concrete',        color: '#c8c8cb', roughness: 0.8,  metalness: 0.0 },   // M Kd
@@ -454,6 +481,9 @@ export const baselineConfig: BuildingConfig = {
     signage:  { name: 'Signage_Red',          color: '#e00000', roughness: 0.2,  metalness: 0.1 },   // M Kd
     volume:   { name: 'Roof_Volume',          color: '#c8c8cb', roughness: 0.8,  metalness: 0.0 },
     stair:    { name: 'Stair_MS_Red',         color: '#9b1c16', roughness: 0.35, metalness: 0.75 },   // user 2026-12-03: MS stair, metallic red
+    catwalk:  { name: 'Catwalk_MS_Grating',   color: '#8c9196', roughness: 0.45, metalness: 0.8 },    // A — galvanised MS grating catwalk at every slab
+    partition:{ name: 'Wall_Plaster_White',   color: '#e9e6df', roughness: 0.9,  metalness: 0.0 },    // A — internal block walls, plastered
+    door:     { name: 'Door_Leaf',            color: '#6b5a48', roughness: 0.6,  metalness: 0.1 },    // A — door leaves (schedule FD/D/SD/LD)
     support:  { name: 'Facade_Support_Steel', color: '#3b3e42', roughness: 0.5,  metalness: 0.6 },   // A — skin posts, cleats, braces
   },
 
@@ -476,7 +506,7 @@ export const baselineConfig: BuildingConfig = {
   },
 
   // D = read from "Fybros architecture drawing.pdf" (A-102 L01 plan, A-104 roof plan, A-203 west elevation), 1:100.
-  // Plan frame: skin outer face = model skin outline (C −975 → x 17.103, back skin face → z −56.390); y_model = FFL − 0.104
+  // Plan frame: plan slab edge (C −975 → x 17.103, back slab edge → z −56.390); skin outer face sits 600 outside; y_model = FFL − 0.104
   // (L01 FFL +3600 → 3.496 = model L1 slab top).
   stair: {
     x0: 19.504, x1: 23.653,          // D 4150 overall (950 half-landing + 9×250 treads + 950 landing)

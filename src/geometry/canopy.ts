@@ -5,7 +5,7 @@ import type { Materials } from '../materials/materials';
 import { box, group, mesh, MeshBuilder, setOutline } from './util';
 import { evalPerimeter, sampleProfile, segAt } from './perimeter';
 import { clipPanel, emitPiece, type PanelPiece, type SkinLayout, type SurfaceMap } from './skin';
-import { apertureLoops, holeDiameter, makeField } from './apertureField';
+import { apertureLoops, holeDiameter, holeTypeOf, makeField } from './apertureField';
 
 /** Baseline: the separate white porch canopy (F5 off). */
 function baselineCanopy(cfg: BuildingConfig, m: Materials, layout?: SkinLayout): THREE.Group {
@@ -208,7 +208,7 @@ export function buildCanopy(cfg: BuildingConfig, layout: SkinLayout, m: Material
           const W = col.u1 - col.u0, H = r1 - r0;
           const dAt = (u: number, v: number) => {
             const q = map(u, v, 0);
-            const base = perFace ? dNorth : a.graded ? holeDiameter(a, field(q.x, q.y, q.z, u)) : cfg.skin.holes[cfg.skin.faces[col.faceIndex].holeType].d;
+            const base = perFace ? dNorth : a.graded ? holeDiameter(a, field(q.x, q.y, q.z, u)) : cfg.skin.holes[holeTypeOf(cfg, col)].d;
             return perFace ? base : base * keepAt(v);
           };
           /** openness factor along the peel: 1 on the wall → cb.openness at the tip */

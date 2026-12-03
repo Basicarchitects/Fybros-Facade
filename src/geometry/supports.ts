@@ -11,11 +11,14 @@ import { mesh } from './util';
  *  - cleat brackets fixing each post end onto / under the slab edge,
  *  - above the top slab the posts cantilever up to the skin top, tied back to the parapet by a horizontal strut.
  * Posts follow the panels: they stop at trims, curved edges and the terrace opening.
+ * Per "for canopy and facade ref.pdf" (section): an MS catwalk at every slab where the skin runs past it —
+ * a grating deck flush with FFL spanning the 600 gap from the slab edge to the skin, with an edge angle at the skin.
  */
-export function buildSupports(cfg: BuildingConfig, layout: SkinLayout, mat: THREE.Material): THREE.Mesh | null {
+export function buildSupports(cfg: BuildingConfig, layout: SkinLayout, mat: THREE.Material, walkMat: THREE.Material): THREE.Group | null {
   const s = cfg.skin, per = layout.perimeter, t = s.thickness;
   const W = 0.08, D = 0.12;                                  // post: 80 wide along the facade, 120 deep
-  const geos: THREE.BufferGeometry[] = [];
+  const steel: THREE.BufferGeometry[] = [], walk: THREE.BufferGeometry[] = [];
+  let geos = steel;
 
   /** box member from a to b; `n` = horizontal outward normal, the section's depth axis */
   const member = (a: THREE.Vector3, b: THREE.Vector3, w: number, d: number, n: THREE.Vector3) => {
@@ -36,6 +39,7 @@ export function buildSupports(cfg: BuildingConfig, layout: SkinLayout, mat: THRE
   for (let i = 0; i < slabs.length - 1; i++) spans.push({ y0: slabs[i][1], y1: slabs[i + 1][0], top: false });
   spans.push({ y0: slabs[slabs.length - 1][1], y1: yTop, top: true });
 
+  const gap = s.outline.x1 - cfg.floors.slabOutline.x1;    // skin outer face → slab edge (600)
   const par = cfg.top.parapet, yStrut = par.y1 - 0.12;
   const parapetIn = Math.min(par.outline.x0 - s.outline.x0, s.outline.x1 - par.outline.x1);   // skin → parapet face
   const byCol = new Map<PanelColumn, PanelPiece[]>();
@@ -67,7 +71,8 @@ export function buildSupports(cfg: BuildingConfig, layout: SkinLayout, mat: THRE
           if (r1 - run0 > 0.4) {
             member(at(run0), at(r1), W, D, n);
             // cleats onto the slab top / under the slab soffit where the post meets a slab
-            const cleat = (y0: number, y1: number) => member(at(y0, t + 0.003 + 0.15), at(y1, t + 0.003 + 0.15), 0.16, 0.3, n);
+            const c0 = t + 0.003 + D, cd = gap - c0;           // bracket arm: post back → slab edge
+            const cleat = (y0: number, y1: number) => member(at(y0, c0 + cd / 2), at(y1, c0 + cd / 2), 0.16, cd, n);
             if (run0 - sp.y0 < 0.06) cleat(sp.y0, sp.y0 + 0.1);
             if (!sp.top && sp.y1 - r1 < 0.06) cleat(sp.y1 - 0.1, sp.y1);
             // cantilever above the roof slab: horizontal strut from the post back into the parapet top
@@ -80,8 +85,32 @@ export function buildSupports(cfg: BuildingConfig, layout: SkinLayout, mat: THRE
       }
     }
   }
-  if (!geos.length) return null;
-  const m = mesh('SkinSupport_Steel', mergeGeometries(geos)!, mat);
-  m.castShadow = true;
-  return m;
+  // MS catwalks: deck (40) flush with each slab top + edge angle (50 × 150) behind the skin, wherever the skin passes the slab
+  geos = walk;
+  const coveredAt = (u: number, y: number) => cols.some((c) => u >= c.u0 && u <= c.u1 && covered(c, u, y));
+  const step = 0.1, d0 = t + 0.003;
+  for (const [, yTop] of slabs) {
+    let run: number[] = [];
+    const flush = () => {
+      for (let k = 0; k + 1 < run.length; k++) {
+        const a = evalPerimeter(per, run[k]), b = evalPerimeter(per, run[k + 1]);
+        const n = new THREE.Vector3(a.nx + b.nx, 0, a.nz + b.nz).normalize();
+        const P = (q: typeof a, d: number, y: number) => new THREE.Vector3(q.x - q.nx * d, y, q.z - q.nz * d);
+        member(P(a, (d0 + gap) / 2, yTop - 0.02), P(b, (d0 + gap) / 2, yTop - 0.02), 0.04, gap - d0, n);   // grating deck
+        member(P(a, d0 + 0.025, yTop - 0.07), P(b, d0 + 0.025, yTop - 0.07), 0.15, 0.05, n);              // edge angle
+        if (k % 12 === 0) member(P(a, gap - 0.02, yTop - 0.1), P(a, d0 + 0.05, yTop - 0.1), 0.06, 0.12, new THREE.Vector3(0, 1, 0)); // bearer bracket slab → skin, ~1.2 m c/c
+      }
+      run = [];
+    };
+    for (let u = 0; u <= L + 1e-6; u += step) {
+      const uu = Math.min(u, L);
+      if (coveredAt(uu, yTop + 0.15) || coveredAt(uu, yTop - 0.3)) run.push(uu); else flush();
+    }
+    flush();
+  }
+  if (!steel.length && !walk.length) return null;
+  const g = new THREE.Group(); g.name = 'SkinSupport';
+  if (steel.length) g.add(mesh('SkinSupport_Steel', mergeGeometries(steel)!, mat));
+  if (walk.length) g.add(mesh('Catwalk_MS', mergeGeometries(walk)!, walkMat));   // user 2026-12-03: metal catwalk off every slab to the skin
+  return g;
 }

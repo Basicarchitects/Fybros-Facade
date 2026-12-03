@@ -9,6 +9,7 @@ import { buildCanopy } from './canopy';
 import { buildSignage } from './signage';
 import { buildSupports } from './supports';
 import { buildStair, buildOHT } from './stair';
+import { buildInteriors } from './interiors';
 import { buildCurveEdges, buildCurvatureComb, curveStats, type CurveStats } from './curves';
 import { sampleProfile } from './perimeter';
 import { applyApertures, type ApertureStats, type Hole } from './apertureField';
@@ -32,7 +33,7 @@ export function buildBuilding(cfg: BuildingConfig, style: StyleId = 'realistic')
   const ap = applyApertures(cfg, skin);
 
   const skinGroup = buildSkin(cfg, skin, mats.skin);
-  const support = buildSupports(cfg, skin, mats.support);       // steel behind the joints, on the Skin layer
+  const support = buildSupports(cfg, skin, mats.support, mats.catwalk);       // steel behind the joints, on the Skin layer
   if (support) skinGroup.add(support);
 
   const root = new THREE.Group();
@@ -45,6 +46,7 @@ export function buildBuilding(cfg: BuildingConfig, style: StyleId = 'realistic')
     buildCanopy(cfg, skin, mats, typeof ap.stats.facades.N.d === 'number' ? ap.stats.facades.N.d : 0),
     buildSignage(cfg, mats),
     buildStair(cfg, mats),
+    buildInteriors(cfg, mats),
     buildOHT(cfg, mats),
   );
 
