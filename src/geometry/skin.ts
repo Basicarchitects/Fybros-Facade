@@ -163,6 +163,30 @@ function roundedOpening(o: { u0: number; u1: number; y0: number; y1: number }, r
   };
 }
 
+/**
+ * User 2026-12-03: each end of the L4 cutout sits in ONE panel column: a rounded nose bulging into that column
+ * (deepest at the outer joint), meeting the cutout's top and bottom edges with two small fillets at the inner joint.
+ * Columns beyond it are fully open (no long wedge tips).
+ */
+function noseOpening(o: { u0: number; u1: number; y0: number; y1: number }, columns: PanelColumn[], rf: number) {
+  const H = (o.y1 - o.y0) / 2, yc = (o.y0 + o.y1) / 2, kb = 1.15;
+  const q = Math.sqrt(1 - 1 / (kb * kb));
+  const colAt = (u: number) => columns.find((c) => u > c.u0 - 1e-6 && u < c.u1 + 1e-6);
+  // nose at the opening end, inner joint = the other side of that end column
+  const cL = colAt(o.u0 + 1e-3), cR = colAt(o.u1 - 1e-3);
+  const DL = cL ? cL.u1 - o.u0 : 1.2, DR = cR ? o.u1 - cR.u0 : 1.2;
+  // ellipse through the nose, crossing the top/bottom edge exactly at the inner joint
+  const ell = (d: number, D: number) => { const e = (D * q) / (1 - q), a = D + e; const t = (a - d) / a; return d <= 0 ? 0 : t <= 0 ? 1e3 : kb * H * Math.sqrt(1 - t * t); };
+  const smin = (a: number, b: number, k: number) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - (h * h * k) / 4; };
+  const half = (u: number) => smin(Math.min(ell(u - o.u0, DL), ell(o.u1 - u, DR)), H, rf);
+  const BIG = 1e3, inside = (u: number) => u > o.u0 && u < o.u1;
+  return {
+    u0: o.u0, u1: o.u1,
+    lo: (u: number) => (inside(u) ? yc - half(u) : BIG),
+    hi: (u: number) => (inside(u) ? yc + half(u) : BIG),
+  };
+}
+
 /** Smooth lens replacing a rectangular opening: superellipse in (u, y), swelling a little upward. */
 function lensOf(o: { u0: number; u1: number; y0: number; y1: number }) {
   const yc = (o.y0 + o.y1) / 2, h = (o.y1 - o.y0) / 2, p = 2.6;
@@ -202,7 +226,7 @@ export function layoutSkin(cfg: BuildingConfig): SkinLayout {
   const minSize = 0.04;                                            // min ligament — slivers below this are dropped
   const pieces: PanelPiece[] = [];
   // fluid option: the open terrace band becomes a smooth lens (superellipse ends, tips in the joints)
-  const lenses = c.enabled ? s.openings.map(lensOf) : fil ? s.openings.map((o) => (s.fillet.openingU1 ? roundedOpening({ ...o, u1: s.fillet.openingU1 }, fil, true, s.fillet.openingStretch ?? 1) : roundedOpening(o, fil, false, s.fillet.openingStretch ?? 1))) : [];
+  const lenses = c.enabled ? s.openings.map(lensOf) : fil ? s.openings.map((o) => s.fillet.openingEnd === 'nose' ? noseOpening({ ...o, u1: s.fillet.noseU1 ?? s.fillet.openingU1 ?? o.u1 }, columns, s.fillet.noseFillet ?? 0.3) : (s.fillet.openingU1 ? roundedOpening({ ...o, u1: s.fillet.openingU1 }, fil, true, s.fillet.openingStretch ?? 1) : roundedOpening(o, fil, false, s.fillet.openingStretch ?? 1))) : [];
   for (const col of columns) {
     const lens = lenses.find((l) => col.u1 > l.u0 && col.u0 < l.u1);
     const bands: [Profile, Profile][] = lens
