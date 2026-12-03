@@ -20,15 +20,15 @@ const SLAB_ROWS = [3.6733, 3.7486, 3.7486, 3.6736, 3.6736, 1.2993];   // row 5 =
 /** baseline = the measured replica with F3–F5 switched off. Later phases add presets here. */
 export const presets: Record<PresetId, { label: string; patch: unknown }> = {
   baseline: { label: 'Baseline (measured replica)', patch: {} },
-  anjali: { label: 'Anjali comments · filleted corners, one aperture size per facade', patch: { skin: { rowHeights: SLAB_ROWS, fillet: { enabled: true }, apertures: { graded: true, autoSize: false, facadeD: { N: 1.0, S: 0.9, E: 0.55, W: 0.575 } } } } },
-  anjali2: { label: 'Anjali option 2 · + curved panel edges at the stair', patch: { skin: { rowHeights: SLAB_ROWS, fillet: { enabled: true }, apertures: { graded: true, autoSize: false, facadeD: { N: 1.0, S: 0.9, E: 0.55, W: 0.575 } } }, stair: { skinCutTop: 18.256, cutFillet: { top: 1.2, bottom: 1.2 } } } },
+  anjali: { label: 'Fillet option 1 · filleted corners, one aperture size per facade', patch: { skin: { rowHeights: SLAB_ROWS, fillet: { enabled: true }, apertures: { graded: true, autoSize: false, facadeD: { N: 1.0, S: 0.9, E: 0.55, W: 0.575 } } } } },
+  anjali2: { label: 'Fillet option 2 · + curved panel edges at the stair', patch: { skin: { rowHeights: SLAB_ROWS, fillet: { enabled: true }, apertures: { graded: true, autoSize: false, facadeD: { N: 1.0, S: 0.9, E: 0.55, W: 0.575 } } }, stair: { skinCutTop: 18.256, cutFillet: { top: 1.2, bottom: 1.2 }, cutExtend: 2 } } },
   // option 3: panel row joints centred on the slab mid-lines (7.221 / 11.021 / 14.821 / 18.546), top joint and skin top unchanged
-  anjali3: { label: 'Anjali option 3 · L4 cutout ends: rounded nose in half a panel · glass canopy on steel rods', patch: { skin: { rowHeights: SLAB_ROWS, fillet: { enabled: true, openingEnd: 'halfNose' }, apertures: { graded: true, autoSize: false, facadeD: { N: 1.0, S: 0.9, E: 0.55, W: 0.575 } } }, stair: { skinCutTop: 18.256, cutFillet: { top: 1.2, bottom: 1.2 } }, canopyBlend: { enabled: false }, canopy: { glass: true } } },
+  anjali3: { label: 'Fillet option 3 · L4 cutout ends: rounded nose in half a panel · glass canopy on steel rods', patch: { skin: { rowHeights: SLAB_ROWS, fillet: { enabled: true, openingEnd: 'halfNose' }, apertures: { graded: true, autoSize: false, facadeD: { N: 1.0, S: 0.9, E: 0.55, W: 0.575 } } }, stair: { skinCutTop: 18.256, cutFillet: { top: 1.2, bottom: 1.2 }, cutExtend: 2 }, canopyBlend: { enabled: false }, canopy: { glass: true } } },
   ...anjaliCanopies(),
   gradedNW: { label: 'F3 One size per facade · N large, S/E/W small', patch: { skin: { apertures: { graded: true } } } },
-  curvesArch: { label: 'F4 Curves · soft arch', patch: { skin: { apertures: { graded: true } }, curves: { enabled: true, zoneA: { shape: 'softArch' }, zoneB: { shape: 'softArch' } } } },
-  curvesSwoop: { label: 'F4 Curves · asymmetric swoop', patch: { skin: { apertures: { graded: true } }, curves: { enabled: true, zoneA: { shape: 'swoop' }, zoneB: { shape: 'swoop' } } } },
-  curvesWave: { label: 'F4 Curves · wave', patch: { skin: { apertures: { graded: true } }, curves: { enabled: true, zoneA: { shape: 'wave' }, zoneB: { shape: 'wave' } } } },
+  curvesArch: { label: 'F4 Curves · soft arch', patch: { skin: { apertures: { graded: true } }, curves: { enabled: true, zoneA: { shape: 'softArch' }, zoneB: { shape: 'softArch' } }, stair: { cutExtend: 2 } } },
+  curvesSwoop: { label: 'F4 Curves · asymmetric swoop', patch: { skin: { apertures: { graded: true } }, curves: { enabled: true, zoneA: { shape: 'swoop' }, zoneB: { shape: 'swoop' } }, stair: { cutExtend: 2 } } },
+  curvesWave: { label: 'F4 Curves · wave', patch: { skin: { apertures: { graded: true } }, curves: { enabled: true, zoneA: { shape: 'wave' }, zoneB: { shape: 'wave' } }, stair: { cutExtend: 2 } } },
   waveTri: { label: 'F4 Wave · triangle apertures', patch: { skin: { apertures: { graded: true, shape: 'triangle', dMax: 1.5 } }, curves: { enabled: true, zoneA: { shape: 'wave' }, zoneB: { shape: 'wave' } } } },
   waveHex: { label: 'F4 Wave · hexagon apertures', patch: { skin: { apertures: { graded: true, shape: 'hexagon', dMax: 1.5 } }, curves: { enabled: true, zoneA: { shape: 'wave' }, zoneB: { shape: 'wave' } } } },
   waveDiamond: { label: 'F4 Wave · diamond apertures', patch: { skin: { apertures: { graded: true, shape: 'diamond', dMax: 1.5 } }, curves: { enabled: true, zoneA: { shape: 'wave' }, zoneB: { shape: 'wave' } } } },
@@ -56,10 +56,10 @@ function anjaliCanopies() {
   const f = { rowHeights: SLAB_ROWS, fillet: { enabled: true }, apertures: { graded: true, autoSize: false, facadeD: { N: 1.0, S: 0.9, E: 0.55, W: 0.575 } } };
   const out = {} as Record<AnjCanopy, { label: string; patch: unknown }>;
   for (const opt of ['anjali2'] as ('anjali' | 'anjali2')[]) {
-    const base = opt === 'anjali' ? { skin: f } : { skin: f, stair: { skinCutTop: 18.256, cutFillet: { top: 1.2, bottom: 1.2 } } };
+    const base = opt === 'anjali' ? { skin: f } : { skin: f, stair: { skinCutTop: 18.256, cutFillet: { top: 1.2, bottom: 1.2 }, cutExtend: 2 } };
     for (const [m, [mt, mc]] of Object.entries(modes)) for (const [k, [ft, fc]] of Object.entries(forms))
       out[`${opt}_${m}_${k}` as AnjCanopy] = {
-        label: `Anjali option ${opt === 'anjali' ? 1 : 2} · canopy ${ft} · ${mt}`,
+        label: `Fillet option ${opt === 'anjali' ? 1 : 2} · canopy ${ft} · ${mt}`,
         patch: { ...base, canopyBlend: { enabled: true, ...mc, ...fc } },
       };
   }
@@ -68,14 +68,14 @@ function anjaliCanopies() {
     ripple:       ['ripple rings from the entrance', { wave: 'ripple', waveAmp: 0.06, waveLength: 0.9 }],
     swell:        ['long swell, wavy front edge', { wave: 'swell', waveAmp: 0.22, waveLength: 3.87 }],
   };
-  const base2 = { skin: f, stair: { skinCutTop: 18.256, cutFillet: { top: 1.2, bottom: 1.2 } } };
+  const base2 = { skin: f, stair: { skinCutTop: 18.256, cutFillet: { top: 1.2, bottom: 1.2 }, cutExtend: 2 } };
   for (const [k, [t, wc]] of Object.entries(waves))
     out[`anjali2_wave_${k}` as AnjCanopy] = {
-      label: `Anjali option 2 · canopy solid · ${t}`,
+      label: `Fillet option 2 · canopy solid · ${t}`,
       patch: { ...base2, canopyBlend: { enabled: true, holeMode: 'none', bendRadius: 1.2, endShape: 'rounded', endRadius: 2.0, ...wc } },
     };
   out.anjali2_glass = {
-    label: 'Anjali option 2 · canopy glass, hung on rods from the facade steel',
+    label: 'Fillet option 2 · canopy glass, hung on rods from the facade steel',
     patch: { ...base2, canopyBlend: { enabled: false }, canopy: { glass: true } },
   };
   return out;

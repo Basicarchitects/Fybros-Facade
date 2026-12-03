@@ -228,13 +228,15 @@ export function Surroundings({ cfg }: { cfg: BuildingConfig }) {
     const r = rng(3);
     const out: Tree[] = [];
     // keep the master view's line of sight to the building clear (trees frame it, as in the render)
+    // also the booklet's side (north) and back (west) viewpoints (tools/options_pdf.py); cone half-angles cover the building + skin corners
     const [cx, , cz] = cfg.camera.master.position;
-    const bx = 22.5, bz = -42.5, aB = Math.atan2(bz - cz, bx - cx), dB = Math.hypot(bx - cx, bz - cz);
-    const blocks = (x: number, z: number) => {
-      let da = Math.abs(Math.atan2(z - cz, x - cx) - aB); if (da > Math.PI) da = 2 * Math.PI - da;
-      // junction sight triangle: no trees within 10 m of the plot's street corner (also keeps the walkthrough corner orbit clear)
-      return (da < 0.2 && Math.hypot(x - cx, z - cz) < dB) || Math.hypot(x - wallX, z - wallZ) < 10;
-    };
+    const bx = 22.5, bz = -42.5;
+    const eyes: [number, number, number][] = [[cx, cz, 0.3], [82, -42.5, 0.42], [32, -112, 0.3]];
+    const blocks = (x: number, z: number) => eyes.some(([ex, ez, half]) => {
+      let da = Math.abs(Math.atan2(z - ez, x - ex) - Math.atan2(bz - ez, bx - ex)); if (da > Math.PI) da = 2 * Math.PI - da;
+      return da < half && Math.hypot(x - ex, z - ez) < Math.hypot(bx - ex, bz - ez);
+    // junction sight triangle: no trees within 10 m of the plot's street corner (also keeps the walkthrough corner orbit clear)
+    }) || Math.hypot(x - wallX, z - wallZ) < 10;
     const add = (x: number, z: number, h = 10 + r() * 7) => { if (!blocks(x, z)) out.push({ x, z, h, r: 3 + r() * 2.2 }); };
     for (let z = -150; z < 60; z += 11 + r() * 5) { add(fp0 + 1.5, z); add(fp2 - 1.3, z + 5); }        // street trees both sides
     for (let x = -60; x < 140; x += 12 + r() * 5) { if (x < rd1 + 2 && x > rd0 - 2) continue; add(x, cz0 + 1.6); add(x + 6, cr1 + 1.5); }

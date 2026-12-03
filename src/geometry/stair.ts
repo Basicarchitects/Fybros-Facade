@@ -123,7 +123,14 @@ export function stairCut(cfg: BuildingConfig, bottom: Profile): Profile {
   const seg = per.segs.find((q) => q.face === 'back' && q.kind === 'line');
   if (!seg) return bottom;
   const uOf = (x: number) => Math.min(seg.u0 + seg.len, Math.max(seg.u0, seg.u0 + (seg.p0![0] - x)));
-  const ua = uOf(s.x1), ub = uOf(s.x0);
+  const ua = uOf(s.x1);
+  let ub = uOf(s.x0);
+  if (s.cutExtend) {
+    // remove whole panel columns past the half-landing: the rest of the back line + cutExtend columns of the next corner arc
+    const k = per.segs.indexOf(seg), arc = per.segs[(k + 1) % per.segs.length];
+    const face = cfg.skin.faces.find((f) => f.id === arc.face);
+    ub = seg.u0 + seg.len + (face ? (arc.len * Math.min(s.cutExtend, face.cols)) / face.cols : 0);
+  }
   if (ub - ua < 1e-3) return bottom;
   const y = s.skinCutTop;
   if (s.cutFillet) {

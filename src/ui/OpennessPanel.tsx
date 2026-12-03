@@ -70,6 +70,8 @@ function Legend() {
   );
 }
 
+const list = (a: string[]) => a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0];
+
 export function OpennessPanel({ built, apply }: { built: BuildResult; apply: (v: Record<string, unknown>) => void }) {
   const [open, setOpen] = useState(false);
   const [obj, setObj] = useState<Record<Face, Objective>>(DEFAULT_OBJ);
@@ -131,7 +133,9 @@ export function OpennessPanel({ built, apply }: { built: BuildResult; apply: (v:
           </div>))}
       </div>
       <div className="wt-row" style={{ justifyContent: 'space-between' }}>
-        <span className={allOk ? 'ok-txt' : 'bad-txt'}>{allOk ? '✓ All four facades glare-free as built' : '✗ A facade is outside its glare-free range'}</span>
+        <span>{allOk ? <span className="ok-txt">✓ All four facades glare-free as built</span> : <>
+          {rows.some((r) => r.ok) && <span className="ok-txt">✓ {list(rows.filter((r) => r.ok).map((r) => NAME[r.f]))} facades within the glare-free range</span>}
+          {' '}<span className="bad-txt">✗ {list(rows.filter((r) => !r.ok).map((r) => NAME[r.f]))} outside</span></>}</span>
         <button className="primary" onClick={doApply} title="sets the per-facade required % (aperture solver rounds sizes up to 25 mm)">Apply recommended to model</button>
       </div>
     </div>

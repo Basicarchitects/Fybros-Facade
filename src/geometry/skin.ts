@@ -277,7 +277,9 @@ export function layoutSkin(cfg: BuildingConfig): SkinLayout {
       const uOf = (x: number) => Math.min(seg.u0 + seg.len, Math.max(seg.u0, seg.u0 + (seg.p0![0] - x)));
       const ua = uOf(st.x1), ub = uOf(st.x0);
       const ca = columns.find((cc) => ua > cc.u0 - 1e-3 && ua < cc.u1), cbs = columns.filter((cc) => cc.u0 < ub - 1e-3);
-      const u0 = ca ? ca.u0 : ua, u1 = cbs.length ? cbs[cbs.length - 1].u1 : ub;
+      const last = cbs.length ? columns.indexOf(cbs[cbs.length - 1]) : -1;
+      const ext = last >= 0 ? columns[Math.min(columns.length - 1, last + (st.cutExtend ?? 0))] : undefined;   // extra columns past the half-landing end
+      const u0 = ca ? ca.u0 : ua, u1 = ext ? ext.u1 : cbs.length ? cbs[cbs.length - 1].u1 : ub;
       const y1 = rows.map(([, b]) => b).reduce((p, b) => (Math.abs(b - st.skinCutTop) < Math.abs(p - st.skinCutTop) ? b : p));
       const y0 = sampleProfile(bottom, (u0 + u1) / 2);
       const ry = st.cutFillet!.top, rx = (ca ? ca.u1 - ca.u0 : 1.2);

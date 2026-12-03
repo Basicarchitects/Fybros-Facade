@@ -142,6 +142,7 @@ function CameraRig({ view, cfg }: { view: ViewId; cfg: BuildingConfig }) {
     } else cam.aspect = size.width / size.height;
     cam.updateProjectionMatrix();
     set({ camera: cam });
+    (window as unknown as { __cam?: THREE.Camera }).__cam = cam;   // scripted views (tools/shot.py)
   }, [cam, size, set]);
 
   // orbit pivots on the building centre (the master target lies ~20 m off the building)

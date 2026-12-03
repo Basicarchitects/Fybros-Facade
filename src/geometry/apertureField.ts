@@ -227,6 +227,23 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
   const nsCol = layout.columns.find((c) => c.face === 'right');
   const refCell = !perFace && nsAcross > 0 && nsCol ? (nsCol.u1 - nsCol.u0) / nsAcross : 0;
 
+  // filleted corner panels are wider than the flat ones: give them as many hole columns as fit the cell width
+  // of their facade's flat panels, so the hole density reads the same round the corner
+  const flatCell: Record<string, number> = {};
+  {
+    const acc: Record<string, [number, number]> = {};
+    for (const c of layout.columns) {
+      if (c.face.startsWith('corner')) continue;
+      const f = FACADE_OF[c.face] ?? 'N';
+      acc[f] ??= [0, 0]; acc[f][0] += (c.u1 - c.u0) / kcOf(c.face); acc[f][1]++;
+    }
+    for (const [f, [sum, n]] of Object.entries(acc)) flatCell[f] = sum / n;
+  }
+  const kcAt = (col: PanelPiece['column']) => {
+    const ref = col.face.startsWith('corner') ? flatCell[FACADE_OF[col.face] ?? 'N'] : 0;
+    return ref ? Math.max(1, Math.round((col.u1 - col.u0) / ref)) : kcOf(col.face);
+  };
+
   /** hole grid of one panel (computed on the full panel so trimmed pieces stay aligned with their neighbours) */
   const gridOf = (piece: PanelPiece, dFixedFor: (face: string) => number) => {
     const col = piece.column;
@@ -239,8 +256,9 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
       edgeKeep = Math.min(a.minLigament, (Math.min(W / kc, H / kr) - ht.d) / 2) - 1e-6;
     } else if (a.layout === 'uniform' || perFace) {
       // same grid on every panel → continuous halftone; only the size follows the field / facade
-      kc = kcOf(col.face);
-      kr = Math.max(1, Math.floor((H / (W / kc)) * (a.rowDensity ?? 1) + 0.15));
+      kc = kcAt(col);
+      const ref = col.face.startsWith('corner') ? flatCell[FACADE_OF[col.face] ?? 'N'] : 0;   // corner: rows of the flat panels
+      kr = Math.max(1, Math.floor((H / (ref || W / kc)) * (a.rowDensity ?? 1) + 0.15));
       edgeKeep = a.minLigament;
       if (perFace) dFixed = dFixedFor(col.face);
     } else {
