@@ -12,7 +12,7 @@ export function deepMerge<T>(base: T, patch: unknown): T {
 }
 
 export type PresetId = 'baseline' | 'gradedNW' | 'curvesArch' | 'curvesSwoop' | 'curvesWave' | 'waveTri' | 'waveHex' | 'waveDiamond' | 'waveRectIrr' | 'waveSlots' | 'waveSplit' | 'canopyBlend' | 'anjali' | 'anjali2' | 'anjali3' | AnjCanopy;
-type AnjCanopy = `anjali2_${'grid' | 'cascade' | 'gradient' | 'hex'}_${'fillet' | 'sharp'}` | `anjali2_wave_${'ripple' | 'swell' | 'flute' | 'interference'}` | 'anjali2_glass';
+type AnjCanopy = `anjali2_${'grid' | 'cascade' | 'gradient' | 'hex'}_fillet` | `anjali2_wave_${'ripple' | 'swell'}` | 'anjali2_glass';
 
 /** Anjali options: panel row joints centred on the slab mid-lines (7.221 / 11.021 / 14.821 / 18.546), top joint + skin top unchanged */
 const SLAB_ROWS = [3.6733, 3.7486, 3.7486, 3.6736, 2.1753, 2.798];
@@ -52,7 +52,7 @@ function anjaliCanopies() {
   };
   const forms: Record<string, [string, object]> = {
     fillet: ['filleted (soft bend, rounded ends)', { bendRadius: 1.2, endShape: 'rounded', endRadius: 2.0 }],
-    sharp:  ['sharp (crisp fold, square ends)', { bendRadius: 0.2, endShape: 'straight' }],
+    // sharp (crisp fold, square ends) dropped 2026-12-03: canopy options halved
   };
   const f = { rowHeights: SLAB_ROWS, fillet: { enabled: true }, apertures: { graded: true, autoSize: false, facadeD: { N: 1.0, S: 0.9, E: 0.55, W: 0.575 } } };
   const out = {} as Record<AnjCanopy, { label: string; patch: unknown }>;
@@ -68,8 +68,6 @@ function anjaliCanopies() {
   const waves: Record<string, [string, object]> = {
     ripple:       ['ripple rings from the entrance', { wave: 'ripple', waveAmp: 0.06, waveLength: 0.9 }],
     swell:        ['long swell, wavy front edge', { wave: 'swell', waveAmp: 0.22, waveLength: 3.87 }],
-    flute:        ['fluted, grooves running over the bend', { wave: 'flute', waveAmp: 0.04, waveLength: 0.4 }],
-    interference: ['two ripple sources overlapping', { wave: 'interference', waveAmp: 0.07, waveLength: 0.75 }],
   };
   const base2 = { skin: f, stair: { skinCutTop: 18.256, cutFillet: { top: 1.2, bottom: 1.2 } } };
   for (const [k, [t, wc]] of Object.entries(waves))
