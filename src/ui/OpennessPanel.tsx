@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { BuildResult } from '../geometry/buildBuilding';
 import { FACES, OPT, faceStudy, passes, recommend, sweep, type Face, type FaceSweep, type Objective } from '../model/openness';
 import { sunStore, useSun } from './SunStudy';
@@ -41,8 +41,31 @@ function Chart({ s, f, built, rec }: { s: FaceSweep; f: Face; built: number; rec
       </svg>
       <div className="wt-dim" style={{ fontSize: 10.5, minHeight: 14, fontVariantNumeric: 'tabular-nums' }}>
         {q ? `${pc(q.P, 1)} (Ø${Math.round(q.d * 1000)}) · sDA ${pc(q.sda)} · ASE ${pc(q.ase)} · over-lit ${pc(q.over)} · ${q.total.toFixed(1)} kWh/m²·yr ${passes(q) ? '✓' : '✗'}`
-          : 'hover: sDA ── ASE ‒ ‒ over-lit ··· · shaded = glare-free range'}
+          : 'hover the chart to read values at any openness'}
       </div>
+    </div>
+  );
+}
+
+const KEY: { el: ReactNode; label: string }[] = [
+  { el: <line x1={0} x2={22} y1={5} y2={5} stroke="#9cc3ff" strokeWidth={1.8} />, label: 'sDA – share of floor with enough daylight (higher = better)' },
+  { el: <line x1={0} x2={22} y1={5} y2={5} stroke="#ff9f5a" strokeWidth={1.6} strokeDasharray="5 3" />, label: 'ASE – share of floor hit by too much direct sun / glare (lower = better)' },
+  { el: <line x1={0} x2={22} y1={5} y2={5} stroke="#d7c6ff" strokeWidth={1.6} strokeDasharray="2 2" />, label: 'Over-lit – share of floor that is too bright (lower = better)' },
+  { el: <><line x1={0} x2={22} y1={3} y2={3} stroke="#9cc3ff" strokeDasharray="1 3" /><line x1={0} x2={22} y1={8} y2={8} stroke="#ff9f5a" strokeDasharray="1 3" /></>, label: `Dotted limits – sDA must be above ${pc(OPT.SDA_MIN)} (blue), ASE below ${pc(OPT.ASE_MAX)} (orange)` },
+  { el: <rect x={0} y={0} width={22} height={10} fill="rgba(255,255,255,0.18)" />, label: 'Shaded band – openness range that meets both limits (glare-free)' },
+  { el: <line x1={11} x2={11} y1={0} y2={10} stroke="#fff" strokeDasharray="3 2" opacity={0.7} />, label: 'White dashed – recommended openness' },
+];
+
+function Legend() {
+  const items = [...KEY, { el: <line x1={11} x2={11} y1={0} y2={10} stroke="#bbb" strokeWidth={2} />, label: 'Solid upright line (facade colour) – openness currently built' }];
+  return (
+    <div style={{ fontSize: 10, color: '#a5a5ae', margin: '2px 0 6px', lineHeight: 1.35 }}>
+      <div style={{ marginBottom: 2 }}>X axis: facade openness % · Y axis: % of floor area</div>
+      {items.map((k, i) => (
+        <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <svg width={22} height={10} style={{ flex: 'none' }}>{k.el}</svg><span>{k.label}</span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -89,6 +112,7 @@ export function OpennessPanel({ built, apply }: { built: BuildResult; apply: (v:
           </tr>))}
         </tbody>
       </table>
+      <Legend />
       <div className="open-grid">
         {rows.map((r) => (
           <div key={r.f} className="open-card">
