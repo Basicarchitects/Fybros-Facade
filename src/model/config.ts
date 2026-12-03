@@ -238,6 +238,8 @@ export interface BuildingConfig {
     stringer: Vec2;                  // [width, depth]
     railHeight: number;
     skinCutTop: number;              // skin removed over the stair from the ground up to this height
+    /** Anjali option 2: radii (m) rounding the stair cut's top corners and flaring its base out */
+    cutFillet?: { top: number; bottom: number };
   };
 
   /** overhead water tanks on the mumty roof */

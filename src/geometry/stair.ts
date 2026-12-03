@@ -126,6 +126,17 @@ export function stairCut(cfg: BuildingConfig, bottom: Profile): Profile {
   const ua = uOf(s.x1), ub = uOf(s.x0);
   if (ub - ua < 1e-3) return bottom;
   const y = s.skinCutTop;
+  if (s.cutFillet) {
+    // Anjali option 2: quarter-circle top corners (skin fills the corner) and a flared base (cut widens at the ground)
+    const W = ub - ua, rt = Math.min(s.cutFillet.top, W / 2), rb = s.cutFillet.bottom, n = 16;
+    const pts: [number, number][] = [];
+    const L = (u: number) => sampleProfile(bottom, u);
+    for (let k = 0; k <= n; k++) { const u = ua - rb + (rb * k) / n, b = L(ua - rb); pts.push([u, Math.max(L(u), b + rb - Math.sqrt(Math.max(0, rb * rb - (u - ua + rb) ** 2)))]); }
+    for (let k = 0; k <= n; k++) { const u = ua + (rt * k) / n; pts.push([u + 1e-6, Math.max(L(u), y - rt + Math.sqrt(Math.max(0, rt * rt - (u - ua - rt) ** 2)))]); }
+    for (let k = 0; k <= n; k++) { const u = ub - rt + (rt * k) / n; pts.push([u - 1e-6, Math.max(L(u), y - rt + Math.sqrt(Math.max(0, rt * rt - (u - ub + rt) ** 2)))]); }
+    for (let k = 0; k <= n; k++) { const u = ub + (rb * k) / n, b = L(ub + rb); pts.push([u, Math.max(L(u), b + rb - Math.sqrt(Math.max(0, rb * rb - (u - ub - rb) ** 2)))]); }
+    return normaliseProfile([...bottom.filter(([u]) => u < ua - rb), ...pts, ...bottom.filter(([u]) => u > ub + rb)]);
+  }
   return normaliseProfile([
     ...bottom.filter(([u]) => u < ua),
     [ua, sampleProfile(bottom, ua)], [ua, Math.max(y, sampleProfile(bottom, ua))],
