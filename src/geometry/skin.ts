@@ -213,7 +213,7 @@ export function layoutSkin(cfg: BuildingConfig): SkinLayout {
       if (!lenses.length && s.openings.some((o) => uc > o.u0 && uc < o.u1 && yc > o.y0 && yc < o.y1)) return;   // measured open area
       for (const [bt, tp] of bands) {
         for (const p of clipPanel(col, y0, y1, bt, tp, minSize)) {
-          if (fil && p.trimmed && Math.abs(signedArea(p.outline)) < (s.fillet.minPiece ?? 0)) continue;   // Anjali: no slivers
+          if (fil && p.trimmed && Math.abs(signedArea(p.outline)) < (s.fillet.minPiece ?? 0) && thinPiece(p.outline, s.fillet.minPieceDim ?? 0.15)) continue;   // Anjali: drop thin slivers, keep wedges that finish the cutout edge
           pieces.push({ column: col, row: r, outline: p.outline, trimmed: p.trimmed, holes: [] });
         }
       }
@@ -223,6 +223,12 @@ export function layoutSkin(cfg: BuildingConfig): SkinLayout {
 }
 
 /* ------------------------------- meshing ---------------------------------- */
+
+/** a leftover is a sliver when its bounding box is thinner than `dim` in u or y (wedges at row joints stay) */
+function thinPiece(p: Vec2[], dim: number): boolean {
+  const us = p.map((q) => q[0]), ys = p.map((q) => q[1]);
+  return Math.max(...us) - Math.min(...us) < dim || Math.max(...ys) - Math.min(...ys) < dim;
+}
 
 function signedArea(p: Vec2[]): number {
   let a = 0;
