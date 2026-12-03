@@ -367,7 +367,7 @@ export const baselineConfig: BuildingConfig = {
   floors: {
     slabs: [[2.970, 3.496], lvl(1, 3.346, 3.496), lvl(2, 3.346, 3.496), lvl(3, 3.346, 3.496), [18.471, 18.621]]   // D terrace FFL +18725 (3725 above L04, not 3800)
       .map((s, i) => (i === 0 ? s : [s[0], s[0] + 0.15])) as Vec2[],                 // M (L1 526 mm, others 150 mm)
-    slabOutline: { x0: 17.153, x1: 27.763, z0: -56.340, z1: -29.250, r: 2.375 },      // M extents; r A = concentric with skin (2.425 − 0.05)
+    slabOutline: { x0: 17.153, x1: 27.763, z0: -56.340, z1: -29.250, r: 2.4 },        // M extents; r D = R2400 slab edge on L01–L04 plans (was A 2.375)
     bands: [lvl(0, 3.346, 3.546), lvl(1, 3.346, 3.546), lvl(2, 3.346, 3.546), lvl(3, 3.346, 3.546)], // M
     ceilings: [],                    // D section: no ceiling plates (were M 26 mm plates at +6080 … read as extra slabs)
     glassLine: { x0: 17.741, x1: 27.176, z0: -55.752, z1: -29.837, r: 1.362 },        // M
