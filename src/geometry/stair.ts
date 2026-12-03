@@ -46,18 +46,25 @@ export function buildStair(cfg: BuildingConfig, m: Materials): THREE.Group {
    * Enclosed guard along a polyline of walking-surface points (sloped on flights, level on landings):
    * posts at the ends and corners, top handrail, mid rail, toe rail and 400 mm c/c balusters between.
    */
-  const guard = (path: THREE.Vector3[]) => {
+  const guard = (path: THREE.Vector3[], postAt: number[] = path.map((_, i) => i)) => {
     const up = (p: THREE.Vector3, h: number) => P(p.x, p.y + h, p.z);
+    // rails: one bar per segment (arcs come in finely, so they read as one smooth bend)
     for (let i = 0; i < path.length - 1; i++) {
       const p0 = path[i], p1 = path[i + 1];
       steel.push(bar(up(p0, H), up(p1, H), rail, rail), bar(up(p0, H / 2), up(p1, H / 2), 0.03, 0.03), bar(up(p0, 0.1), up(p1, 0.1), 0.012, 0.1));
-      const run = Math.hypot(p1.x - p0.x, p1.z - p0.z), n = Math.max(1, Math.round(run / balPitch));
-      for (let k = 1; k < n; k++) {
-        const q = p0.clone().lerp(p1, k / n);
-        steel.push(box(q.x - bal / 2, q.x + bal / 2, q.y + 0.1, q.y + H, q.z - bal / 2, q.z + bal / 2));
-      }
     }
-    for (const q of path) steel.push(box(q.x - post / 2, q.x + post / 2, q.y, q.y + H, q.z - post / 2, q.z + post / 2));
+    // balusters evenly spaced along the whole run (plan length), skipping the posts
+    const len = [0];
+    for (let i = 1; i < path.length; i++) len.push(len[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z));
+    const total = len[len.length - 1], n = Math.max(1, Math.round(total / balPitch));
+    for (let k = 1; k < n; k++) {
+      const d = (k / n) * total;
+      let i = 0;
+      while (i < path.length - 2 && len[i + 1] < d) i++;
+      const q = path[i].clone().lerp(path[i + 1], (d - len[i]) / Math.max(1e-9, len[i + 1] - len[i]));
+      steel.push(box(q.x - bal / 2, q.x + bal / 2, q.y + 0.1, q.y + H, q.z - bal / 2, q.z + bal / 2));
+    }
+    for (const i of postAt) { const q = path[i]; steel.push(box(q.x - post / 2, q.x + post / 2, q.y, q.y + H, q.z - post / 2, q.z + post / 2)); }
   };
 
   /** landing plate + guard round its free edges (outer edge, rounded corner, end) */
@@ -66,12 +73,13 @@ export function buildStair(cfg: BuildingConfig, m: Materials): THREE.Group {
     const zo = s.z0 + edge, r = s.cornerR - edge, xe = roundAtX1 ? xr[1] - edge : xr[0] + edge, xi = roundAtX1 ? xr[0] : xr[1];
     const sx = roundAtX1 ? 1 : -1, cx = xe - sx * r, cz = zo + r;
     const pts: THREE.Vector3[] = [P(xi, top, zo)];
-    for (let k = 0; k <= 4; k++) {
-      const a = -Math.PI / 2 + (k / 4) * (Math.PI / 2);                 // z0 side → x-end side
+    const nArc = 24;                                                    // fine arc: smooth rail, no visible facets
+    for (let k = 0; k <= nArc; k++) {
+      const a = -Math.PI / 2 + (k / nArc) * (Math.PI / 2);                 // z0 side → x-end side
       pts.push(P(cx + sx * r * Math.cos(a), top, cz + r * Math.sin(a)));
     }
     pts.push(P(xe, top, zEnd));
-    guard(pts);
+    guard(pts, [0, pts.length - 1]);                                    // posts only at the ends, none on the bend
   };
 
   /** flight between (xa, ya) and (xb, yb) over the z band: treads, both stringers, guards on the given sides */
