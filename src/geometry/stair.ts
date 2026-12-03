@@ -41,10 +41,10 @@ export function buildStair(cfg: BuildingConfig, m: Materials): THREE.Group {
   const g = (fx1 - fx0) / s.treads;
   const P = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-  const H = s.railHeight, post = 0.05, rail = 0.05, bal = 0.016, balPitch = 0.25, edge = 0.03;
+  const H = s.railHeight, post = 0.05, rail = 0.05, bal = 0.010, balPitch = 0.4, edge = 0.03;
   /**
    * Enclosed guard along a polyline of walking-surface points (sloped on flights, level on landings):
-   * posts at the ends and corners, top handrail, mid rail, toe rail and 100 mm c/c balusters between.
+   * posts at the ends and corners, top handrail, mid rail, toe rail and 400 mm c/c balusters between.
    */
   const guard = (path: THREE.Vector3[]) => {
     const up = (p: THREE.Vector3, h: number) => P(p.x, p.y + h, p.z);
