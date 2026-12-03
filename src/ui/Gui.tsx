@@ -153,6 +153,17 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.Preset]);
 
+  // the preset's definition changed (code edit / hot reload): drop the stale panel values, reload the preset
+  const patchSig = JSON.stringify(presets[v.Preset as PresetId]?.patch ?? null);
+  const lastSig = useRef(patchSig);
+  useEffect(() => {
+    if (patchSig === lastSig.current) return;
+    lastSig.current = patchSig;
+    synced.current = null;
+    set(valuesOf(resolveConfig(v.Preset as PresetId, {})) as never);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [patchSig]);
+
   // the environment only exists in the realistic style: ticking it switches the style over
   const lastEnv = useRef(state.environment);
   useEffect(() => {

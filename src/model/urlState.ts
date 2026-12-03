@@ -1,10 +1,15 @@
 import type { StyleId, ViewId } from './config';
-import type { PresetId } from './presets';
+import { presets, type PresetId } from './presets';
+
+/** signature of a preset's patch: overrides saved against an older definition of the preset are dropped */
+const sigOf = (id: PresetId) => JSON.stringify(presets[id]?.patch ?? null);
 import { defaultWalk, type WalkSettings } from './walkthrough';
 
 /** Everything needed to reproduce a view: serialised to the URL hash as base64url JSON. */
 export interface AppState {
   preset: PresetId;
+  /** sigOf(preset) when the overrides were saved */
+  sig?: string;
   view: ViewId;
   style: StyleId;
   layers: Record<'site' | 'massing' | 'glazing' | 'skin' | 'canopy' | 'signage', boolean>;
@@ -44,6 +49,7 @@ export function readState(): AppState {
   if (m) {
     try { st = { ...st, ...JSON.parse(dec(m[1])) }; } catch { /* ignore malformed hash */ }
   }
+  if (st.sig !== sigOf(st.preset)) st.overrides = {};
   const view = q.get('view') as ViewId | null;
   const style = q.get('style') as StyleId | null;
   if (view) st.view = view;
@@ -66,6 +72,6 @@ export function readState(): AppState {
 }
 
 export function writeState(st: AppState) {
-  const h = `#s=${enc(JSON.stringify(st))}`;
+  const h = `#s=${enc(JSON.stringify({ ...st, sig: sigOf(st.preset) }))}`;
   if (location.hash !== h) history.replaceState(null, '', location.pathname + location.search + h);
 }
