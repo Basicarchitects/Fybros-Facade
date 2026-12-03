@@ -41,7 +41,7 @@ export function buildStair(cfg: BuildingConfig, m: Materials): THREE.Group {
   const g = (fx1 - fx0) / s.treads;
   const P = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-  const H = s.railHeight, post = 0.05, rail = 0.05, bal = 0.016, balPitch = 0.1, edge = 0.03;
+  const H = s.railHeight, post = 0.05, rail = 0.05, bal = 0.016, balPitch = 0.25, edge = 0.03;
   /**
    * Enclosed guard along a polyline of walking-surface points (sloped on flights, level on landings):
    * posts at the ends and corners, top handrail, mid rail, toe rail and 100 mm c/c balusters between.
@@ -61,7 +61,7 @@ export function buildStair(cfg: BuildingConfig, m: Materials): THREE.Group {
   };
 
   /** landing plate + guard round its free edges (outer edge, rounded corner, end) */
-  const landing = (xr: Vec2, top: number, roundAtX1: boolean) => {
+  const landing = (xr: Vec2, top: number, roundAtX1: boolean, zEnd = s.z1 - 0.05) => {
     plates.push(extrudePlan(landingPlan(xr[0], xr[1], s.z0, s.z1, s.cornerR, roundAtX1), top - s.landingThickness, top - 0.002));
     const zo = s.z0 + edge, r = s.cornerR - edge, xe = roundAtX1 ? xr[1] - edge : xr[0] + edge, xi = roundAtX1 ? xr[0] : xr[1];
     const sx = roundAtX1 ? 1 : -1, cx = xe - sx * r, cz = zo + r;
@@ -70,7 +70,7 @@ export function buildStair(cfg: BuildingConfig, m: Materials): THREE.Group {
       const a = -Math.PI / 2 + (k / 4) * (Math.PI / 2);                 // z0 side → x-end side
       pts.push(P(cx + sx * r * Math.cos(a), top, cz + r * Math.sin(a)));
     }
-    pts.push(P(xe, top, s.z1 - 0.05));
+    pts.push(P(xe, top, zEnd));
     guard(pts);
   };
 
@@ -89,6 +89,7 @@ export function buildStair(cfg: BuildingConfig, m: Materials): THREE.Group {
   };
 
   const L = s.levels;
+  const zSkin = cfg.skin.outline.z0 - 0.03;            // top landing: the skin closes behind it, guards stop at its face
   for (let k = 0; k < L.length - 1; k++) {
     const y0 = L[k], ym = (L[k] + L[k + 1]) / 2, y1 = L[k + 1];
     // inner flight: floor landing (door side, x high) → half-landing; well-side rail
@@ -96,14 +97,14 @@ export function buildStair(cfg: BuildingConfig, m: Materials): THREE.Group {
     landing(s.midLandingX, ym, false);
     // outer flight: half-landing → next floor landing; outer and well-side rails
     flight(fx0, ym, fx1, y1, s.outerFlightZ, [0, 1]);
-    landing(s.floorLandingX, y1, true);
+    landing(s.floorLandingX, y1, true, k === L.length - 2 ? zSkin : s.z1 - 0.05);
   }
   // top landing: guard over the open stair well (no flight continues above)
   const yt = L[L.length - 1], xw = s.floorLandingX[0] + edge;
-  guard([P(xw, yt, s.outerFlightZ[1] + sw), P(xw, yt, s.z1 - 0.05)]);
+  guard([P(xw, yt, s.outerFlightZ[1] + sw), P(xw, yt, zSkin)]);
 
-  const plateMesh = mesh('Stair_Treads_Landings', mergeGeometries(plates.map((p) => (p.index ? p.toNonIndexed() : p)))!, m.support);
-  const steelMesh = mesh('Stair_Stringers_Rails', mergeGeometries(steel.map((p) => (p.index ? p.toNonIndexed() : p)))!, m.support);
+  const plateMesh = mesh('Stair_Treads_Landings', mergeGeometries(plates.map((p) => (p.index ? p.toNonIndexed() : p)))!, m.stair);
+  const steelMesh = mesh('Stair_Stringers_Rails', mergeGeometries(steel.map((p) => (p.index ? p.toNonIndexed() : p)))!, m.stair);
   return group('Stair', [plateMesh, steelMesh]);
 }
 

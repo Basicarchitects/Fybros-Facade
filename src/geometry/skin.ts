@@ -178,7 +178,7 @@ export function layoutSkin(cfg: BuildingConfig): SkinLayout {
   const c = cfg.curves;
   const fil = !c.enabled && s.fillet?.enabled ? s.fillet.radius : 0;    // "Anjali comments": fillet the measured trims
   let bottom = normaliseProfile(c.enabled ? zoneProfile(c.zoneB, perimeter.length) : fil ? filletProfile(s.bottomProfile, fil) : s.bottomProfile);
-  const top = normaliseProfile(c.enabled ? zoneProfile(c.zoneA, perimeter.length) : fil ? filletProfile(s.topProfile, fil) : s.topProfile);
+  const top = normaliseProfile(c.enabled ? zoneProfile(c.zoneA, perimeter.length) : fil ? filletProfile(s.fillet.topProfile ?? s.topProfile, fil) : s.topProfile);
   if (cfg.canopyBlend.enabled) bottom = normaliseProfile(peelEdge(cfg, bottom, perimeter.length));
   bottom = stairCut(cfg, bottom);                                  // skin stops at both sides of the MS stair
   const minSize = 0.04;                                            // min ligament — slivers below this are dropped
@@ -195,6 +195,7 @@ export function layoutSkin(cfg: BuildingConfig): SkinLayout {
       if (!lenses.length && s.openings.some((o) => uc > o.u0 && uc < o.u1 && yc > o.y0 && yc < o.y1)) return;   // measured open area
       for (const [bt, tp] of bands) {
         for (const p of clipPanel(col, y0, y1, bt, tp, minSize)) {
+          if (fil && p.trimmed && Math.abs(signedArea(p.outline)) < (s.fillet.minPiece ?? 0)) continue;   // Anjali: no slivers
           pieces.push({ column: col, row: r, outline: p.outline, trimmed: p.trimmed, holes: [] });
         }
       }

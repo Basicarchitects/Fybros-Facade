@@ -142,7 +142,7 @@ export interface BuildingConfig {
     /** unperforated open areas: no skin where a panel centre falls inside [u0,u1]×[y0,y1] */
     openings: { name: string; u0: number; u1: number; y0: number; y1: number }[];
     /** "Anjali comments": fillet the sharp corners of the Zone A/B edges and of the L4 cutout (nothing else changes) */
-    fillet: { enabled: boolean; radius: number };
+    fillet: { enabled: boolean; radius: number; topProfile?: Profile; minPiece?: number };
   };
 
   floors: {
@@ -203,7 +203,7 @@ export interface BuildingConfig {
   };
 
   materials: Record<
-    'skin' | 'glass' | 'mullion' | 'slab' | 'slabEdge' | 'concrete' | 'wall' | 'ground' | 'canopy' | 'signage' | 'volume' | 'support',
+    'skin' | 'glass' | 'mullion' | 'slab' | 'slabEdge' | 'concrete' | 'wall' | 'ground' | 'canopy' | 'signage' | 'volume' | 'support' | 'stair',
     MaterialSpec
   >;
 
@@ -282,7 +282,12 @@ export const baselineConfig: BuildingConfig = {
     showHoles: true,
     // M: north row 4 cols 12–18, the whole back-right corner row 4, back face row 4 cols 1–2 → open L4 band
     openings: [{ name: 'L4 terrace band', u0: 23.327, u1: 38.161, y0: 14.585, y1: 18.282 }],
-    fillet: { enabled: false, radius: 2.5 },                                          // A (limited per corner to half the shorter edge)
+    fillet: {
+      enabled: false, radius: 2.5,
+      // Zone A with the baseline's 50° / 56° lines carried straight to the ledge: the two small steps (20.798 → 20.284) go, so the fillet reads as one smooth cut
+      topProfile: [[0.000, 23.596], [20.018, 23.596], [22.827, 20.284], [37.121, 20.284], [39.374, 23.596], [71.636, 23.596]],
+      minPiece: 0.2,                 // m²: trimmed leftovers smaller than this are dropped
+    },                                          // A (limited per corner to half the shorter edge)
     apertures: {
       graded: false,
       sizing: "perFace",              // boss 2026-12-02: aperture size cannot change within a facade (construction)
@@ -416,6 +421,7 @@ export const baselineConfig: BuildingConfig = {
     canopy:   { name: 'Canopy',               color: '#868686', roughness: 0.8,  metalness: 0.0 },   // M FrontColor as displayed (sampled)
     signage:  { name: 'Signage_Red',          color: '#e00000', roughness: 0.2,  metalness: 0.1 },   // M Kd
     volume:   { name: 'Roof_Volume',          color: '#c8c8cb', roughness: 0.8,  metalness: 0.0 },
+    stair:    { name: 'Stair_MS_Red',         color: '#9b1c16', roughness: 0.35, metalness: 0.75 },   // user 2026-12-03: MS stair, metallic red
     support:  { name: 'Facade_Support_Steel', color: '#3b3e42', roughness: 0.5,  metalness: 0.6 },   // A — skin posts, cleats, braces
   },
 
@@ -455,7 +461,7 @@ export const baselineConfig: BuildingConfig = {
     treadThickness: 0.04,            // A
     stringer: [0.05, 0.2],           // A (50 mm stringer zone, D)
     railHeight: 1.1,                 // A (enclosed guard, 1100)
-    skinCutTop: 18.28,               // A top of skin row 4 (= measured L4 terrace band top): headroom over the L04 landing; skin resumes above
+    skinCutTop: 14.896,              // user 2026-12-03: skin resumes at the top (L04) landing, row 4 behind it is covered
   },
 
   oht: {
