@@ -134,9 +134,10 @@ function peelEdge(cfg: BuildingConfig, edge: Profile, L: number): Profile {
 }
 
 /** "Anjali comments": the rectangular opening with filleted corners (same extent, rounded corners only). */
-function roundedOpening(o: { u0: number; u1: number; y0: number; y1: number }, r: number, squareU1 = false) {
-  const R = Math.min(r, (o.y1 - o.y0) / 2, (o.u1 - o.u0) / 2);
-  const dy = (u: number) => { const dx = squareU1 ? u - o.u0 : Math.min(u - o.u0, o.u1 - u); return dx >= R ? 0 : R - Math.sqrt(Math.max(0, R * R - (R - dx) ** 2)); };
+function roundedOpening(o: { u0: number; u1: number; y0: number; y1: number }, r: number, squareU1 = false, stretch = 1) {
+  // elliptical corners: Ry capped at half the height, Rx stretched along the facade for a longer, softer curve
+  const R = Math.min(r, (o.y1 - o.y0) / 2), Rx = Math.min(R * stretch, (o.u1 - o.u0) / 2);
+  const dy = (u: number) => { const dx = squareU1 ? u - o.u0 : Math.min(u - o.u0, o.u1 - u); return dx >= Rx ? 0 : R - R * Math.sqrt(Math.max(0, 1 - ((Rx - dx) / Rx) ** 2)); };
   const BIG = 1e3, inside = (u: number) => u >= o.u0 && u <= o.u1;
   return {
     u0: o.u0, u1: o.u1,
@@ -184,7 +185,7 @@ export function layoutSkin(cfg: BuildingConfig): SkinLayout {
   const minSize = 0.04;                                            // min ligament — slivers below this are dropped
   const pieces: PanelPiece[] = [];
   // fluid option: the open terrace band becomes a smooth lens (superellipse ends, tips in the joints)
-  const lenses = c.enabled ? s.openings.map(lensOf) : fil ? s.openings.map((o) => (s.fillet.openingU1 ? roundedOpening({ ...o, u1: s.fillet.openingU1 }, fil, true) : roundedOpening(o, fil))) : [];
+  const lenses = c.enabled ? s.openings.map(lensOf) : fil ? s.openings.map((o) => (s.fillet.openingU1 ? roundedOpening({ ...o, u1: s.fillet.openingU1 }, fil, true, s.fillet.openingStretch ?? 1) : roundedOpening(o, fil, false, s.fillet.openingStretch ?? 1))) : [];
   for (const col of columns) {
     const lens = lenses.find((l) => col.u1 > l.u0 && col.u0 < l.u1);
     const bands: [Profile, Profile][] = lens
