@@ -151,9 +151,9 @@ function sCurveProfile(p: Profile, raw: Profile, ranges: [number, number][]): Pr
 }
 
 /** "Anjali comments": the rectangular opening with filleted corners (same extent, rounded corners only). */
-function roundedOpening(o: { u0: number; u1: number; y0: number; y1: number }, r: number, squareU1 = false, stretch = 1) {
-  // elliptical corners: Ry capped at half the height, Rx stretched along the facade for a longer, softer curve
-  const R = Math.min(r, (o.y1 - o.y0) / 2), Rx = Math.min(R * stretch, (o.u1 - o.u0) / 2);
+function roundedOpening(o: { u0: number; u1: number; y0: number; y1: number }, r: number, squareU1 = false, stretch = 1, rx?: number) {
+  // elliptical corners: Ry capped at half the height, Rx stretched along the facade (or fixed = one panel width)
+  const R = Math.min(r, (o.y1 - o.y0) / 2), Rx = Math.min(rx ?? R * stretch, (o.u1 - o.u0) / 2);
   const dy = (u: number) => { const dx = squareU1 ? u - o.u0 : Math.min(u - o.u0, o.u1 - u); return dx >= Rx ? 0 : R - R * Math.sqrt(Math.max(0, 1 - ((Rx - dx) / Rx) ** 2)); };
   const BIG = 1e3, inside = (u: number) => u >= o.u0 && u <= o.u1;
   return {
@@ -168,23 +168,52 @@ function roundedOpening(o: { u0: number; u1: number; y0: number; y1: number }, r
  * (deepest at the outer joint), meeting the cutout's top and bottom edges with two small fillets at the inner joint.
  * Columns beyond it are fully open (no long wedge tips).
  */
-function noseOpening(o: { u0: number; u1: number; y0: number; y1: number }, columns: PanelColumn[], rf: number) {
+function noseOpening(o0: { u0: number; u1: number; y0: number; y1: number }, columns: PanelColumn[], rf: number, frac = 1) {
+  let o = o0;
   const H = (o.y1 - o.y0) / 2, yc = (o.y0 + o.y1) / 2, kb = 1.15;
   const q = Math.sqrt(1 - 1 / (kb * kb));
   const colAt = (u: number) => columns.find((c) => u > c.u0 - 1e-6 && u < c.u1 + 1e-6);
   // nose at the opening end, inner joint = the other side of that end column
   const cL = colAt(o.u0 + 1e-3), cR = colAt(o.u1 - 1e-3);
-  const DL = cL ? cL.u1 - o.u0 : 1.2, DR = cR ? o.u1 - cR.u0 : 1.2;
+  let DL = cL ? cL.u1 - o.u0 : 1.2, DR = cR ? o.u1 - cR.u0 : 1.2;
+  // option 3: each nose sits in ONE end column, from its inner joint out to frac of the column width (rest stays panel)
+  if (frac < 1) {
+    if (cL) { DL = (cL.u1 - cL.u0) * frac; o = { ...o, u0: cL.u1 - DL }; }
+    if (cR) { DR = (cR.u1 - cR.u0) * frac; o = { ...o, u1: cR.u0 + DR }; }
+  }
   // ellipse through the nose, crossing the top/bottom edge exactly at the inner joint
   const ell = (d: number, D: number) => { const e = (D * q) / (1 - q), a = D + e; const t = (a - d) / a; return d <= 0 ? 0 : t <= 0 ? 1e3 : kb * H * Math.sqrt(1 - t * t); };
   const smin = (a: number, b: number, k: number) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - (h * h * k) / 4; };
   const half = (u: number) => smin(Math.min(ell(u - o.u0, DL), ell(o.u1 - u, DR)), H, rf);
   const BIG = 1e3, inside = (u: number) => u > o.u0 && u < o.u1;
   return {
-    u0: o.u0, u1: o.u1,
+    u0: o.u0, u1: o.u1, nose: true,
     lo: (u: number) => (inside(u) ? yc - half(u) : BIG),
     hi: (u: number) => (inside(u) ? yc + half(u) : BIG),
   };
+}
+
+/**
+ * The end column of a nose cutout as ONE piece per row (C-shaped outline: panel with the nose bitten out of one side),
+ * instead of two band pieces meeting in a seam at the nose tip. null = not applicable (falls back to the bands).
+ */
+function nosePiece(col: PanelColumn, y0: number, y1: number, bottom: Profile, top: Profile,
+  lens: { u0: number; u1: number; lo: (u: number) => number; hi: (u: number) => number }): Vec2[] | null | 'none' {
+  const left = lens.u0 > col.u0 + 1e-6 && lens.u0 < col.u1 - 1e-6, right = lens.u1 > col.u0 + 1e-6 && lens.u1 < col.u1 - 1e-6;
+  if (left === right) return null;
+  const Bot = (u: number) => Math.max(y0, sampleProfile(bottom, u)), Top = (u: number) => Math.min(y1, sampleProfile(top, u));
+  const n = Math.max(8, Math.ceil((col.u1 - col.u0) / 0.02));
+  const us = (a: number, b: number) => Array.from({ length: n + 1 }, (_, k) => a + ((b - a) * k) / n);
+  for (const u of us(col.u0, col.u1)) if (Top(u) - Bot(u) < 1e-4) return null;
+  const t = left ? lens.u0 + 1e-6 : lens.u1 - 1e-6, j = left ? col.u1 : col.u0;     // nose tip (just inside the lens: at the tip itself lo/hi read as 'outside'), inner joint
+  const L = (u: number) => Math.min(Top(u), Math.max(Bot(u), lens.lo(u))), U = (u: number) => Math.max(Bot(u), Math.min(Top(u), lens.hi(u)));
+  const span = us(t, j);
+  if (span.every((u) => U(u) - L(u) < 1e-4)) return 'none';          // nose misses this row: plain panel
+  const bot: Vec2[] = us(col.u0, col.u1).map((u) => [u, Bot(u)]), tp: Vec2[] = us(col.u1, col.u0).map((u) => [u, Top(u)]);
+  const out: Vec2[] = left
+    ? [...bot, ...us(j, t).map((u) => [u, L(u)] as Vec2), ...us(t, j).map((u) => [u, U(u)] as Vec2), ...tp]
+    : [...bot, ...tp, ...us(j, t).map((u) => [u, U(u)] as Vec2), ...us(t, j).map((u) => [u, L(u)] as Vec2)];
+  return out.filter((p, i) => i === 0 || Math.hypot(p[0] - out[i - 1][0], p[1] - out[i - 1][1]) > 1e-5);
 }
 
 /** Smooth lens replacing a rectangular opening: superellipse in (u, y), swelling a little upward. */
@@ -226,7 +255,19 @@ export function layoutSkin(cfg: BuildingConfig): SkinLayout {
   const minSize = 0.04;                                            // min ligament — slivers below this are dropped
   const pieces: PanelPiece[] = [];
   // fluid option: the open terrace band becomes a smooth lens (superellipse ends, tips in the joints)
-  const lenses = c.enabled ? s.openings.map(lensOf) : fil ? s.openings.map((o) => s.fillet.openingEnd === 'nose' ? noseOpening({ ...o, u1: s.fillet.noseU1 ?? s.fillet.openingU1 ?? o.u1 }, columns, s.fillet.noseFillet ?? 0.3) : (s.fillet.openingU1 ? roundedOpening({ ...o, u1: s.fillet.openingU1 }, fil, true, s.fillet.openingStretch ?? 1) : roundedOpening(o, fil, false, s.fillet.openingStretch ?? 1))) : [];
+  // option 3: the cutout snaps to the panel row joints: the row above stays full size over the top slab, the strips over the bottom slab go
+  const snapRows = (o: { u0: number; u1: number; y0: number; y1: number }) => !fil ? o : {
+    ...o,
+    y0: Math.max(...rows.map(([a]) => a).filter((a) => a <= o.y0 + 1e-6), o.y0 - 1),
+    y1: Math.max(...rows.map(([, b]) => b).filter((b) => b <= o.y1 + 1e-6), o.y0),
+  };
+  // options 1 / 2: the rounded end starts at the outer joint of its end column and stays inside that ONE panel
+  const onePanelOpening = (o: { u0: number; u1: number; y0: number; y1: number }, squareU1: boolean) => {
+    const cl = columns.find((cc) => o.u0 > cc.u0 - 1e-6 && o.u0 < cc.u1 - 1e-6), cr = columns.find((cc) => o.u1 > cc.u0 + 1e-6 && o.u1 < cc.u1 + 1e-6);
+    const q = { ...o, u0: cl ? cl.u0 : o.u0, u1: squareU1 || !cr ? o.u1 : cr.u1 };
+    return roundedOpening(q, s.fillet.openingRadius ?? 1.2, squareU1, 1, cl ? cl.u1 - cl.u0 : undefined);
+  };
+  const lenses = c.enabled ? s.openings.map(lensOf) : fil ? s.openings.map(snapRows).map((o) => s.fillet.openingEnd === 'nose' || s.fillet.openingEnd === 'halfNose' ? noseOpening({ ...o, u1: s.fillet.noseU1 ?? s.fillet.openingU1 ?? o.u1 }, columns, s.fillet.noseFillet ?? 0.3, s.fillet.openingEnd === 'halfNose' ? 0.5 : 1) : onePanelOpening({ ...o, u1: s.fillet.openingU1 ?? o.u1 }, !!s.fillet.openingU1)) : [];
   for (const col of columns) {
     const lens = lenses.find((l) => col.u1 > l.u0 && col.u0 < l.u1);
     const bands: [Profile, Profile][] = lens
@@ -235,7 +276,9 @@ export function layoutSkin(cfg: BuildingConfig): SkinLayout {
     rows.forEach(([y0, y1], r) => {
       const uc = (col.u0 + col.u1) / 2, yc = (y0 + y1) / 2;
       if (!lenses.length && s.openings.some((o) => uc > o.u0 && uc < o.u1 && yc > o.y0 && yc < o.y1)) return;   // measured open area
-      for (const [bt, tp] of bands) {
+      const np = lens && (lens as { nose?: boolean }).nose ? nosePiece(col, y0, y1, bottom, top, lens) : null;
+      if (np && np !== 'none') { pieces.push({ column: col, row: r, outline: np, trimmed: true, holes: [] }); return; }
+      for (const [bt, tp] of np === 'none' ? [[bottom, top] as [Profile, Profile]] : bands) {
         for (const p of clipPanel(col, y0, y1, bt, tp, minSize)) {
           if (fil && p.trimmed && Math.abs(signedArea(p.outline)) < (s.fillet.minPiece ?? 0) && thinPiece(p.outline, s.fillet.minPieceDim ?? 0.15)) continue;   // Anjali: drop thin slivers, keep wedges that finish the cutout edge
           pieces.push({ column: col, row: r, outline: p.outline, trimmed: p.trimmed, holes: [] });

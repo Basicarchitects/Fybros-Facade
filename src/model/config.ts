@@ -143,7 +143,7 @@ export interface BuildingConfig {
     /** unperforated open areas: no skin where a panel centre falls inside [u0,u1]×[y0,y1] */
     openings: { name: string; u0: number; u1: number; y0: number; y1: number }[];
     /** "Anjali comments": fillet the sharp corners of the Zone A/B edges and of the L4 cutout (nothing else changes) */
-    fillet: { enabled: boolean; radius: number; topProfile?: Profile; minPiece?: number; minPieceDim?: number; openingU1?: number; openingStretch?: number; openingEnd?: 'stretch' | 'nose'; noseFillet?: number; noseU1?: number; sCurves?: [number, number][]; bottomSCurves?: [number, number][] };
+    fillet: { enabled: boolean; radius: number; topProfile?: Profile; minPiece?: number; minPieceDim?: number; openingU1?: number; openingStretch?: number; openingRadius?: number; openingEnd?: 'stretch' | 'nose' | 'halfNose'; noseFillet?: number; noseU1?: number; sCurves?: [number, number][]; bottomSCurves?: [number, number][] };
   };
 
   floors: {
@@ -302,7 +302,7 @@ export const baselineConfig: BuildingConfig = {
       // Zone A with the baseline's 50° / 56° lines carried straight to the ledge: the two small steps (20.798 → 20.284) go, so the fillet reads as one smooth cut
       topProfile: [[0.000, 23.596], [21.148, 23.596], [24.200, 20.544], [37.344, 20.544], [40.396, 23.596], [71.636, 23.596]], // D, one low ledge
       openingU1: 39.333,             // user 2026-12-03: L4 cutout runs on to the 3rd back-face joint, square at the stair (no curved leftover)
-      openingEnd: 'nose',            // user 2026-12-03: each cutout end = one panel with a rounded nose + 2 small fillets (no wedge tips), east and west
+      openingEnd: 'stretch',         // user 2026-12-03: options 1/2 = stretched fillet ends; option 3 = 'halfNose' (rounded nose in half the end panel)
       noseU1: 36.950,                // west nose in the last back-face column before the stair (39.333 lies in the stair void)
       noseFillet: 0.3,               // m: fillet where the nose meets the cutout's top / bottom edge
       openingStretch: 3,             // user 2026-12-03: more curvature: cutout corners run 3× longer along the facade than their height

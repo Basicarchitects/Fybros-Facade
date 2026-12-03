@@ -11,14 +11,19 @@ export function deepMerge<T>(base: T, patch: unknown): T {
   return out as T;
 }
 
-export type PresetId = 'baseline' | 'gradedNW' | 'curvesArch' | 'curvesSwoop' | 'curvesWave' | 'waveTri' | 'waveHex' | 'waveDiamond' | 'waveRectIrr' | 'waveSlots' | 'waveSplit' | 'canopyBlend' | 'anjali' | 'anjali2' | AnjCanopy;
+export type PresetId = 'baseline' | 'gradedNW' | 'curvesArch' | 'curvesSwoop' | 'curvesWave' | 'waveTri' | 'waveHex' | 'waveDiamond' | 'waveRectIrr' | 'waveSlots' | 'waveSplit' | 'canopyBlend' | 'anjali' | 'anjali2' | 'anjali3' | AnjCanopy;
 type AnjCanopy = `anjali2_${'grid' | 'cascade' | 'gradient' | 'hex'}_${'fillet' | 'sharp'}` | `anjali2_wave_${'ripple' | 'swell' | 'flute' | 'interference'}` | 'anjali2_glass';
+
+/** Anjali options: panel row joints centred on the slab mid-lines (7.221 / 11.021 / 14.821 / 18.546), top joint + skin top unchanged */
+const SLAB_ROWS = [3.6733, 3.7486, 3.7486, 3.6736, 2.1753, 2.798];
 
 /** baseline = the measured replica with F3–F5 switched off. Later phases add presets here. */
 export const presets: Record<PresetId, { label: string; patch: unknown }> = {
   baseline: { label: 'Baseline (measured replica)', patch: {} },
-  anjali: { label: 'Anjali comments · filleted corners, one aperture size per facade', patch: { skin: { fillet: { enabled: true }, apertures: { graded: true, autoSize: false, facadeD: { N: 1.0, S: 0.9, E: 0.55, W: 0.575 } } } } },
-  anjali2: { label: 'Anjali option 2 · + curved panel edges at the stair', patch: { skin: { fillet: { enabled: true }, apertures: { graded: true, autoSize: false, facadeD: { N: 1.0, S: 0.9, E: 0.55, W: 0.575 } } }, stair: { skinCutTop: 18.256, cutFillet: { top: 1.2, bottom: 1.2 } } } },
+  anjali: { label: 'Anjali comments · filleted corners, one aperture size per facade', patch: { skin: { rowHeights: SLAB_ROWS, fillet: { enabled: true }, apertures: { graded: true, autoSize: false, facadeD: { N: 1.0, S: 0.9, E: 0.55, W: 0.575 } } } } },
+  anjali2: { label: 'Anjali option 2 · + curved panel edges at the stair', patch: { skin: { rowHeights: SLAB_ROWS, fillet: { enabled: true }, apertures: { graded: true, autoSize: false, facadeD: { N: 1.0, S: 0.9, E: 0.55, W: 0.575 } } }, stair: { skinCutTop: 18.256, cutFillet: { top: 1.2, bottom: 1.2 } } } },
+  // option 3: panel row joints centred on the slab mid-lines (7.221 / 11.021 / 14.821 / 18.546), top joint and skin top unchanged
+  anjali3: { label: 'Anjali option 3 · L4 cutout ends: rounded nose in half a panel · glass canopy on steel rods', patch: { skin: { rowHeights: SLAB_ROWS, fillet: { enabled: true, openingEnd: 'halfNose' }, apertures: { graded: true, autoSize: false, facadeD: { N: 1.0, S: 0.9, E: 0.55, W: 0.575 } } }, stair: { skinCutTop: 18.256, cutFillet: { top: 1.2, bottom: 1.2 } }, canopyBlend: { enabled: false }, canopy: { glass: true } } },
   ...anjaliCanopies(),
   gradedNW: { label: 'F3 One size per facade · N large, S/E/W small', patch: { skin: { apertures: { graded: true } } } },
   curvesArch: { label: 'F4 Curves · soft arch', patch: { skin: { apertures: { graded: true } }, curves: { enabled: true, zoneA: { shape: 'softArch' }, zoneB: { shape: 'softArch' } } } },
@@ -49,7 +54,7 @@ function anjaliCanopies() {
     fillet: ['filleted (soft bend, rounded ends)', { bendRadius: 1.2, endShape: 'rounded', endRadius: 2.0 }],
     sharp:  ['sharp (crisp fold, square ends)', { bendRadius: 0.2, endShape: 'straight' }],
   };
-  const f = { fillet: { enabled: true }, apertures: { graded: true, autoSize: false, facadeD: { N: 1.0, S: 0.9, E: 0.55, W: 0.575 } } };
+  const f = { rowHeights: SLAB_ROWS, fillet: { enabled: true }, apertures: { graded: true, autoSize: false, facadeD: { N: 1.0, S: 0.9, E: 0.55, W: 0.575 } } };
   const out = {} as Record<AnjCanopy, { label: string; patch: unknown }>;
   for (const opt of ['anjali2'] as ('anjali' | 'anjali2')[]) {
     const base = opt === 'anjali' ? { skin: f } : { skin: f, stair: { skinCutTop: 18.256, cutFillet: { top: 1.2, bottom: 1.2 } } };
