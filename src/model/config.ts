@@ -282,7 +282,7 @@ export const baselineConfig: BuildingConfig = {
     showHoles: true,
     // M: north row 4 cols 12–18, the whole back-right corner row 4, back face row 4 cols 1–2 → open L4 band
     openings: [{ name: 'L4 terrace band', u0: 23.327, u1: 38.161, y0: 14.585, y1: 18.282 }],
-    fillet: { enabled: false, radius: 1.2 },                                          // A (limited per corner to half the shorter edge)
+    fillet: { enabled: false, radius: 2.5 },                                          // A (limited per corner to half the shorter edge)
     apertures: {
       graded: false,
       sizing: "perFace",              // boss 2026-12-02: aperture size cannot change within a facade (construction)

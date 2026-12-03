@@ -10,6 +10,19 @@ import { exportOBJ } from '../export/exportOBJ';
 import { download, exportPNG } from '../export/exportPNG';
 import { resolveConfig } from '../model/presets';
 import { readState, writeState, type AppState } from '../model/urlState';
+
+/** leva bug: an open folder keeps a stale fixed px height when its transitionend never fires (e.g. rows shown/hidden
+ *  via `render`), so the next folder draws over it. Clear any non-zero inline height once the animation has had time. */
+if (typeof window !== 'undefined') {
+  let t = 0;
+  const unstick = () => document.querySelectorAll<HTMLElement>('[style*="height"]').forEach((el) => {
+    if (!el.closest('#leva__root')) return;
+    const h = el.style.height;
+    if (h && h !== '0px' && h.endsWith('px')) { el.style.removeProperty('height'); el.style.removeProperty('overflow'); }
+  });
+  new MutationObserver(() => { clearTimeout(t); t = window.setTimeout(unstick, 400); })
+    .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] });
+}
 import type { BuildingConfig, ViewId } from '../model/config';
 import { useGui } from './Gui';
 import { CompareOverlay } from './CompareOverlay';
