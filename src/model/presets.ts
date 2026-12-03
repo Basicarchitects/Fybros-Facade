@@ -15,7 +15,7 @@ export type PresetId = 'baseline' | 'gradedNW' | 'curvesArch' | 'curvesSwoop' | 
 type AnjCanopy = `anjali2_${'grid' | 'cascade' | 'gradient' | 'hex'}_fillet` | `anjali2_wave_${'ripple' | 'swell'}` | 'anjali2_glass';
 
 /** Anjali options: panel row joints centred on the slab mid-lines (7.221 / 11.021 / 14.821 / 18.546), top joint + skin top unchanged */
-const SLAB_ROWS = [3.6733, 3.7486, 3.7486, 3.6736, 2.1753, 2.798];
+const SLAB_ROWS = [3.6733, 3.7486, 3.7486, 3.6736, 3.6736, 1.2993];   // row 5 = row 4 (same holes), the remainder to the skin top as a top band
 
 /** baseline = the measured replica with F3–F5 switched off. Later phases add presets here. */
 export const presets: Record<PresetId, { label: string; patch: unknown }> = {
