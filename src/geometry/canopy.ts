@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { BuildingConfig, Profile, Vec2 } from '../model/config';
 import type { Materials } from '../materials/materials';
 import { box, group, mesh, MeshBuilder, setOutline } from './util';
@@ -9,7 +10,39 @@ import { apertureLoops, holeDiameter, makeField } from './apertureField';
 /** Baseline: the separate white porch canopy (F5 off). */
 function baselineCanopy(cfg: BuildingConfig, m: Materials): THREE.Group {
   const c = cfg.canopy;
+  if (c.glass) return glassCanopy(cfg, m);
   return group('Canopy', [mesh('Canopy_Slab', box(c.x0, c.x1, c.y0, c.y1, c.z0, c.z1), m.canopy)]);
+}
+
+/** laminated glass canopy, back edge in a wall channel, front edge hung on tension rods
+ *  from a header beam fixed to the skin posts (facade support steel) */
+function glassCanopy(cfg: BuildingConfig, m: Materials): THREE.Group {
+  const c = cfg.canopy, s = cfg.skin;
+  const gTop = c.y1 - 0.05, gBot = gTop - 0.026;                       // 2×12 laminated + interlayer
+  const xPost = s.outline.x1 - s.thickness - 0.003 - 0.06;              // skin post centre line
+  const yHead = gTop + 2.6;                                             // rod anchor height
+  const n = Math.max(2, Math.round((c.z1 - c.z0) / 1.9) + 1);
+  const zs = Array.from({ length: n }, (_, i) => c.z0 + 0.3 + (i * (c.z1 - c.z0 - 0.6)) / (n - 1));
+  const steel: THREE.BufferGeometry[] = [];
+  const ni = (g: THREE.BufferGeometry) => (g.index ? g.toNonIndexed() : g);
+  const rod = (a: THREE.Vector3, b: THREE.Vector3, r: number) => {
+    const d = b.clone().sub(a), g = new THREE.CylinderGeometry(r, r, d.length(), 12);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()));
+    g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+    steel.push(ni(g));
+  };
+  steel.push(ni(box(c.x0, c.x0 + 0.06, gBot - 0.05, gTop + 0.03, c.z0, c.z1)));                // wall channel
+  steel.push(ni(box(xPost - 0.05, xPost + 0.05, yHead - 0.1, yHead + 0.1, c.z0 - 0.2, c.z1 + 0.2)));  // header RHS on the posts
+  for (const z of zs) {
+    const tip = new THREE.Vector3(c.x1 - 0.15, gTop + 0.03, z);
+    rod(new THREE.Vector3(xPost + 0.05, yHead, z), tip, 0.012);                                        // Ø24 tension rod
+    rod(new THREE.Vector3(xPost + 0.05, yHead, z), new THREE.Vector3(xPost + 0.13, yHead, z), 0.04);   // anchor clevis plate
+    rod(tip.clone().setY(gBot - 0.01), tip.clone().setY(gTop + 0.035), 0.05);                          // point fixing through the glass
+  }
+  return group('Canopy', [
+    mesh('Canopy_Glass', box(c.x0 + 0.02, c.x1, gBot, gTop, c.z0, c.z1), m.glass),
+    mesh('Canopy_Hangers', mergeGeometries(steel)!, m.support),
+  ]);
 }
 
 const S = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * t * (t * (6 * t - 15) + 10); };
@@ -64,13 +97,40 @@ export function buildCanopy(cfg: BuildingConfig, layout: SkinLayout, m: Material
     const n = Math.hypot(slope, 1);
     return { h: R + (w - bend), y: yd - cb.droop * q * q, ch: slope / n, cy: 1 / n };
   };
-  const map: SurfaceMap = (u, v, off) => {
+  const baseMap: SurfaceMap = (u, v, off) => {
     const p = evalPerimeter(per, u);
     const s = section(u, v);
     return {
       x: p.x + p.nx * (s.h + s.ch * off), y: s.y + s.cy * off, z: p.z + p.nz * (s.h + s.ch * off),
       nx: p.nx * s.ch, ny: s.cy, nz: p.nz * s.ch,
     };
+  };
+  // solid relief: displacement along the surface normal, faded in from the bend so the wall stays flat
+  const wave = cb.wave ?? 'none';
+  const uc = (cb.u0 + cb.u1) / 2, L = cb.u1 - cb.u0, lam = Math.max(0.05, cb.waveLength), A = cb.waveAmp, TAU = Math.PI * 2;
+  const disp = (u: number, v: number) => {
+    if (v >= 0) return 0;
+    const w = S(Math.min(1, -v / Math.max(1e-6, -vMin(u))));
+    switch (wave) {
+      case 'ripple': return A * w * Math.sin(TAU * Math.hypot(u - uc, v) / lam);
+      case 'swell': return A * w * Math.sin(TAU * (u - cb.u0) / lam);
+      case 'flute': return A * w * Math.sin(TAU * (u - cb.u0) / lam);
+      case 'interference': {
+        const r1 = Math.hypot(u - (cb.u0 + 0.22 * L), v), r2 = Math.hypot(u - (cb.u1 - 0.22 * L), v);
+        return A * w * 0.5 * (Math.sin(TAU * r1 / lam) + Math.sin(TAU * r2 / lam));
+      }
+      default: return 0;
+    }
+  };
+  const map: SurfaceMap = wave === 'none' ? baseMap : (u, v, off) => {
+    const P = (uu: number, vv: number) => { const q = baseMap(uu, vv, 0), d = disp(uu, vv); return [q.x + q.nx * d, q.y + q.ny * d, q.z + q.nz * d, q.nx, q.ny, q.nz]; };
+    const e = 0.005, p0 = P(u, v), pu = P(u + e, v), pv = P(u, v + e);
+    const a = [pu[0] - p0[0], pu[1] - p0[1], pu[2] - p0[2]], b = [pv[0] - p0[0], pv[1] - p0[1], pv[2] - p0[2]];
+    let n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const l = Math.hypot(n[0], n[1], n[2]) || 1;
+    n = n.map((k) => k / l);
+    if (n[0] * p0[3] + n[1] * p0[4] + n[2] * p0[5] < 0) n = n.map((k) => -k);
+    return { x: p0[0] + n[0] * off, y: p0[1] + n[1] * off, z: p0[2] + n[2] * off, nx: n[0], ny: n[1], nz: n[2] };
   };
 
   // profiles for the clipper (bottom = free edge, top = joint under the Zone B edge)
@@ -102,11 +162,44 @@ export function buildCanopy(cfg: BuildingConfig, layout: SkinLayout, m: Material
   // perFace: the size cannot change within the facade → keep the north size, thin the holes out toward the tip instead
   const perFace = a.graded && a.sizing === 'perFace' && dNorth > 0;
   const pieces: PanelPiece[] = [];
+  /** 0 on the wall → 1 at the free edge */
+  const prog = (u: number, v: number) => (v >= 0 ? 0 : Math.min(1, -v / Math.max(1e-6, -vMin(u))));
+  /** grid / cascade / gradient / hex: cells sized off the panel, ≥ 1 hole per panel guaranteed */
+  const placeHoles = (piece: PanelPiece, u0: number, u1: number, r0: number, r1: number, outline: Vec2[]) => {
+    if (cb.holeMode === 'none') return;                           // solid
+    const W = u1 - u0, H = r1 - r0, lig = a.minLigament, segs = cfg.skin.circleSegments;
+    const t = S(prog((u0 + u1) / 2, (r0 + r1) / 2));
+    const n = cb.holeMode === 'cascade' ? cb.holesWall + (cb.holesTip - cb.holesWall) * t : cb.holesWall;
+    const pitch = cb.rowPitch / Math.max(1, n);
+    const kc = Math.max(1, Math.round(W / pitch)), kr = Math.max(1, Math.round(H / pitch));
+    const cw = W / kc, ch = H / kr;
+    const dAt = (u: number, v: number) =>
+      Math.min(cw, ch) * cb.holeFill * (cb.holeMode === 'gradient' ? 1 + (cb.openness - 1) * S(prog(u, v)) : 1);
+    let k = 0;
+    for (let j = 0; j < kr; j++) {
+      const off = cb.holeMode === 'hex' && j % 2 ? 0.5 : 0;
+      for (let i = 0; i < kc; i++) {
+        const u = u0 + (i + 0.5 + off) * cw, v = r0 + (j + 0.5) * ch;
+        if (u > u1 - cw * 0.3) continue;
+        const d = dAt(u, v);
+        if (d < 0.03 || !inside(u, v, outline, d / 2 + lig)) continue;
+        piece.holes.push(...apertureLoops(undefined, u, v, d, segs, k++, lig));
+      }
+    }
+    if (piece.holes.length) return;
+    // small / trimmed panel: one hole at the centroid, shrunk until it fits
+    let cu = 0, cv = 0;
+    for (const [x, y] of outline) { cu += x; cv += y; }
+    cu /= outline.length; cv /= outline.length;
+    for (let d = Math.min(cw, ch) * cb.holeFill; d >= 0.04; d *= 0.8)
+      if (inside(cu, cv, outline, d / 2 + lig)) { piece.holes.push(...apertureLoops(undefined, cu, cv, d, segs, 0, lig)); return; }
+  };
   for (const col of cols) {
     rows.forEach(([r0, r1], ri) => {
       for (const p of clipPanel(col, r0, r1, bottom, top, 0.04)) {
         const piece: PanelPiece = { column: col, row: ri, outline: p.outline, trimmed: true, holes: [] };
-        if (cfg.skin.showHoles) {
+        if (cfg.skin.showHoles && (cb.holeMode ?? 'field') !== 'field') placeHoles(piece, col.u0, col.u1, r0, r1, p.outline);
+        else if (cfg.skin.showHoles) {
           const W = col.u1 - col.u0, H = r1 - r0;
           const dAt = (u: number, v: number) => {
             const q = map(u, v, 0);
@@ -138,7 +231,8 @@ export function buildCanopy(cfg: BuildingConfig, layout: SkinLayout, m: Material
   }
 
   const mb = new MeshBuilder();
-  for (const piece of pieces) emitPiece(mb, per, piece, cfg.skin.thickness, cfg.skin.cornerArcDivisions, map, R / 6);
+  const fine = wave === 'none' ? undefined : Math.min(0.08, lam / 8);
+  for (const piece of pieces) emitPiece(mb, per, piece, cfg.skin.thickness, cfg.skin.cornerArcDivisions, map, fine ? Math.min(R / 6, fine) : R / 6, fine);
   const ribbon = mesh('Canopy_SkinPeel', mb.build(), m.skin);
   // loop outlines for the sketch/diagram views (like the wall skin)
   const ol: number[] = [];
@@ -175,7 +269,7 @@ export function buildCanopy(cfg: BuildingConfig, layout: SkinLayout, m: Material
   }
 
   // optional glass layer under the deck
-  if (cb.glass) {
+  if ((false as boolean) && cb.glass) {                                    // user 2026-12-03: glass under the canopy removed
     const gb = new MeshBuilder();
     let prev: number[] | null = null;
     for (let u = cb.u0; u <= cb.u1 + 1e-9; u += Math.min(0.1, (cb.u1 - cb.u0) / 50)) {

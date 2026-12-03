@@ -81,7 +81,14 @@ export const params: Param[] = [
   P('Anjali comments', 'filletOn', 'skin.fillet.enabled', { label: 'fillet corners' }),
   M('Anjali comments', 'filletR', 'skin.fillet.radius', { min: 0.2, max: 3, step: 0.05, label: 'fillet radius' }),
   P('Canopy', 'canopyOn', 'canopyBlend.enabled', { label: 'blend into skin' }),
-  M('Canopy', 'projection', 'canopyBlend.projection', { min: 1, max: 5, step: 0.05 }),
+  M('Canopy', 'projection', 'canopyBlend.projection', { min: 2.0, max: 2.35, step: 0.01, label: 'width (2250 +100 max)' }),
+  P('Canopy', 'holeMode', 'canopyBlend.holeMode', { options: ['field', 'grid', 'cascade', 'gradient', 'hex', 'none'], label: 'holes' }),
+  P('Canopy', 'wave', 'canopyBlend.wave', { options: ['none', 'ripple', 'swell', 'flute', 'interference'], label: 'surface wave' }),
+  M('Canopy', 'waveAmp', 'canopyBlend.waveAmp', { min: 0, max: 0.4, step: 0.005, label: 'wave height' }),
+  M('Canopy', 'waveLength', 'canopyBlend.waveLength', { min: 0.2, max: 6, step: 0.05, label: 'wave length' }),
+  P('Canopy', 'holesWall', 'canopyBlend.holesWall', { min: 1, max: 8, step: 1, label: 'holes / panel' }),
+  P('Canopy', 'holesTip', 'canopyBlend.holesTip', { min: 1, max: 10, step: 1, label: 'holes / panel at tip' }),
+  P('Canopy', 'holeFill', 'canopyBlend.holeFill', { min: 0.2, max: 0.85, step: 0.01, label: 'hole size' }),
   M('Canopy', 'cu0', 'canopyBlend.u0', { min: 10, max: 25, step: 0.1, label: 'start u' }),
   M('Canopy', 'cu1', 'canopyBlend.u1', { min: 18, max: 32, step: 0.1, label: 'end u' }),
   M('Canopy', 'bendRadius', 'canopyBlend.bendRadius', { min: 0.2, max: 2.5, step: 0.05, label: 'bend radius' }),
@@ -92,7 +99,6 @@ export const params: Param[] = [
   P('Canopy', 'endShape', 'canopyBlend.endShape', { options: ['rounded', 'straight'], label: 'end shape' }),
   P('Canopy', 'support', 'canopyBlend.support', { options: ['cantilever', 'columns'] }),
   P('Canopy', 'openness', 'canopyBlend.openness', { min: 0, max: 1, step: 0.05, label: 'openness at tip' }),
-  P('Canopy', 'canopyGlass', 'canopyBlend.glass', { label: 'glass under' }),
 ];
 
 const get = (o: unknown, path: string[]) => path.reduce((a: any, k) => a?.[k], o);       // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -108,6 +114,7 @@ function setPath(o: Record<string, unknown>, path: string[], v: unknown) {
 export function useGui(state: AppState, onChange: (s: AppState) => void, built: BuildResult): (v: Record<string, unknown>) => void {
   const v0 = valuesOf(resolveConfig(state.preset, state.overrides));
   const ready = useRef(false);
+  useLevaHeightFix();
   const folders: Record<string, Record<string, unknown>> = {};
   for (const p of params) (folders[p.folder] ??= {})[p.key] = { value: v0[p.key], ...p.schema };
 
@@ -248,4 +255,21 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
     },
   }, [built]);
   return set as unknown as (v: Record<string, unknown>) => void;
+}
+
+/** leva 0.9 bug: an open folder can keep a stale fixed px height when its rows change (render conditions,
+ *  presets) → rows overlap the next folder. An open folder has no overflow:hidden, so drop its fixed height. */
+function useLevaHeightFix() {
+  useEffect(() => {
+    const fix = (el: HTMLElement) => {
+      if (!el.closest('[class*="leva-c-"]') || el.tagName === 'CANVAS') return;   // leva panel only
+      if (el.style.height && el.style.height !== '0px' && el.style.overflow !== 'hidden') el.style.removeProperty('height');
+    };
+    const mo = new MutationObserver((ms) => {
+      for (const m of ms) if (m.target instanceof HTMLElement) fix(m.target);
+    });
+    mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['style'] });
+    document.querySelectorAll<HTMLElement>('[style*="height"]').forEach(fix);
+    return () => mo.disconnect();
+  }, []);
 }

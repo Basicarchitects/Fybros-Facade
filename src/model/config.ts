@@ -124,6 +124,7 @@ export interface BuildingConfig {
 
   skin: {
     outline: RoundedRect;            // outer face of the skin
+    off?: boolean;                   // plain glass facade: no GRC skin
     yBase: number;                   // bottom of row 1
     rowHeights: number[];            // bottom → top
     jointU: number;                  // vertical-joint gap between columns (along u)
@@ -172,7 +173,7 @@ export interface BuildingConfig {
     lobbyGlass: { z0: number; z1: number; y0: number; y1: number };
   };
 
-  canopy: { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number };
+  canopy: { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number; glass?: boolean };   // glass: hung glass canopy on tension rods
 
   /** F5 — canopy as a peel of the facade skin from the Zone B edge */
   canopyBlend: {
@@ -190,6 +191,18 @@ export interface BuildingConfig {
     openness: number;            // hole size factor reached at the tip (0 = solid edge for rain)
     rowPitch: number;            // panel row length on the canopy
     glass: boolean;              // glass layer under the deck
+    /** canopy holes, every panel gets holes: field = old wall field; grid = n×n per panel; cascade = n grows wall → tip
+     *  (more, smaller holes); gradient = n×n, size shrinks to openness × at the tip; hex = staggered rows */
+    holeMode: 'field' | 'grid' | 'cascade' | 'gradient' | 'hex' | 'none';
+    /** solid surface relief (0 on the wall → full at the tip): ripple = rings from the entrance centre;
+     *  swell = long waves along the length (wavy free edge); flute = corrugation running over the bend;
+     *  interference = two ripple sources overlapping */
+    wave: 'none' | 'ripple' | 'swell' | 'flute' | 'interference';
+    waveAmp: number;             // m
+    waveLength: number;          // m
+    holesWall: number;           // holes across one panel at the wall
+    holesTip: number;            // cascade: holes across one panel at the tip
+    holeFill: number;            // hole diameter / cell size
   };
 
   signage: { x0: number; x1: number; y0: number; y1: number; zFace: number; depth: number; text: string };
@@ -283,11 +296,11 @@ export const baselineConfig: BuildingConfig = {
     circleSegments: 24,                                                               // A (OBJ: 48 / 36; LOD)
     showHoles: true,
     // M: north row 4 cols 12–18, the whole back-right corner row 4, back face row 4 cols 1–2 → open L4 band
-    openings: [{ name: 'L4 terrace band', u0: 23.327, u1: 38.161, y0: 14.585, y1: 18.282 }],
+    openings: [{ name: 'L4 terrace band', u0: 26.619, u1: 37.552, y0: 14.896, y1: 18.621 }], // D A-201/A-203: L04 FFL → terrace FFL
     fillet: {
       enabled: false, radius: 2.5,
       // Zone A with the baseline's 50° / 56° lines carried straight to the ledge: the two small steps (20.798 → 20.284) go, so the fillet reads as one smooth cut
-      topProfile: [[0.000, 23.596], [20.018, 23.596], [22.827, 20.284], [37.121, 20.284], [39.374, 23.596], [71.636, 23.596]],
+      topProfile: [[0.000, 23.596], [21.148, 23.596], [24.200, 20.544], [37.344, 20.544], [40.396, 23.596], [71.636, 23.596]], // D, one low ledge
       openingU1: 39.333,             // user 2026-12-03: L4 cutout runs on to the 3rd back-face joint, square at the stair (no curved leftover)
       openingEnd: 'nose',            // user 2026-12-03: each cutout end = one panel with a rounded nose + 2 small fillets (no wedge tips), east and west
       noseU1: 36.950,                // west nose in the last back-face column before the stair (39.333 lies in the stair void)
@@ -330,35 +343,35 @@ export const baselineConfig: BuildingConfig = {
       shape: "circle",                // A: aperture outline (F4 wave options: triangle / hexagon / diamond)
     },
     // Zone B, measured from trimmed panel extents. Lines run at slope 1.027 (≈45.8°).
+    // D = "Fybros architecture drawing.pdf" A-201 north / A-203 east elevations (1:100), 45° cuts; heights off the L01 band (FFL +3600 = 3.496)
     bottomProfile: [
-      [0.000, 3.522], [0.386, 3.522],      // front face, cut starts                   M
-      [5.881, 9.166],                      // reaches the front-right corner           M
-      [9.644, 9.166],                      // flat across the corner (3 pieces @ 9.166) M
-      [12.772, 5.957],                     // lintel start, right face                 M
-      [26.471, 5.957],                     // lintel end                               M
-      [28.842, 3.522],                     // back to row-1 base                       M
+      [0.000, 3.522], [0.285, 3.522],      // east face, cut starts                    D
+      [5.887, 9.090],                      // reaches the north-east corner            D
+      [9.647, 9.090],                      // flat across the corner                   D
+      [12.772, 5.962],                     // lintel start, north face                 D
+      [26.923, 5.962],                     // lintel end (canopy top flush below)      D
+      [29.396, 3.522],                     // back to row-1 base                       D
       [71.636, 3.522],
     ],
     // Zone A, measured from trimmed panel extents.
-    topProfile: [
-      [0.000, 23.596], [20.018, 23.596],   // right face, full height                  M
-      [22.391, 20.798],                    // 50° slope down                           M
-      [23.327, 20.798], [23.327, 20.284],  // step at column 11/12                     M
-      [36.977, 20.284], [36.977, 20.798],  // back face, step                          M
-      [37.471, 20.798],
-      [39.374, 23.596],                    // 56° slope up, back face                  M
+    topProfile: [                          // D A-201 / A-203: drops measured from the skin top
+      [0.000, 23.596], [21.148, 23.596],   // north face, full height                  D
+      [23.614, 21.130],                    // 45° down (2466)                          D
+      [32.009, 21.130], [32.009, 20.544],  // step at the north-west corner (3052 below top on the west face) D
+      [37.344, 20.544],                    // west face                                D
+      [40.396, 23.596],                    // 45° up                                   D
       [71.636, 23.596],
     ],
   },
 
   floors: {
-    slabs: [[2.970, 3.496], lvl(1, 3.346, 3.496), lvl(2, 3.346, 3.496), lvl(3, 3.346, 3.496), lvl(4, 3.346, 3.496)]
+    slabs: [[2.970, 3.496], lvl(1, 3.346, 3.496), lvl(2, 3.346, 3.496), lvl(3, 3.346, 3.496), [18.471, 18.621]]   // D terrace FFL +18725 (3725 above L04, not 3800)
       .map((s, i) => (i === 0 ? s : [s[0], s[0] + 0.15])) as Vec2[],                 // M (L1 526 mm, others 150 mm)
     slabOutline: { x0: 17.153, x1: 27.763, z0: -56.340, z1: -29.250, r: 2.375 },      // M extents; r A = concentric with skin (2.425 − 0.05)
     bands: [lvl(0, 3.346, 3.546), lvl(1, 3.346, 3.546), lvl(2, 3.346, 3.546), lvl(3, 3.346, 3.546)], // M
-    ceilings: [lvl(0, 6.080, 6.106), lvl(1, 6.080, 6.106), lvl(2, 6.080, 6.106), lvl(3, 6.080, 6.106)], // M
+    ceilings: [],                    // D section: no ceiling plates (were M 26 mm plates at +6080 … read as extra slabs)
     glassLine: { x0: 17.741, x1: 27.176, z0: -55.752, z1: -29.837, r: 1.362 },        // M
-    glazing: [lvl(0, 3.548, 7.119), lvl(1, 3.548, 7.119), lvl(2, 3.548, 7.119), lvl(3, 3.548, 7.119)], // M
+    glazing: [lvl(0, 3.548, 7.119), lvl(1, 3.548, 7.119), lvl(2, 3.548, 7.119), [14.948, 18.471]], // M; L4 stops under the terrace slab (D)
     mullion: { width: 0.025, depth: 0.075, pitchLong: 23.19 / 18, pitchShort: 6.71 / 6, perCorner: 2 }, // M (perCorner A)
     frameLine: { x0: 17.703, x1: 27.213, z0: -55.790, z1: -29.800, r: 1.4 },          // M
   },
@@ -376,14 +389,16 @@ export const baselineConfig: BuildingConfig = {
     lobbyGlass: { z0: -51.294, z1: -36.909, y0: 0.496, y1: 3.021 },                   // M
   },
 
-  canopy: { x0: 27.213, x1: 29.463, z0: -47.857, z1: -40.117, y0: 4.771, y1: 4.971 }, // user 2026-12-03: 7740 long (z, same centre) × 2250 wide (x, same building edge); was M 9125 × 3000
+  // ref "for canopy and facade ref.pdf" (section, 1:75): canopy top +5994 / soffit +5844 (150), 2850 out from the glass line → model y = FFL − 0.104
+  // A-201: canopy centred at z −44.910 (drawn 6644 long; kept 7740), top flush under the skin lintel
+  canopy: { x0: 27.176, x1: 30.026, z0: -48.780, z1: -41.040, y0: 5.812, y1: 5.962 }, // user 2026-12-03: 7740 long (z, same centre) × 2250 wide (x, same building edge); was M 9125 × 3000
 
   canopyBlend: {
     enabled: false,
-    u0: 18.161, u1: 25.901,      // 7740 long, same centre as the measured canopy (z −39.424 … −48.549)
+    u0: 19.084, u1: 26.824,      // D A-201 canopy centre u 22.954, 7740 long      // 7740 long, same centre as the measured canopy (z −39.424 … −48.549)
     projection: 2.25,            // user 2026-12-03: canopy width 2250
     deckMode: 'level',
-    deckY: 4.971,                // M canopy top
+    deckY: 5.962,                // D: canopy top = skin lintel
     bendRadius: 1.2,             // A
     droop: 0.12,                 // A
     edgeThickness: 0,            // the 50 mm panel edge is the edge (fascia optional)
@@ -392,7 +407,14 @@ export const baselineConfig: BuildingConfig = {
     support: 'cantilever',
     openness: 0.45,              // A — perforation thins towards the tip; glass below keeps rain off
     rowPitch: 1.215,             // M type-A hole pitch
-    glass: true,
+    glass: false,                // user 2026-12-03: no glass under the canopy
+    holeMode: 'field',
+    holesWall: 3,
+    holesTip: 6,
+    holeFill: 0.62,
+    wave: 'none',
+    waveAmp: 0.06,
+    waveLength: 0.9,
   },
 
   signage: { x0: 19.936, x1: 24.894, y0: 18.559, y1: 20.034, zFace: -29.200, depth: 0.05, text: 'fybros' }, // M (glyphs TODO: logo.svg)

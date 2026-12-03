@@ -336,7 +336,7 @@ export type SurfaceMap = (u: number, v: number, off: number) => { x: number; y: 
 /** `mapper` overrides the default wall mapping (used by the canopy ribbon); `dv` refines along the 2nd coordinate. */
 export function emitPiece(
   mb: MeshBuilder, per: Perimeter, piece: PanelPiece, thickness: number, arcDiv: number,
-  mapper?: SurfaceMap, dv = Infinity,
+  mapper?: SurfaceMap, dv = Infinity, duMax = Infinity,
 ) {
   const seg = piece.column.seg;
   let outer = piece.outline.slice();
@@ -354,8 +354,8 @@ export function emitPiece(
     holes.map((h) => h.map(([u, y]) => new THREE.Vector2(u, y))),
   ).filter(([a, b, c]) => Math.abs(cross2(all[a], all[b], all[c])) > 1e-12);
 
-  if (seg.kind === 'arc' || dv < Infinity) {
-    const du = seg.kind === 'arc' ? (piece.column.u1 - piece.column.u0) / arcDiv : Infinity;
+  if (seg.kind === 'arc' || dv < Infinity || duMax < Infinity) {
+    const du = Math.min(duMax, seg.kind === 'arc' ? (piece.column.u1 - piece.column.u0) / arcDiv : Infinity);
     const r = refineByU(all, tris, du, 10, dv);
     all = r.pts; tris = r.tris;
   }
