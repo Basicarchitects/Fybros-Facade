@@ -142,7 +142,7 @@ export interface BuildingConfig {
     /** unperforated open areas: no skin where a panel centre falls inside [u0,u1]×[y0,y1] */
     openings: { name: string; u0: number; u1: number; y0: number; y1: number }[];
     /** "Anjali comments": fillet the sharp corners of the Zone A/B edges and of the L4 cutout (nothing else changes) */
-    fillet: { enabled: boolean; radius: number; topProfile?: Profile; minPiece?: number; openingU1?: number; openingStretch?: number; sCurves?: [number, number][] };
+    fillet: { enabled: boolean; radius: number; topProfile?: Profile; minPiece?: number; openingU1?: number; openingStretch?: number; sCurves?: [number, number][]; bottomSCurves?: [number, number][] };
   };
 
   floors: {
@@ -288,7 +288,8 @@ export const baselineConfig: BuildingConfig = {
       topProfile: [[0.000, 23.596], [20.018, 23.596], [22.827, 20.284], [37.121, 20.284], [39.374, 23.596], [71.636, 23.596]],
       openingU1: 39.333,             // user 2026-12-03: L4 cutout runs on to the 3rd back-face joint, square at the stair (no curved leftover)
       openingStretch: 3,             // user 2026-12-03: more curvature: cutout corners run 3× longer along the facade than their height
-      sCurves: [[17.8, 25.0]],       // user 2026-12-03: north-east end of the top cutout = one smooth S-curve, not fillets on a diagonal
+      sCurves: [[17.8, 25.0]],
+      bottomSCurves: [[0.0, 4.5]],   // user 2026-12-03: base of the east ground-floor cut sweeps off the slab in one curve       // user 2026-12-03: north-east end of the top cutout = one smooth S-curve, not fillets on a diagonal
       minPiece: 0.2,                 // m²: trimmed leftovers smaller than this are dropped
     },                                          // A (limited per corner to half the shorter edge)
     apertures: {

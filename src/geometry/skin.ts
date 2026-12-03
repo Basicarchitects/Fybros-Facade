@@ -133,13 +133,18 @@ function peelEdge(cfg: BuildingConfig, edge: Profile, L: number): Profile {
   return out;
 }
 
-/** Replace each u-range of a profile by one smootherstep S-curve between the raw profile's end heights (C2, no fillet kinks). */
+/** Replace each u-range of a profile by one cubic Hermite curve between the raw profile's end points, tangent to the raw edges on both sides (no fillet kinks). */
 function sCurveProfile(p: Profile, raw: Profile, ranges: [number, number][]): Profile {
   let out = p;
+  const e = 0.05, slope = (u0: number, u1: number) => (sampleProfile(raw, u1) - sampleProfile(raw, u0)) / (u1 - u0);
   for (const [a, b] of ranges) {
-    const ya = sampleProfile(raw, a), yb = sampleProfile(raw, b), n = Math.ceil((b - a) / 0.05);
+    const ya = sampleProfile(raw, a), yb = sampleProfile(raw, b), w = b - a;
+    const ma = a - e < 0 ? 0 : slope(a - e, a), mb = slope(b, b + e), n = Math.ceil(w / 0.05);
     const mid: Profile = [];
-    for (let k = 0; k <= n; k++) { const t = k / n, e = t * t * t * (t * (t * 6 - 15) + 10); mid.push([a + (b - a) * t, ya + (yb - ya) * e]); }
+    for (let k = 0; k <= n; k++) {
+      const t = k / n, t2 = t * t, t3 = t2 * t;
+      mid.push([a + w * t, (2 * t3 - 3 * t2 + 1) * ya + (t3 - 2 * t2 + t) * w * ma + (-2 * t3 + 3 * t2) * yb + (t3 - t2) * w * mb]);
+    }
     out = [...out.filter(([u]) => u < a - 1e-9), ...mid, ...out.filter(([u]) => u > b + 1e-9)];
   }
   return out;
@@ -190,7 +195,7 @@ export function layoutSkin(cfg: BuildingConfig): SkinLayout {
   // F4: curved zones replace the measured rectilinear trims
   const c = cfg.curves;
   const fil = !c.enabled && s.fillet?.enabled ? s.fillet.radius : 0;    // "Anjali comments": fillet the measured trims
-  let bottom = normaliseProfile(c.enabled ? zoneProfile(c.zoneB, perimeter.length) : fil ? filletProfile(s.bottomProfile, fil) : s.bottomProfile);
+  let bottom = normaliseProfile(c.enabled ? zoneProfile(c.zoneB, perimeter.length) : fil ? sCurveProfile(filletProfile(s.bottomProfile, fil), s.bottomProfile, s.fillet.bottomSCurves ?? []) : s.bottomProfile);
   const top = normaliseProfile(c.enabled ? zoneProfile(c.zoneA, perimeter.length) : fil ? sCurveProfile(filletProfile(s.fillet.topProfile ?? s.topProfile, fil), s.fillet.topProfile ?? s.topProfile, s.fillet.sCurves ?? []) : s.topProfile);
   if (cfg.canopyBlend.enabled) bottom = normaliseProfile(peelEdge(cfg, bottom, perimeter.length));
   bottom = stairCut(cfg, bottom);                                  // skin stops at both sides of the MS stair
