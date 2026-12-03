@@ -6,16 +6,15 @@ import { box, extrudePlan, group, mesh } from './util';
 import { buildPerimeter, normaliseProfile, sampleProfile } from './perimeter';
 import type { Profile } from '../model/config';
 
-/** Bar from a to b (in an x–y plane at fixed z): w across (z), d in the plane. */
+/** Bar from a to b in any direction: w across (horizontal), d in the vertical plane of the bar. */
 function bar(a: THREE.Vector3, b: THREE.Vector3, w: number, d: number): THREE.BufferGeometry {
   const v = new THREE.Vector3().subVectors(b, a);
-  const g = new THREE.BoxGeometry(v.length(), d, w);
   const X = v.clone().normalize();
-  const Z = new THREE.Vector3(0, 0, 1);
+  const ref = Math.abs(X.y) > 0.99 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+  const Z = new THREE.Vector3().crossVectors(X, ref).normalize();
   const Y = new THREE.Vector3().crossVectors(Z, X).normalize();
-  if (Y.lengthSq() < 1e-9) return box(a.x - d / 2, a.x + d / 2, Math.min(a.y, b.y), Math.max(a.y, b.y), a.z - w / 2, a.z + w / 2);
-  const Zr = new THREE.Vector3().crossVectors(X, Y).normalize();
-  g.applyMatrix4(new THREE.Matrix4().makeBasis(X, Y, Zr).setPosition(a.clone().add(b).multiplyScalar(0.5)));
+  const g = new THREE.BoxGeometry(v.length(), d, w);
+  g.applyMatrix4(new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(a.clone().add(b).multiplyScalar(0.5)));
   return g.toNonIndexed();
 }
 
@@ -38,22 +37,45 @@ export function buildStair(cfg: BuildingConfig, m: Materials): THREE.Group {
   const plates: THREE.BufferGeometry[] = [];
   const steel: THREE.BufferGeometry[] = [];
   const [sw, sd] = s.stringer;
-  const rail = 0.04;
   const [fx0, fx1] = s.flightX;
   const g = (fx1 - fx0) / s.treads;
   const P = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-  const landing = (xr: Vec2, top: number, roundAtX1: boolean) => {
-    plates.push(extrudePlan(landingPlan(xr[0], xr[1], s.z0, s.z1, s.cornerR, roundAtX1), top - s.landingThickness, top - 0.002));
-    // guard rail along the outer edge and the free end
-    const xe = roundAtX1 ? xr[1] : xr[0], xi = roundAtX1 ? xr[0] : xr[1];
-    const zo = s.z0 + sw / 2, h = top + s.railHeight;
-    steel.push(bar(P(xi, h, zo), P(xe, h, zo), rail, rail), bar(P(xe, h, zo), P(xe, h, s.z1), rail, rail));
-    for (const [x, z] of [[xi, zo], [xe, zo], [xe, s.z1 - 0.05]] as Vec2[]) steel.push(box(x - rail / 2, x + rail / 2, top, h, z - rail / 2, z + rail / 2));
+  const H = s.railHeight, post = 0.05, rail = 0.05, bal = 0.016, balPitch = 0.1, edge = 0.03;
+  /**
+   * Enclosed guard along a polyline of walking-surface points (sloped on flights, level on landings):
+   * posts at the ends and corners, top handrail, mid rail, toe rail and 100 mm c/c balusters between.
+   */
+  const guard = (path: THREE.Vector3[]) => {
+    const up = (p: THREE.Vector3, h: number) => P(p.x, p.y + h, p.z);
+    for (let i = 0; i < path.length - 1; i++) {
+      const p0 = path[i], p1 = path[i + 1];
+      steel.push(bar(up(p0, H), up(p1, H), rail, rail), bar(up(p0, H / 2), up(p1, H / 2), 0.03, 0.03), bar(up(p0, 0.1), up(p1, 0.1), 0.012, 0.1));
+      const run = Math.hypot(p1.x - p0.x, p1.z - p0.z), n = Math.max(1, Math.round(run / balPitch));
+      for (let k = 1; k < n; k++) {
+        const q = p0.clone().lerp(p1, k / n);
+        steel.push(box(q.x - bal / 2, q.x + bal / 2, q.y + 0.1, q.y + H, q.z - bal / 2, q.z + bal / 2));
+      }
+    }
+    for (const q of path) steel.push(box(q.x - post / 2, q.x + post / 2, q.y, q.y + H, q.z - post / 2, q.z + post / 2));
   };
 
-  /** flight between (xa, ya) and (xb, yb) over the z band; treads + both stringers + both rails */
-  const flight = (xa: number, ya: number, xb: number, yb: number, zb: Vec2, railSides: number[]) => {
+  /** landing plate + guard round its free edges (outer edge, rounded corner, end) */
+  const landing = (xr: Vec2, top: number, roundAtX1: boolean) => {
+    plates.push(extrudePlan(landingPlan(xr[0], xr[1], s.z0, s.z1, s.cornerR, roundAtX1), top - s.landingThickness, top - 0.002));
+    const zo = s.z0 + edge, r = s.cornerR - edge, xe = roundAtX1 ? xr[1] - edge : xr[0] + edge, xi = roundAtX1 ? xr[0] : xr[1];
+    const sx = roundAtX1 ? 1 : -1, cx = xe - sx * r, cz = zo + r;
+    const pts: THREE.Vector3[] = [P(xi, top, zo)];
+    for (let k = 0; k <= 4; k++) {
+      const a = -Math.PI / 2 + (k / 4) * (Math.PI / 2);                 // z0 side → x-end side
+      pts.push(P(cx + sx * r * Math.cos(a), top, cz + r * Math.sin(a)));
+    }
+    pts.push(P(xe, top, s.z1 - 0.05));
+    guard(pts);
+  };
+
+  /** flight between (xa, ya) and (xb, yb) over the z band: treads, both stringers, guards on the given sides */
+  const flight = (xa: number, ya: number, xb: number, yb: number, zb: Vec2, guardSides: number[]) => {
     const n = s.treads, r = (yb - ya) / (n + 1), dir = Math.sign(xb - xa);
     for (let i = 1; i <= n; i++) {
       const xs = xa + dir * (i - 1) * g, xe = xa + dir * i * g, y = ya + i * r;
@@ -61,10 +83,8 @@ export function buildStair(cfg: BuildingConfig, m: Materials): THREE.Group {
     }
     for (const [zc, side] of [[zb[0] - sw / 2, 0], [zb[1] + sw / 2, 1]] as Vec2[]) {
       steel.push(bar(P(xa, ya - sd / 2, zc), P(xb, yb - sd / 2, zc), sw, sd));
-      if (railSides.includes(side)) {
-        steel.push(bar(P(xa, ya + s.railHeight, zc), P(xb, yb + s.railHeight, zc), rail, rail));
-        for (const [x, y] of [[xa, ya], [xb, yb]] as Vec2[]) steel.push(box(x - rail / 2, x + rail / 2, y, y + s.railHeight, zc - rail / 2, zc + rail / 2));
-      }
+      // pitch line through the tread nosings
+      if (guardSides.includes(side)) guard([P(xa, ya + r, zc), P(xb, yb, zc)]);
     }
   };
 
@@ -72,12 +92,15 @@ export function buildStair(cfg: BuildingConfig, m: Materials): THREE.Group {
   for (let k = 0; k < L.length - 1; k++) {
     const y0 = L[k], ym = (L[k] + L[k + 1]) / 2, y1 = L[k + 1];
     // inner flight: floor landing (door side, x high) → half-landing; well-side rail
-    flight(fx1, y0, fx0, ym, s.innerFlightZ, [0]);
+    flight(fx1, y0, fx0, ym, s.innerFlightZ, [0]);      // building side: against the building line
     landing(s.midLandingX, ym, false);
     // outer flight: half-landing → next floor landing; outer and well-side rails
     flight(fx0, ym, fx1, y1, s.outerFlightZ, [0, 1]);
     landing(s.floorLandingX, y1, true);
   }
+  // top landing: guard over the open stair well (no flight continues above)
+  const yt = L[L.length - 1], xw = s.floorLandingX[0] + edge;
+  guard([P(xw, yt, s.outerFlightZ[1] + sw), P(xw, yt, s.z1 - 0.05)]);
 
   const plateMesh = mesh('Stair_Treads_Landings', mergeGeometries(plates.map((p) => (p.index ? p.toNonIndexed() : p)))!, m.support);
   const steelMesh = mesh('Stair_Stringers_Rails', mergeGeometries(steel.map((p) => (p.index ? p.toNonIndexed() : p)))!, m.support);

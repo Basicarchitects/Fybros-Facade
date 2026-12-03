@@ -38,10 +38,13 @@ export function buildMassing(cfg: BuildingConfig, m: Materials): THREE.Group {
   const t = cfg.top;
   const l5Top = f.slabs[f.slabs.length - 1][1];
   const parapet = mesh('Parapet_L5', ring(t.parapet.outline, t.parapet.thickness, Math.max(t.parapet.y0, l5Top), t.parapet.y1), m.concrete);
-  const volume = mesh('RoofVolume_L5', extrudePlan(roundedRectPoints(t.volume.outline), t.volume.y0, t.volume.y1), m.volume);
+  const rf = t.volume.roof;
+  const volume = mesh('RoofVolume_L5', extrudePlan(roundedRectPoints(t.volume.outline), t.volume.y0, rf ? rf.y : t.volume.y1), m.volume);
+  const topParts = [parapet, volume];
+  if (rf) topParts.push(mesh('RoofVolume_Parapet', ring(t.volume.outline, rf.parapet, rf.y, t.volume.y1), m.volume));
 
   return group('Massing', [
     group('Slabs', slabs), group('SlabBands', bands), group('Ceilings', ceilings),
-    group('GroundFrame', cols), group('Top', [parapet, volume]),
+    group('GroundFrame', cols), group('Top', topParts),
   ]);
 }

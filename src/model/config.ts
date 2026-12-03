@@ -161,7 +161,7 @@ export interface BuildingConfig {
 
   top: {
     parapet: { outline: RoundedRect; y0: number; y1: number; thickness: number };
-    volume: { outline: RoundedRect; y0: number; y1: number };
+    volume: { outline: RoundedRect; y0: number; y1: number; roof?: { y: number; parapet: number } };
   };
 
   ground: {
@@ -350,7 +350,7 @@ export const baselineConfig: BuildingConfig = {
 
   top: {
     parapet: { outline: { x0: 17.703, x1: 27.213, z0: -55.790, z1: -29.800, r: 1.4 }, y0: 18.546, y1: 20.371, thickness: 0.23 }, // M (thickness A)
-    volume: { outline: { x0: 17.501, x1: 23.106, z0: -53.566, z1: -29.597, r: [1.59, 0, 0, 0] }, y0: 18.746, y1: 23.596 },        // M
+    volume: { outline: { x0: 17.501, x1: 23.106, z0: -53.566, z1: -29.597, r: [1.59, 0, 0, 0] }, y0: 18.746, y1: 23.596, roof: { y: 22.696, parapet: 0.23 } },        // M; roof D: mumty FFL +22675 inside a 230 parapet up to +23575 (holds the OHT)
   },
 
   ground: {
@@ -454,15 +454,16 @@ export const baselineConfig: BuildingConfig = {
     landingThickness: 0.15,          // A
     treadThickness: 0.04,            // A
     stringer: [0.05, 0.2],           // A (50 mm stringer zone, D)
-    railHeight: 1.0,                 // A
+    railHeight: 1.1,                 // A (enclosed guard, 1100)
     skinCutTop: 18.28,               // A top of skin row 4 (= measured L4 terrace band top): headroom over the L04 landing; skin resumes above
   },
 
   oht: {
     // D A-104 roof plan: 7 tanks Ø1800 × H2200 (4 + 3 grid, 2100 c/c) between grids C and B
+    // set out from the inside corner of the mumty parapet (D: col 1089 / 3189, row 949 + n×2100), applied to the model mumty
     centres: [
-      [19.023, -52.810], [19.023, -50.711], [19.023, -48.611], [19.023, -46.510],
-      [21.123, -52.810], [21.123, -50.711], [21.123, -48.611],
+      [18.820, -52.387], [18.820, -50.287], [18.820, -48.187], [18.820, -46.087],
+      [20.920, -52.387], [20.920, -50.287], [20.920, -48.187],
     ],
     diameter: 1.8,
     y0: 22.696,                      // D mumty FFL +22675 = 900 below parapet (+23575 = model volume top 23.596)

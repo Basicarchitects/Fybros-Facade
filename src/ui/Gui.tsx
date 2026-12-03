@@ -134,6 +134,7 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
     Apertures: folder(folders.Apertures as never),
     Curves: folder(folders.Curves as never),
     Canopy: folder(folders.Canopy as never),
+    'Anjali comments': folder(folders['Anjali comments'] as never),
     Export: folder({
       'GLB (Rhino)': button(() => window.__fybrosExport?.('glb')),
       'OBJ + MTL': button(() => window.__fybrosExport?.('obj')),
