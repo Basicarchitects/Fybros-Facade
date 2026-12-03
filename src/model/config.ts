@@ -371,12 +371,12 @@ export const baselineConfig: BuildingConfig = {
     lobbyGlass: { z0: -51.294, z1: -36.909, y0: 0.496, y1: 3.021 },                   // M
   },
 
-  canopy: { x0: 27.213, x1: 30.213, z0: -48.549, z1: -39.424, y0: 4.771, y1: 4.971 }, // M
+  canopy: { x0: 27.213, x1: 29.463, z0: -47.857, z1: -40.117, y0: 4.771, y1: 4.971 }, // user 2026-12-03: 7740 long (z, same centre) × 2250 wide (x, same building edge); was M 9125 × 3000
 
   canopyBlend: {
     enabled: false,
-    u0: 17.468, u1: 26.593,      // M = measured canopy z −39.424 … −48.549 on the north face
-    projection: 3.0,             // A (measured slab: 2.4)
+    u0: 18.161, u1: 25.901,      // 7740 long, same centre as the measured canopy (z −39.424 … −48.549)
+    projection: 2.25,            // user 2026-12-03: canopy width 2250
     deckMode: 'level',
     deckY: 4.971,                // M canopy top
     bendRadius: 1.2,             // A
