@@ -133,6 +133,18 @@ function peelEdge(cfg: BuildingConfig, edge: Profile, L: number): Profile {
   return out;
 }
 
+/** Replace each u-range of a profile by one smootherstep S-curve between the raw profile's end heights (C2, no fillet kinks). */
+function sCurveProfile(p: Profile, raw: Profile, ranges: [number, number][]): Profile {
+  let out = p;
+  for (const [a, b] of ranges) {
+    const ya = sampleProfile(raw, a), yb = sampleProfile(raw, b), n = Math.ceil((b - a) / 0.05);
+    const mid: Profile = [];
+    for (let k = 0; k <= n; k++) { const t = k / n, e = t * t * t * (t * (t * 6 - 15) + 10); mid.push([a + (b - a) * t, ya + (yb - ya) * e]); }
+    out = [...out.filter(([u]) => u < a - 1e-9), ...mid, ...out.filter(([u]) => u > b + 1e-9)];
+  }
+  return out;
+}
+
 /** "Anjali comments": the rectangular opening with filleted corners (same extent, rounded corners only). */
 function roundedOpening(o: { u0: number; u1: number; y0: number; y1: number }, r: number, squareU1 = false, stretch = 1) {
   // elliptical corners: Ry capped at half the height, Rx stretched along the facade for a longer, softer curve
@@ -179,7 +191,7 @@ export function layoutSkin(cfg: BuildingConfig): SkinLayout {
   const c = cfg.curves;
   const fil = !c.enabled && s.fillet?.enabled ? s.fillet.radius : 0;    // "Anjali comments": fillet the measured trims
   let bottom = normaliseProfile(c.enabled ? zoneProfile(c.zoneB, perimeter.length) : fil ? filletProfile(s.bottomProfile, fil) : s.bottomProfile);
-  const top = normaliseProfile(c.enabled ? zoneProfile(c.zoneA, perimeter.length) : fil ? filletProfile(s.fillet.topProfile ?? s.topProfile, fil) : s.topProfile);
+  const top = normaliseProfile(c.enabled ? zoneProfile(c.zoneA, perimeter.length) : fil ? sCurveProfile(filletProfile(s.fillet.topProfile ?? s.topProfile, fil), s.fillet.topProfile ?? s.topProfile, s.fillet.sCurves ?? []) : s.topProfile);
   if (cfg.canopyBlend.enabled) bottom = normaliseProfile(peelEdge(cfg, bottom, perimeter.length));
   bottom = stairCut(cfg, bottom);                                  // skin stops at both sides of the MS stair
   const minSize = 0.04;                                            // min ligament — slivers below this are dropped
