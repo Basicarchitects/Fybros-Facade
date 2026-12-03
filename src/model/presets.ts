@@ -16,7 +16,7 @@ export type PresetId = 'baseline' | 'gradedNW' | 'curvesArch' | 'curvesSwoop' | 
 /** baseline = the measured replica with F3–F5 switched off. Later phases add presets here. */
 export const presets: Record<PresetId, { label: string; patch: unknown }> = {
   baseline: { label: 'Baseline (measured replica)', patch: {} },
-  anjali: { label: 'Anjali comments · filleted corners, one aperture size per facade', patch: { skin: { fillet: { enabled: true }, apertures: { graded: true } } } },
+  anjali: { label: 'Anjali comments · filleted corners, one aperture size per facade', patch: { skin: { fillet: { enabled: true }, apertures: { graded: true, autoSize: false, facadeD: { N: 1.0, S: 0.75, E: 0.55, W: 0.575 } } } } },
   gradedNW: { label: 'F3 One size per facade · N large, S/E/W small', patch: { skin: { apertures: { graded: true } } } },
   curvesArch: { label: 'F4 Curves · soft arch', patch: { skin: { apertures: { graded: true } }, curves: { enabled: true, zoneA: { shape: 'softArch' }, zoneB: { shape: 'softArch' } } } },
   curvesSwoop: { label: 'F4 Curves · asymmetric swoop', patch: { skin: { apertures: { graded: true } }, curves: { enabled: true, zoneA: { shape: 'swoop' }, zoneB: { shape: 'swoop' } } } },
