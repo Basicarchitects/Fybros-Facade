@@ -8,21 +8,27 @@ import { clipPanel, emitPiece, type PanelPiece, type SkinLayout, type SurfaceMap
 import { apertureLoops, holeDiameter, makeField } from './apertureField';
 
 /** Baseline: the separate white porch canopy (F5 off). */
-function baselineCanopy(cfg: BuildingConfig, m: Materials): THREE.Group {
+function baselineCanopy(cfg: BuildingConfig, m: Materials, layout?: SkinLayout): THREE.Group {
   const c = cfg.canopy;
-  if (c.glass) return glassCanopy(cfg, m);
+  if (c.glass && layout) return glassCanopy(cfg, m, layout);
   return group('Canopy', [mesh('Canopy_Slab', box(c.x0, c.x1, c.y0, c.y1, c.z0, c.z1), m.canopy)]);
 }
 
 /** laminated glass canopy, back edge in a wall channel, front edge hung on tension rods
- *  from a header beam fixed to the skin posts (facade support steel) */
-function glassCanopy(cfg: BuildingConfig, m: Materials): THREE.Group {
+ *  from the skin posts (facade support steel) at the panel joints */
+function glassCanopy(cfg: BuildingConfig, m: Materials, layout: SkinLayout): THREE.Group {
   const c = cfg.canopy, s = cfg.skin;
   const gTop = c.y1 - 0.05, gBot = gTop - 0.026;                       // 2×12 laminated + interlayer
   const xPost = s.outline.x1 - s.thickness - 0.003 - 0.06;              // skin post centre line
-  const yHead = gTop + 2.6;                                             // rod anchor height
-  const n = Math.max(2, Math.round((c.z1 - c.z0) / 1.9) + 1);
-  const zs = Array.from({ length: n }, (_, i) => c.z0 + 0.3 + (i * (c.z1 - c.z0 - 0.6)) / (n - 1));
+  // anchors: skin post at each vertical joint, on the first horizontal joint above the glass
+  const row = layout.rows.find((r) => r[1] > gTop + 0.4);
+  const yHead = row ? row[1] + s.jointV / 2 : gTop + 2.6;
+  const per = layout.perimeter, cols = layout.columns, zs: number[] = [];
+  for (let i = 0; i + 1 < cols.length; i++) {
+    if (cols[i + 1].u0 - cols[i].u1 > 0.3) continue;
+    const p = evalPerimeter(per, (cols[i].u1 + cols[i + 1].u0) / 2);
+    if (p.nx > 0.9 && p.z > c.z0 + 0.2 && p.z < c.z1 - 0.2) zs.push(p.z);
+  }
   const steel: THREE.BufferGeometry[] = [];
   const ni = (g: THREE.BufferGeometry) => (g.index ? g.toNonIndexed() : g);
   const rod = (a: THREE.Vector3, b: THREE.Vector3, r: number) => {
@@ -32,8 +38,7 @@ function glassCanopy(cfg: BuildingConfig, m: Materials): THREE.Group {
     steel.push(ni(g));
   };
   steel.push(ni(box(c.x0, c.x0 + 0.06, gBot - 0.05, gTop + 0.03, c.z0, c.z1)));                // wall channel
-  steel.push(ni(box(xPost - 0.05, xPost + 0.05, yHead - 0.1, yHead + 0.1, c.z0 - 0.2, c.z1 + 0.2)));  // header RHS on the posts
-  for (const z of zs) {
+  for (const z of zs.filter((_, i) => i % 2 === 1)) {                    // alternate joints only (odd set)
     const tip = new THREE.Vector3(c.x1 - 0.15, gTop + 0.03, z);
     rod(new THREE.Vector3(xPost + 0.05, yHead, z), tip, 0.012);                                        // Ø24 tension rod
     rod(new THREE.Vector3(xPost + 0.05, yHead, z), new THREE.Vector3(xPost + 0.13, yHead, z), 0.04);   // anchor clevis plate
@@ -58,7 +63,7 @@ const S = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t *
 /** dNorth: the north facade's single aperture size (perFace sizing) – the canopy peels out of the north face */
 export function buildCanopy(cfg: BuildingConfig, layout: SkinLayout, m: Materials, dNorth = 0): THREE.Group {
   const cb = cfg.canopyBlend;
-  if (!cb.enabled) return baselineCanopy(cfg, m);
+  if (!cb.enabled) return baselineCanopy(cfg, m, layout);
 
   const per = layout.perimeter;
   const R = cb.bendRadius, D = cb.projection, bend = (Math.PI * R) / 2;
