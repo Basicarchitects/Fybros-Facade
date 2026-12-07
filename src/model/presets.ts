@@ -42,8 +42,8 @@ function jaali(pattern: keyof typeof JAALI_PITCH, white = false) {
 }
 
 /** New Design: four circle-based GRC jaalis + a bronze mesh whose density changes with the facade orientation. user 2026-12-07 */
-export type NewId = 'ndCircle' | 'ndTruchet' | 'ndWheel' | 'ndScale' | 'ndMesh' | 'ndPhyllo' | 'ndMandala' | 'ndFlap';
-export const NEW_IDS: NewId[] = ['ndCircle', 'ndTruchet', 'ndWheel', 'ndScale', 'ndMesh', 'ndPhyllo', 'ndMandala', 'ndFlap'];
+export type NewId = 'ndCircle' | 'ndWheel' | 'ndScale' | 'ndMesh' | 'ndPhyllo' | 'ndMandala' | 'ndFlap';
+export const NEW_IDS: NewId[] = ['ndCircle', 'ndWheel', 'ndScale', 'ndMesh', 'ndPhyllo', 'ndMandala', 'ndFlap'];
 const MESH = (() => {
   const p = jaali('petal');
   // coarse, open diamonds on the north (diffuse light) → fine, dense mesh on the west (low hot sun)
@@ -54,15 +54,14 @@ const MESH = (() => {
 
 export const presets: Record<PresetId, { label: string; patch: unknown }> = {
   ndCircle: { label: 'New 1 · round punctures, staggered', patch: jaali('circle') },
-  ndTruchet: { label: 'New 2 · meandering quarter-circle arcs (Truchet)', patch: jaali('truchet') },
-  ndWheel: { label: 'New 3 · sandstone chakra wheels (circle in 6 sectors)', patch: jaali('wheel', true) },
-  ndScale: { label: 'New 4 · sandstone fish-scale arches (half circles)', patch: jaali('scale', true) },
-  ndPhyllo: { label: 'New 6 · sunflower spiral over each pair of panels (phyllotaxis)', patch: jaali('phyllo') },
-  ndMandala: { label: 'New 7 · sandstone rose-window mandala over each pair of panels', patch: jaali('mandala', true) },
-  ndFlap: { label: 'New 8 · dark bronze punched discs, tilted to draw circles in light', patch: (() => { const p = jaali('flap');
+  ndWheel: { label: 'New 2 · sandstone chakra wheels (circle in 6 sectors)', patch: jaali('wheel', true) },
+  ndScale: { label: 'New 3 · sandstone fish-scale arches (half circles)', patch: jaali('scale', true) },
+  ndPhyllo: { label: 'New 5 · sunflower spiral over each pair of panels (phyllotaxis)', patch: jaali('phyllo') },
+  ndMandala: { label: 'New 6 · sandstone rose-window mandala over each pair of panels', patch: jaali('mandala', true) },
+  ndFlap: { label: 'New 7 · dark bronze punched discs, tilted to draw circles in light', patch: (() => { const p = jaali('flap');
     return { ...p, skin: { ...p.skin, apertures: { ...p.skin.apertures, jaali: { ...p.skin.apertures.jaali, rib: 0.03, border: 0.05 } } },
       materials: { skin: { name: 'Skin_Bronze_Punched', color: '#4d4640', roughness: 0.3, metalness: 0.8 } } }; })() },
-  ndMesh: { label: 'New 5 · bronze mesh, density by side (N open → W dense)', patch: MESH },
+  ndMesh: { label: 'New 4 · bronze mesh, density by side (N open → W dense)', patch: MESH },
   jaaliPetal: { label: 'GRC jaali A · flower petals (6-petal), large on N, dense on E/W', patch: jaali('petal') },
   jaaliQuatrefoil: { label: 'GRC jaali B · quatrefoil (4-petal), large on N, dense on E/W', patch: jaali('quatrefoil') },
   jaaliStar: { label: 'GRC jaali C · curved stars (petal negative), large on N, dense on E/W', patch: jaali('star') },
