@@ -101,7 +101,7 @@ export interface ApertureField {
   /** GRC jaali: a lattice pattern tiled over every panel instead of the hole grid; pitch per facade from its openness target */
   jaali?: {
     enabled: boolean;
-    pattern: 'petal' | 'quatrefoil' | 'star' | 'octagram' | 'hex' | 'rosette' | 'mesh' | 'circle' | 'cluster' | 'crescent' | 'scale' | 'truchet' | 'wheel' | 'phyllo' | 'halftone' | 'flap';
+    pattern: 'petal' | 'quatrefoil' | 'star' | 'octagram' | 'hex' | 'rosette' | 'mesh' | 'circle' | 'cluster' | 'crescent' | 'scale' | 'truchet' | 'wheel' | 'phyllo' | 'halftone' | 'pill' | 'flow' | 'flap';
     /** size variation over each facade (New Design): 'rings' = concentric circles of large/small openings round the facade
      *  centre, 'flow' = soft drifting density (mesh). amp 0..1 = how much the openings shrink in the small bands, wave = band spacing (m) */
     vary?: { mode: 'rings' | 'flow'; amp: number; wave: number };
@@ -109,6 +109,7 @@ export interface ApertureField {
     border: number;           // m: solid frame round each panel
     pitch?: Partial<PerFacade<number>>;   // m: pattern size (lattice pitch) per facade (else solved from targetOpenness)
     open?: Partial<PerFacade<number>>;    // %: opening per facade; each opening is scaled about its centre to hit it (rib = minimum rib)
+    ribMin?: number;                    // m: floor for the rib when the solver thins it (default 15 mm)
     pitchMin: number; pitchMax: number;   // m: solver limits
   };
 }

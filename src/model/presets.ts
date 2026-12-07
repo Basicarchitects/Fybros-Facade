@@ -26,14 +26,14 @@ const OPT1_U1 = 41.251;
 const JAALI_PITCH = { petal: { N: 0.5, S: 0.3, E: 0.28, W: 0.28 }, quatrefoil: { N: 0.5, S: 0.21, E: 0.2, W: 0.2 }, star: { N: 0.6, S: 0.45, E: 0.4, W: 0.4 },
   octagram: { N: 0.55, S: 0.3, E: 0.3, W: 0.3 },
   circle: { N: 0.4, S: 0.26, E: 0.24, W: 0.24 }, cluster: { N: 0.55, S: 0.4, E: 0.36, W: 0.36 }, crescent: { N: 0.5, S: 0.34, E: 0.3, W: 0.3 }, scale: { N: 0.45, S: 0.3, E: 0.28, W: 0.28 },
-  flap: { N: 0.2, S: 0.17, E: 0.15, W: 0.15 },
-  phyllo: { N: 0.36, S: 0.27, E: 0.24, W: 0.22 }, halftone: { N: 0.38, S: 0.24, E: 0.21, W: 0.19 },
-  truchet: { N: 0.6, S: 0.42, E: 0.38, W: 0.38 }, wheel: { N: 0.6, S: 0.42, E: 0.38, W: 0.38 }, hex: { N: 0.45, S: 0.25, E: 0.25, W: 0.25 }, rosette: { N: 0.55, S: 0.35, E: 0.32, W: 0.32 } };   // m: pattern size; opening % per facade is set separately (jaali.open). user 2026-12-07
+  flap: { N: 0.25, S: 0.17, E: 0.15, W: 0.15 },
+  phyllo: { N: 0.62, S: 0.29, E: 0.23, W: 0.2 }, halftone: { N: 0.62, S: 0.32, E: 0.24, W: 0.21 }, pill: { N: 0.3, S: 0.24, E: 0.22, W: 0.2 }, flow: { N: 0.5, S: 0.35, E: 0.3, W: 0.27 },
+  truchet: { N: 0.6, S: 0.42, E: 0.38, W: 0.38 }, wheel: { N: 0.7, S: 0.5, E: 0.43, W: 0.4 }, hex: { N: 0.45, S: 0.25, E: 0.25, W: 0.25 }, rosette: { N: 0.55, S: 0.35, E: 0.32, W: 0.32 } };   // m: pattern size; opening % per facade is set separately (jaali.open). user 2026-12-07
 function jaali(pattern: keyof typeof JAALI_PITCH, white = false) {
   return {
     skin: {
       rowHeights: SLAB_ROWS, fillet: { enabled: true, openingU1: OPT1_U1, bottomDrop: { u1: 2.355, row: 0 } },   // user 2026-12-07: east bottom-row cols 1–2 go, SE corner panel filleted like the north end
-      apertures: { graded: true, autoSize: false, jaali: { enabled: true, pattern, rib: 0.04, border: 0.075, pitch: JAALI_PITCH[pattern] } },
+      apertures: { graded: true, autoSize: false, jaali: { enabled: true, pattern, rib: 0.05, ribMin: 0.05, pitchMax: 0.8, border: 0.075, pitch: JAALI_PITCH[pattern] } },
     },
     // canopy down from +6.0 m (skin lintel) to flush with the L1 slab: top 3.496 / soffit 3.346 = 2.85 m clear over stilt FFL. user 2026-12-07
     canopy: { y0: 3.346, y1: 3.496 },
@@ -42,8 +42,8 @@ function jaali(pattern: keyof typeof JAALI_PITCH, white = false) {
 }
 
 /** New Design: four circle-based GRC jaalis + a bronze mesh whose density changes with the facade orientation. user 2026-12-07 */
-export type NewId = 'ndCircle' | 'ndWheel' | 'ndScale' | 'ndMesh' | 'ndPhyllo' | 'ndHalftone' | 'ndFlap';
-export const NEW_IDS: NewId[] = ['ndCircle', 'ndWheel', 'ndScale', 'ndMesh', 'ndPhyllo', 'ndHalftone', 'ndFlap'];
+export type NewId = 'ndCircle' | 'ndWheel' | 'ndPill' | 'ndMesh' | 'ndFlow' | 'ndHalftone' | 'ndFlap';
+export const NEW_IDS: NewId[] = ['ndCircle', 'ndWheel', 'ndPill', 'ndMesh', 'ndFlow', 'ndHalftone', 'ndFlap'];
 const MESH = (() => {
   const p = jaali('petal');
   // coarse, open diamonds on the north (diffuse light) → fine, dense mesh on the west (low hot sun)
@@ -55,11 +55,11 @@ const MESH = (() => {
 export const presets: Record<PresetId, { label: string; patch: unknown }> = {
   ndCircle: { label: 'New 1 · round punctures, staggered', patch: jaali('circle') },
   ndWheel: { label: 'New 2 · sandstone chakra wheels (circle in 6 sectors)', patch: jaali('wheel', true) },
-  ndScale: { label: 'New 3 · sandstone fish-scale arches (half circles)', patch: jaali('scale', true) },
-  ndPhyllo: { label: 'New 5 · sunflower spiral over each pair of panels (phyllotaxis)', patch: jaali('phyllo') },
+  ndPill: { label: 'New 3 · sandstone capsule slots, length rolling in long diagonal waves', patch: jaali('pill', true) },
+  ndFlow: { label: 'New 5 · elliptical openings turning with a flow field', patch: jaali('flow') },
   ndHalftone: { label: 'New 6 · sandstone halftone disc over each pair of panels (graded round holes)', patch: jaali('halftone', true) },
   ndFlap: { label: 'New 7 · dark bronze punched discs, tilted to draw waves in light', patch: (() => { const p = jaali('flap');
-    return { ...p, skin: { ...p.skin, apertures: { ...p.skin.apertures, jaali: { ...p.skin.apertures.jaali, rib: 0.03, border: 0.05 } } },
+    return { ...p, skin: { ...p.skin, apertures: { ...p.skin.apertures, jaali: { ...p.skin.apertures.jaali, rib: 0.05, ribMin: 0.05, border: 0.05 } } },
       materials: { skin: { name: 'Skin_Bronze_Punched', color: '#4d4640', roughness: 0.3, metalness: 0.8 } } }; })() },
   ndMesh: { label: 'New 4 · bronze mesh, density by side (N open → W dense)', patch: MESH },
   jaaliPetal: { label: 'GRC jaali A · flower petals (6-petal), large on N, dense on E/W', patch: jaali('petal') },

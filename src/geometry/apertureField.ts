@@ -417,7 +417,7 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
     // pattern size per facade (fixed or solved); the opening % is met with one knob q per facade:
     // q ≤ 1 scales each opening about its centre (rib = J.rib), q in 1..2 thins the rib from J.rib to 15 mm (openings at full size)
     const want = (f: Facade) => Math.min(0.95, (J.open?.[f] ?? a.targetOpenness[f]) / 100);
-    const tMin = Math.min(0.015, J.rib);
+    const tMin = J.ribMin ?? Math.min(0.015, J.rib);   // New Design: ribMin = rib (50 mm floor, user 2026-12-07)
     const ribOf = (q: number) => (q <= 1 ? J.rib : J.rib - (Math.min(q, 2) - 1) * (J.rib - tMin));
     const field = (f: Facade, q: number) => jaaliOpenness(J.pattern, pitch[f], ribOf(q)) * Math.min(1, q) ** 2;
     const solveQ = (f: Facade, goal: number) => { let lo = 0.05, hi = 2; if (field(f, hi) <= goal) return hi; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (field(f, m) < goal) lo = m; else hi = m; } return hi; };

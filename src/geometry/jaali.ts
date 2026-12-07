@@ -17,11 +17,11 @@ import type { Vec2 } from '../model/config';
  *  mesh       – expanded-metal look: wide diamonds on a staggered (rhombic) lattice, 2:1
  * R = lattice pitch (m), t = GRC rib width between openings (m).
  */
-export type JaaliPattern = 'petal' | 'quatrefoil' | 'star' | 'octagram' | 'hex' | 'rosette' | 'mesh' | 'circle' | 'cluster' | 'crescent' | 'scale' | 'truchet' | 'wheel' | 'phyllo' | 'halftone' | 'flap';
+export type JaaliPattern = 'petal' | 'quatrefoil' | 'star' | 'octagram' | 'hex' | 'rosette' | 'mesh' | 'circle' | 'cluster' | 'crescent' | 'scale' | 'truchet' | 'wheel' | 'phyllo' | 'halftone' | 'pill' | 'flow' | 'flap';
 const SQUARE = (p: JaaliPattern) => p === 'quatrefoil' || p === 'octagram' || p === 'truchet' || p === 'flap';
 const MOTIF = (p: JaaliPattern) => p !== 'petal' && p !== 'quatrefoil' && p !== 'star' && !PAIRED(p);
 /** patterns laid out over a PAIR of panels (one big motif centred on the joint), not per panel */
-export const PAIRED = (p: JaaliPattern) => p === 'phyllo' || p === 'halftone';
+export const PAIRED = (p: JaaliPattern) => p === 'phyllo' || p === 'halftone' || p === 'pill' || p === 'flow';
 const MESH_H = 0.5;                                    // mesh diamond height / width
 /** row step of the lattice (for the tiling extent) */
 const rowStep = (p: JaaliPattern, R: number, t = 0) => (p === 'mesh' ? (R * MESH_H) / 2 : p === 'scale' ? R / 2 + t / 2 : SQUARE(p) ? R : (R * S3) / 2);
@@ -100,7 +100,7 @@ function motif(p: JaaliPattern, R: number, t: number, segs: number, i = 0, j = 0
       out.push(l);
     }
   } else if (p === 'wheel') {                          // 6 annular sectors between a hub and the rim, spokes t wide
-    const r = R / 2 - t / 2, rh = 0.2 * R + t / 2;
+    const r = R / 2 - t / 2, rh = 0.12 * R + t / 2;
     if (r - rh > 0.01) for (let k = 0; k < 6; k++) {
       const a0 = (k * Math.PI) / 3 + Math.PI / 6, a1 = a0 + Math.PI / 3, dO = Math.asin(Math.min(1, t / 2 / r)), dI = Math.asin(Math.min(1, t / 2 / rh));
       if (a1 - a0 - 2 * dI < 0.05) continue;
@@ -241,6 +241,19 @@ export function clipToBox(loop: Vec2[], u0: number, u1: number, y0: number, y1: 
 const OPEN_CACHE = new Map<string, number>();
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));            // 137.5°
 
+/** vertical stadium (capsule) of width w, overall length L centred on (x, y) */
+function capsule(x: number, y: number, w: number, L: number, n: number): Vec2[] {
+  const r = w / 2, h = Math.max(0, L / 2 - r), l: Vec2[] = [];
+  for (let i = 0; i <= n; i++) { const a = (Math.PI * i) / n; l.push([x + r * Math.cos(a), y + h + r * Math.sin(a)]); }
+  for (let i = 0; i <= n; i++) { const a = Math.PI + (Math.PI * i) / n; l.push([x + r * Math.cos(a), y - h + r * Math.sin(a)]); }
+  return l;
+}
+function ellipse(x: number, y: number, a: number, b: number, th: number, n: number): Vec2[] {
+  const c = Math.cos(th), s = Math.sin(th), l: Vec2[] = [];
+  for (let i = 0; i < n; i++) { const t = (2 * Math.PI * i) / n, ex = a * Math.cos(t), ey = b * Math.sin(t); l.push([x + ex * c - ey * s, y + ex * s + ey * c]); }
+  return l;
+}
+
 /**
  * One motif over a pair of panels, centred on the pair (u0..u1 = both panels, y0..y1 = the row).
  *  phyllo  – sunflower phyllotaxis: round holes on the golden-angle spiral, small at the eye, full size from mid-radius out
@@ -259,12 +272,33 @@ export function jaaliPair(p: JaaliPattern, R: number, t: number, u0: number, u1:
       const g = 0.45 + 0.55 * Math.min(1, r / (0.45 * rMed)), rh = (0.84 * R * g - t) / 2;
       if (rh > 0.006) add(ring(cu + r * Math.cos(n * GOLDEN), cy + r * Math.sin(n * GOLDEN), rh, segs * 2));
     }
+  } else if (p === 'pill') {
+    // vertical capsule slots in columns R apart (staggered half a step); slot length follows long diagonal waves in absolute (u, y)
+    const w = Math.min(0.76 * R, R - t), nu = Math.ceil((u1 - u0) / 2 / R) + 1;
+    for (let i = -nu; i <= nu; i++) {
+      const x = cu + i * R;
+      let y = y0 - R - (i & 1 ? 0.6 * R : 0);
+      while (y < y1 + R) {
+        const f = 0.5 + 0.5 * Math.sin(2 * Math.PI * (x / 9 + y / 13)), L = w + R * (0.2 + 2.6 * f * f);
+        add(capsule(x, y + L / 2, w, L, segs));
+        y += L + t;
+      }
+    }
+  } else if (p === 'flow') {
+    // hex grid of ellipses inscribed in circles of Ø R - t (so every gap >= t), turned by a smooth flow field, slimmer where it bends
+    const h = (R * Math.sqrt(3)) / 2, nu = Math.ceil((u1 - u0) / 2 / R) + 1, nv = Math.ceil((y1 - y0) / 2 / h) + 1;
+    for (let j = -nv; j <= nv; j++) for (let i = -nu; i <= nu; i++) {
+      const x = cu + (i + (Math.abs(j) % 2) / 2) * R, y = cy + j * h;
+      const th = Math.PI / 2 + 0.95 * Math.sin((2 * Math.PI * x) / 11 + 0.8 * Math.sin((2 * Math.PI * y) / 17)) + 0.35 * Math.cos((2 * Math.PI * y) / 7);
+      const a = (R - t) / 2, b = a * (0.56 + 0.44 * (0.5 + 0.5 * Math.cos((2 * Math.PI * (x - y)) / 15)));
+      if (b > 0.006) add(ellipse(x, y, a, b, th, segs * 2));
+    }
   } else if (p === 'halftone') {
     // plain round holes on a hex grid centred on the pair; size graded radially (big disc at the centre → small dots outside)
     const h = (R * Math.sqrt(3)) / 2, nu = Math.ceil((u1 - u0) / 2 / R) + 1, nv = Math.ceil((y1 - y0) / 2 / h) + 1;
     for (let j = -nv; j <= nv; j++) for (let i = -nu; i <= nu; i++) {
       const x = cu + (i + (Math.abs(j) % 2) / 2) * R, y = cy + j * h;
-      const r = Math.hypot(x - cu, y - cy) / rMed, s = Math.min(1, Math.max(0, (r - 0.45) / 1.3)), g = 0.5 + 0.5 * (1 - s * s * (3 - 2 * s));
+      const r = Math.hypot(x - cu, y - cy) / rMed, s = Math.min(1, Math.max(0, (r - 0.45) / 1.3)), g = 0.62 + 0.38 * (1 - s * s * (3 - 2 * s));
       const rh = (R * g - t) / 2;
       if (rh > 0.006) add(ring(x, y, rh, segs * 2));
     }
