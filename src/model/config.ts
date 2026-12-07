@@ -45,7 +45,7 @@ export interface RoundedRect {
   r: number | [number, number, number, number];
 }
 
-export type ViewId = 'master' | 'orbit' | 'elevFront' | 'elevRight' | 'elevBack' | 'elevLeft' | 'plan';
+export type ViewId = 'master' | 'orbit' | 'human' | 'elevFront' | 'elevRight' | 'elevBack' | 'elevLeft' | 'plan';
 export type StyleId = 'realistic' | 'diagram' | 'sketch';
 
 export type FieldMode = "bloom" | "directional" | "vertical" | "around" | "radial";

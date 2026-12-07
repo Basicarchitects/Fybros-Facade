@@ -4,6 +4,7 @@ import { presets, type PresetId } from './presets';
 /** signature of a preset's patch: overrides saved against an older definition of the preset are dropped */
 const sigOf = (id: PresetId) => JSON.stringify(presets[id]?.patch ?? null);
 import { defaultWalk, type WalkSettings } from './walkthrough';
+import { defaultHuman, type HumanSettings } from '../ui/HumanView';
 
 /** Everything needed to reproduce a view: serialised to the URL hash as base64url JSON. */
 export interface AppState {
@@ -23,6 +24,8 @@ export interface AppState {
   overrides: unknown;
   /** F7 walkthrough: preset / custom keyframes + recording settings */
   walk: WalkSettings;
+  /** human eye-level view settings */
+  human: HumanSettings;
 }
 
 export const defaultState: AppState = {
@@ -37,6 +40,7 @@ export const defaultState: AppState = {
   environment: true,
   overrides: {},
   walk: defaultWalk,
+  human: defaultHuman,
 };
 
 const enc = (s: string) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -56,6 +60,7 @@ export function readState(): AppState {
   if (style) st.style = style;
   if (q.get('compare') === '1') st.compare = true;
   st.walk = { ...defaultWalk, ...(st.walk ?? {}) };
+  st.human = { ...defaultHuman, ...(st.human ?? {}) };
   // ?record=1&preset=tour&fps=30&duration=10&w=1920&h=1080&mb=1&hq=1&spp=64 — headless recording (tools/record.py)
   if (q.get('record') === '1') {
     const n = (k: string, d: number) => (q.get(k) !== null ? +q.get(k)! : d);

@@ -25,6 +25,7 @@ const fromMM = (v: unknown): unknown => Array.isArray(v) ? v.map(fromMM) : typeo
 type Get = (k: string) => unknown;
 const graded = (get: Get) => get('Apertures.graded') === true;
 const GRADED = { render: graded };
+const HUMAN = (get: Get) => get('View.view') === 'human';
 const FIELD = { render: (get: Get) => graded(get) && get('Apertures.sizing') === 'field' };
 const PERFACE = { render: (get: Get) => graded(get) && get('Apertures.sizing') === 'perFace' };
 const AUTO = { render: (get: Get) => PERFACE.render(get) && get('Apertures.autoSize') === true };
@@ -123,9 +124,15 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
     View: folder({
       view: {
         value: state.view,
-        options: { 'Master camera': 'master', Orbit: 'orbit', 'Elevation front (E)': 'elevFront', 'Elevation right (N)': 'elevRight',
+        options: { 'Master camera': 'master', Orbit: 'orbit', 'Human eye level': 'human', 'Elevation front (E)': 'elevFront', 'Elevation right (N)': 'elevRight',
           'Elevation back (W)': 'elevBack', 'Elevation left (S)': 'elevLeft', Plan: 'plan' },
       },
+      station: { value: state.human.station, label: 'stand at', render: HUMAN,
+        options: { 'North': 'N', 'North-east': 'NE', 'East (front)': 'E', 'South-east': 'SE', 'South': 'S', 'South-west': 'SW', 'West': 'W', 'North-west': 'NW' } },
+      eye: { value: state.human.eye, min: 0.9, max: 20, step: 0.1, label: 'eye height m', render: HUMAN },
+      hdist: { value: state.human.dist, min: 2, max: 150, step: 1, label: 'distance m', render: HUMAN },
+      hfov: { value: state.human.fov, min: 20, max: 100, step: 1, label: 'FOV °', render: HUMAN },
+      level: { value: state.human.level, label: 'level horizon', render: HUMAN },
       style: { value: state.style, options: { Sketch: 'sketch', Diagram: 'diagram', Realistic: 'realistic' } },
       edges: state.edges,
       environment: { value: state.environment, label: 'environment' },
@@ -219,6 +226,7 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
       ...state,
       preset: v.Preset as AppState['preset'],
       view: v.view as AppState['view'],
+      human: { station: v.station, eye: v.eye, dist: v.hdist, fov: v.hfov, level: v.level } as AppState['human'],
       style: v.style as AppState['style'],
       edges: v.edges as boolean, environment: v.environment as boolean, violations: v.violations as boolean, compare: v.compare as boolean, refOpacity: v.refOpacity as number,
       layers: { site: v.site, massing: v.massing, glazing: v.glazing, skin: v.skin, canopy: v.canopy, signage: v.signage } as AppState['layers'],

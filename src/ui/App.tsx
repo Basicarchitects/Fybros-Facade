@@ -34,6 +34,7 @@ import { WalkProbe, WalkthroughRig, walkBridge, type WalkMode } from './Walkthro
 import { WalkthroughPanel } from './WalkthroughPanel';
 import { SunPanel, SunScene, sunStore, useSun } from './SunStudy';
 import { OpennessPanel } from './OpennessPanel';
+import { HumanRig } from './HumanView';
 
 const query = new URLSearchParams(location.search);
 const recordMode = query.get('record') === '1';
@@ -157,7 +158,7 @@ function CameraRig({ view, cfg }: { view: ViewId; cfg: BuildingConfig }) {
       rotateSpeed={0.35} zoomSpeed={0.6} panSpeed={0.6}
       zoomToCursor screenSpacePanning
       minDistance={8} maxDistance={250}
-      maxPolarAngle={Math.PI * 0.495}          // never below the ground plane
+      maxPolarAngle={Math.PI}                  // free to orbit below ground level
     />
   );
 }
@@ -342,7 +343,7 @@ export function App() {
           style={{ background: state.style === 'realistic' && state.environment ? '#dfe3e6' : '#ffffff' }}
         >
           {wMode === 'off'
-            ? <CameraRig view={state.view} cfg={cfg} />
+            ? state.view === 'human' ? <HumanRig cfg={cfg} hs={state.human} /> : <CameraRig view={state.view} cfg={cfg} />
             : <WalkthroughRig path={wPath} ws={state.walk} mode={wMode} time={wTime} onTime={setWTime} onEnd={() => setWMode('scrub')} />}
           <WalkProbe masterTarget={cfg.camera.master.target} />
           {sunOn
@@ -368,6 +369,12 @@ export function App() {
         </Canvas>
         {state.compare && lock && <CompareOverlay src={cfg.camera.master.refImage} opacity={state.refOpacity} />}
       </div>
+      {!widget && state.view === 'human' && wMode === 'off' && (
+        <div style={{ position: 'fixed', left: 12, top: 12, padding: '6px 10px', font: '12px system-ui', color: '#fff',
+          background: 'rgba(0,0,0,0.55)', borderRadius: 6, pointerEvents: 'none', zIndex: 1000 }}>
+          Human view · drag = look · WASD/arrows = walk (Shift run) · Q/E = down/up · wheel = zoom
+        </div>
+      )}
       {!widget && <SunPanel onOpen={openSun} />}
       {!widget && <OpennessPanel built={built} apply={guiSet} />}
       {!widget && (
