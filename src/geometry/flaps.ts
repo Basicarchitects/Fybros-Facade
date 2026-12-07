@@ -7,21 +7,16 @@ import type { SkinLayout } from './skin';
 /**
  * Punched-disc facade: every round punch keeps its disc, hinged on the top edge and tilted out.
  * The tilt follows a field of big soft circles over each face, so the discs catch the sky / sun
- * differently and the circles read as a picture in light (like kinetic "pixel" metal screens).
+ * differently and the waves read as a picture in light (like kinetic "pixel" metal screens).
  */
-const hash = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 const smooth = (e0: number, e1: number, x: number) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
-/** 0..1: inside one of the big circles (jittered grid, 7 m cells, radius 1.6–3.2 m, soft 0.8 m edge) */
+/** 0..1: long horizontal waves rolling round the building (user 2026-12-07: waves, not circles) — two swells of
+ *  different length beat against each other so the crests thicken and thin along the facade */
 export function flapField(u: number, y: number): number {
-  const C = 7, i0 = Math.floor(u / C), j0 = Math.floor(y / C);
-  let v = 0;
-  for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) {
-    const cx = (i + 0.2 + 0.6 * hash(i, j)) * C, cy = (j + 0.2 + 0.6 * hash(j + 17, i)) * C, r = 1.6 + 1.6 * hash(i + 5, j + 9);
-    const d = Math.hypot(u - cx, y - cy);
-    v = Math.max(v, 1 - smooth(r - 0.8, r, d), 0.55 * (1 - smooth(0.12, 0.35, Math.abs(d - r - 0.9))));   // disc + a thin halo ring
-  }
-  return v;
+  const crest = y - 1.6 * Math.sin((2 * Math.PI * u) / 14) - 0.7 * Math.sin((2 * Math.PI * u) / 5.3 + 1.1);
+  const w = 0.5 + 0.5 * Math.sin((2 * Math.PI * crest) / 4.2);
+  return smooth(0.25, 0.85, w);
 }
 
 export function buildFlaps(cfg: BuildingConfig, layout: SkinLayout, mat: THREE.Material): THREE.Object3D | null {
