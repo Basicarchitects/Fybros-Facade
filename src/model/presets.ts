@@ -37,7 +37,7 @@ function jaali(pattern: keyof typeof JAALI_PITCH, white = false) {
     },
     // canopy down from +6.0 m (skin lintel) to flush with the L1 slab: top 3.496 / soffit 3.346 = 2.85 m clear over stilt FFL. user 2026-12-07
     canopy: { y0: 3.346, y1: 3.496 },
-    ...(white ? { materials: { skin: { name: 'Skin_GRC_Sandstone', color: '#cdbb9a' } } } : {}),   // D–F sandstone-beige exposed-aggregate GRC; A–C the project's orange (user 2026-12-07)
+    materials: { skin: white ? { name: 'Skin_GRC_Sandstone', color: '#cdbb9a' } : { name: 'Skin_GRC_Orange', color: '#f0ac62' } },   // New Design orange: less red (user 2026-12-07; was #ffa16f)   // D–F sandstone-beige exposed-aggregate GRC; A–C the project's orange (user 2026-12-07)
   };
 }
 
@@ -62,7 +62,7 @@ export const presets: Record<PresetId, { label: string; patch: unknown }> = {
     return { ...p, skin: { ...p.skin, apertures: { ...p.skin.apertures, jaali: { ...p.skin.apertures.jaali, rib: 0.05, ribMin: 0.05, border: 0.05 } } },
       materials: { skin: { name: 'Skin_Bronze_Punched', color: '#4d4640', roughness: 0.3, metalness: 0.8 } } }; })() },
   ndInterlace: { label: 'New 8 · terracotta interlocking circles (4-petal flowers + curved stars)', patch: { ...jaali('interlace'),
-    materials: { skin: { name: 'Skin_GRC_Terracotta', color: '#b8643c' } } } },   // user 2026-12-07: ref Divisare brick jaali
+    materials: { skin: { name: 'Skin_GRC_Terracotta', color: '#c4824a' } } } },   // user 2026-12-07: ref Divisare brick jaali
   ndMesh: { label: 'New 4 · bronze mesh, density by side (N open → W dense)', patch: MESH },
   jaaliPetal: { label: 'GRC jaali A · flower petals (6-petal), large on N, dense on E/W', patch: jaali('petal') },
   jaaliQuatrefoil: { label: 'GRC jaali B · quatrefoil (4-petal), large on N, dense on E/W', patch: jaali('quatrefoil') },
