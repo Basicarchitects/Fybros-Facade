@@ -1,0 +1,42 @@
+[
+ [
+  "ndCircle",
+  "New Design 1 · Round punctures, staggered · orange GRC",
+  "Opening as built: North 45% · South 35.3% · East 30.1% · West 27.1%  (target N 45 · S 35 · E 30 · W 27) · min. 50 mm between openings"
+ ],
+ [
+  "ndWheel",
+  "New Design 2 · Chakra wheels (circle in 6 sectors) · sandstone GRC",
+  "Opening as built: North 45.3% · South 35% · East 30% · West 27%  (target N 45 · S 35 · E 30 · W 27) · min. 50 mm between openings"
+ ],
+ [
+  "ndPill",
+  "New Design 3 · Capsule slots, length rolling in long diagonal waves · sandstone GRC",
+  "Opening as built: North 45.4% · South 34.7% · East 30% · West 27.1%  (target N 45 · S 35 · E 30 · W 27) · min. 50 mm between openings"
+ ],
+ [
+  "ndMesh",
+  "New Design 4 · Bronze mesh, density by side (N open → W dense)",
+  "Opening as built: North 44.8% · South 35.1% · East 30% · West 26.9%  (target N 45 · S 35 · E 30 · W 27)"
+ ],
+ [
+  "ndFlow",
+  "New Design 5 · Elliptical openings turning with a flow field · orange GRC",
+  "Opening as built: North 44.9% · South 35.1% · East 30% · West 26.6%  (target N 45 · S 35 · E 30 · W 27) · min. 50 mm between openings"
+ ],
+ [
+  "ndHalftone",
+  "New Design 6 · Halftone disc over each pair of panels · sandstone GRC",
+  "Opening as built: North 45.3% · South 35% · East 30% · West 27%  (target N 45 · S 35 · E 30 · W 27) · min. 50 mm between openings"
+ ],
+ [
+  "ndFlap",
+  "New Design 7 · Punched discs tilted to draw waves in light · dark bronze",
+  "Opening as built: North 45.3% · South 35% · East 30.3% · West 27%  (target N 45 · S 35 · E 30 · W 27) · min. 50 mm between openings"
+ ],
+ [
+  "ndInterlace",
+  "New Design 8 · Interlocking circles (4-petal flowers + curved stars) · terracotta GRC",
+  "Opening as built: North 45% · South 35.1% · East 30% · West 27.1%  (target N 45 · S 35 · E 30 · W 27) · min. 50 mm between openings"
+ ]
+]
