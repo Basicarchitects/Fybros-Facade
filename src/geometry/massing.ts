@@ -1,14 +1,17 @@
 import * as THREE from 'three';
 import type { BuildingConfig } from '../model/config';
 import type { Materials } from '../materials/materials';
-import { box, group, mesh, plate, ring } from './util';
+import { box, group, insetRect, mesh, plate, ring } from './util';
 import { roundedRectPoints } from './perimeter';
 import { extrudePlan } from './util';
 
 /** Slabs, edge bands, ceilings, ground-floor frame, top parapet and the L5 roof volume. */
 export function buildMassing(cfg: BuildingConfig, m: Materials): THREE.Group {
   const f = cfg.floors;
-  const slabs = f.slabs.map(([a, b], i) => mesh(`Slab_L${i + 1}`, plate(f.slabOutline, a, b), m.slabEdge));
+  // section (user 2026-12-07): only the L1 (stilt roof) slab protrudes; the upper slabs end behind the glass line,
+  // their edge hidden by the glazing transom (glazing.ts)
+  const upper = insetRect(f.glassLine, f.mullion.depth);
+  const slabs = f.slabs.map(([a, b], i) => mesh(`Slab_L${i + 1}`, plate(i === 0 ? f.slabOutline : upper, a, b), m.slabEdge));
   // In the source model the bands start inside the slab (coplanar bottoms → z-fighting);
   // only the part above the slab is visible, so start each band at its slab's top.
   const bands = f.bands.map(([a, b], i) => mesh(`SlabBand_L${i + 1}`, ring(f.frameLine, 0.1, Math.max(a, f.slabs[i][1]), b), m.slab));

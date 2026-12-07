@@ -35,11 +35,13 @@ export function buildSupports(cfg: BuildingConfig, layout: SkinLayout, mat: THRE
   // storeys the posts can span: slab top → next slab bottom; above the top slab: cantilever to the skin top
   const slabs = cfg.floors.slabs;
   const yTop = layout.rows[layout.rows.length - 1][1];
-  const spans: { y0: number; y1: number; top: boolean }[] = [];
-  for (let i = 0; i < slabs.length - 1; i++) spans.push({ y0: slabs[i][1], y1: slabs[i + 1][0], top: false });
-  spans.push({ y0: slabs[slabs.length - 1][1], y1: yTop, top: true });
+  const spans: { y0: number; y1: number; top: boolean; i: number }[] = [];
+  for (let i = 0; i < slabs.length - 1; i++) spans.push({ y0: slabs[i][1], y1: slabs[i + 1][0], top: false, i });
+  spans.push({ y0: slabs[slabs.length - 1][1], y1: yTop, top: true, i: slabs.length - 1 });
 
-  const gap = s.outline.x1 - cfg.floors.slabOutline.x1;    // skin outer face → slab edge (600)
+  const gapL1 = s.outline.x1 - cfg.floors.slabOutline.x1;  // skin outer face → L1 slab edge (600)
+  const gapUp = s.outline.x1 - cfg.floors.glassLine.x1;    // upper slabs end behind the glass/transom line (user 2026-12-07)
+  const gapOf = (i: number) => (i === 0 ? gapL1 : gapUp);
   const par = cfg.top.parapet, yStrut = par.y1 - 0.12;
   const parapetIn = Math.min(par.outline.x0 - s.outline.x0, s.outline.x1 - par.outline.x1);   // skin → parapet face
   const byCol = new Map<PanelColumn, PanelPiece[]>();
@@ -71,10 +73,10 @@ export function buildSupports(cfg: BuildingConfig, layout: SkinLayout, mat: THRE
           if (r1 - run0 > 0.4) {
             member(at(run0), at(r1), W, D, n);
             // cleats onto the slab top / under the slab soffit where the post meets a slab
-            const c0 = t + 0.003 + D, cd = gap - c0;           // bracket arm: post back → slab edge
-            const cleat = (y0: number, y1: number) => member(at(y0, c0 + cd / 2), at(y1, c0 + cd / 2), 0.16, cd, n);
-            if (run0 - sp.y0 < 0.06) cleat(sp.y0, sp.y0 + 0.1);
-            if (!sp.top && sp.y1 - r1 < 0.06) cleat(sp.y1 - 0.1, sp.y1);
+            const c0 = t + 0.003 + D;                          // bracket arm: post back → slab edge
+            const cleat = (y0: number, y1: number, gap: number) => { const cd = gap - c0; member(at(y0, c0 + cd / 2), at(y1, c0 + cd / 2), 0.16, cd, n); };
+            if (run0 - sp.y0 < 0.06) cleat(sp.y0, sp.y0 + 0.1, gapOf(sp.i));
+            if (!sp.top && sp.y1 - r1 < 0.06) cleat(sp.y1 - 0.1, sp.y1, gapOf(sp.i + 1));
             // cantilever above the roof slab: horizontal strut from the post back into the parapet top
             if (sp.top && run0 - sp.y0 < 0.06 && r1 > yStrut + 0.1) {
               member(at(yStrut, t + D + 0.003), at(yStrut, parapetIn + 0.02), 0.08, 0.08, n);
@@ -89,7 +91,8 @@ export function buildSupports(cfg: BuildingConfig, layout: SkinLayout, mat: THRE
   geos = walk;
   const coveredAt = (u: number, y: number) => cols.some((c) => u >= c.u0 && u <= c.u1 && covered(c, u, y));
   const step = 0.1, d0 = t + 0.003;
-  for (const [, yTop] of slabs) {
+  for (const [si, [, yTop]] of slabs.entries()) {
+    const gap = gapOf(si);
     let run: number[] = [];
     const flush = () => {
       for (let k = 0; k + 1 < run.length; k++) {

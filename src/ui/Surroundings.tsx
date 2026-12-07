@@ -209,6 +209,45 @@ function Neighbour({ screen }: { screen: THREE.Texture }) {
   );
 }
 
+/* ------------------------------ context blocks ------------------------------ */
+// generic mid-rise neighbours (plaster body, ribbon glazing per floor) round the plot. user 2026-12-07
+type Block = { x0: number; x1: number; z0: number; z1: number; floors: number; body: string };
+const BLOCKS: Block[] = [
+  { x0: -12, x1: 12, z0: -6, z1: 16, floors: 5, body: '#d8d2c6' },
+  { x0: -40, x1: -18, z0: -8, z1: 18, floors: 4, body: '#c9c2b4' },
+  { x0: -92, x1: -68, z0: -42, z1: -12, floors: 7, body: '#e2ddd3' },
+  { x0: -34, x1: -8, z0: -142, z1: -116, floors: 9, body: '#cfcac0' },
+  { x0: -2, x1: 18, z0: -112, z1: -92, floors: 5, body: '#ddd6c8' },
+  { x0: -100, x1: -72, z0: -120, z1: -80, floors: 10, body: '#bfc4c7' },
+  { x0: -60, x1: -36, z0: 0, z1: 26, floors: 6, body: '#d4cbbb' },
+];
+function ContextBlocks() {
+  const fh = 3.4, y0 = 0.45;
+  return (
+    <group>
+      {BLOCKS.map((b, i) => {
+        const w = b.x1 - b.x0, d = b.z1 - b.z0, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, H = b.floors * fh;
+        return (
+          <group key={i}>
+            <mesh position={[cx, y0 + H / 2, cz]} castShadow receiveShadow>
+              <boxGeometry args={[w, H, d]} /><meshStandardMaterial color={b.body} roughness={0.9} />
+            </mesh>
+            {Array.from({ length: b.floors }, (_, f) => (
+              <mesh key={f} position={[cx, y0 + f * fh + 1.75, cz]}>
+                <boxGeometry args={[w + 0.06, 1.3, d + 0.06]} />
+                <meshPhysicalMaterial color="#39434b" roughness={0.1} metalness={0.3} envMapIntensity={1.2} />
+              </mesh>
+            ))}
+            <mesh position={[cx, y0 + H + 0.5, cz]} castShadow>
+              <boxGeometry args={[w * 0.3, 1, d * 0.3]} /><meshStandardMaterial color={b.body} roughness={0.9} />
+            </mesh>
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
 /* --------------------------------- streets --------------------------------- */
 
 export function Surroundings({ cfg }: { cfg: BuildingConfig }) {
@@ -231,26 +270,30 @@ export function Surroundings({ cfg }: { cfg: BuildingConfig }) {
     // also the booklet's side (north) and back (west) viewpoints (tools/options_pdf.py); cone half-angles cover the building + skin corners
     const [cx, , cz] = cfg.camera.master.position;
     const bx = 22.5, bz = -42.5;
-    const eyes: [number, number, number][] = [[cx, cz, 0.3], [82, -42.5, 0.42], [32, -112, 0.3]];
-    const blocks = (x: number, z: number) => eyes.some(([ex, ez, half]) => {
+    const eyes: [number, number, number][] = [[cx, cz, 0.3], [82, -42.5, 0.42], [32, -112, 0.5], [54, -6, 0.4], [52, -44, 0.55], [46, -20, 0.55]];   // + eye-level views
+    const inBlock = (x: number, z: number) => BLOCKS.some((b) => x > b.x0 - 3 && x < b.x1 + 3 && z > b.z0 - 3 && z < b.z1 + 3);
+    const nearEye = (x: number, z: number) => eyes.some(([ex, ez]) => Math.hypot(x - ex, z - ez) < 14);
+    const blocks = (x: number, z: number) => inBlock(x, z) || nearEye(x, z) || eyes.some(([ex, ez, half]) => {
       let da = Math.abs(Math.atan2(z - ez, x - ex) - Math.atan2(bz - ez, bx - ex)); if (da > Math.PI) da = 2 * Math.PI - da;
       return da < half && Math.hypot(x - ex, z - ez) < Math.hypot(bx - ex, bz - ez);
     // junction sight triangle: no trees within 10 m of the plot's street corner (also keeps the walkthrough corner orbit clear)
     }) || Math.hypot(x - wallX, z - wallZ) < 10;
     const add = (x: number, z: number, h = 10 + r() * 7) => { if (!blocks(x, z)) out.push({ x, z, h, r: 3 + r() * 2.2 }); };
-    for (let z = -150; z < 60; z += 11 + r() * 5) { add(fp0 + 1.5, z); add(fp2 - 1.3, z + 5); }        // street trees both sides
-    for (let x = -60; x < 140; x += 12 + r() * 5) { if (x < rd1 + 2 && x > rd0 - 2) continue; add(x, cz0 + 1.6); add(x + 6, cr1 + 1.5); }
-    for (let i = 0; i < 70; i++) {                                                                     // park/backdrop clusters
+    for (let z = -150; z < 60; z += 7 + r() * 4) { add(fp0 + 1.5, z); add(fp2 - 1.3, z + 4); }        // street trees both sides
+    for (let x = -60; x < 140; x += 8 + r() * 4) { if (x < rd1 + 2 && x > rd0 - 2) continue; add(x, cz0 + 1.6); add(x + 6, cr1 + 1.5); }
+    for (let i = 0; i < 160; i++) {                                                                     // park/backdrop clusters
       const x = fp2 + 4 + r() * 90, z = -180 + r() * 220;
       if (Math.abs(z - (cz1 + 5)) < 8) continue;
       add(x, z, 9 + r() * 9);
     }
-    for (let i = 0; i < 22; i++) add(2 + r() * 10, -77 + r() * 18, 8 + r() * 6);                       // behind the building
-    for (let i = 0; i < 160; i++) {                                                                    // distant tree line hides the horizon
+    for (let i = 0; i < 45; i++) add(2 + r() * 10, -77 + r() * 18, 8 + r() * 6);
+    for (let i = 0; i < 90; i++) add(-110 + r() * 105, -160 + r() * 200, 8 + r() * 8);                 // west: trees between the context blocks                       // behind the building
+    for (let i = 0; i < 260; i++) {                                                                    // distant tree line hides the horizon
       const a = r() * Math.PI * 2, d = 170 + r() * 120;
       out.push({ x: 22 + Math.cos(a) * d, z: -42 + Math.sin(a) * d, h: 12 + r() * 10, r: 5 + r() * 4 });
     }
-    for (let z = -150; z < 60; z += 1.6 + r()) if (r() < 0.6) out.push({ x: fp2 + 1 + r() * 3, z, h: 0, r: 0.8 + r() * 0.6, bush: true });
+    for (let z = -150; z < 60; z += 1.6 + r()) if (r() < 0.6 && !nearEye(fp2 + 2, z)) out.push({ x: fp2 + 1 + r() * 3, z, h: 0, r: 0.8 + r() * 0.6, bush: true });
+    for (let z = -150; z < 60; z += 1.8 + r()) if (r() < 0.5 && Math.hypot(fp0 + 2.5 - wallX, z - wallZ) > 10 && !nearEye(fp0 + 2.5, z)) out.push({ x: fp0 + 2.5, z, h: 0, r: 0.6 + r() * 0.5, bush: true });   // footpath planting
     return out;
   }, [fp0, fp2, rd0, rd1, cz0, cz1, cr1, gnd.z0, gnd.z1, cfg.camera.master, wallX, wallZ]);
 
@@ -303,6 +346,7 @@ export function Surroundings({ cfg }: { cfg: BuildingConfig }) {
       {slab(rd1, rd1 + 0.15, zA, zB, yRoad, yTop + 0.02, <meshStandardMaterial color="#b9b6ae" roughness={0.8} />, 'kE')}
       <Vegetation trees={trees} leaves={T.leaves} />
       <Neighbour screen={T.screen} />
+      <ContextBlocks />
     </group>
   );
 }

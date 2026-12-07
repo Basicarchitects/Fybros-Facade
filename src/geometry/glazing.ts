@@ -84,6 +84,13 @@ export function buildGlazing(cfg: BuildingConfig, m: Materials): THREE.Group {
     return group(`Glazing_L${k + 1}`, [glass, spandrel, walls, frame]);
   });
 
+  // transom (opaque spandrel) on the glass line over each upper slab edge: from the glass head below to the
+  // glass sill above (terrace: to the slab top). L1 slab protrudes and stays exposed. user 2026-12-07 (section)
+  const tr = f.glazing.slice(0, -1).map(([, y1], k) => [y1 + 0.027, f.glazing[k + 1][0] - 0.027] as const);
+  const last = f.glazing[f.glazing.length - 1][1], tTop = f.slabs[f.slabs.length - 1][1];
+  if (tTop > last + 0.03) tr.push([last + 0.027, tTop] as const);
+  const transomPanels = mesh('Glazing_Transoms', mergeGeometries(tr.map(([a, b]) => ring(f.glassLine, depth, a, b)).map((g) => (g.index ? g.toNonIndexed() : g)))!, m.mullion);
+
   // ground-floor lobby: glass on four sides of the frame between z0..z1
   // lobby glass top clipped to the L1 slab underside (source glass runs 51 mm into the slab)
   const fr = cfg.ground.frame;
@@ -97,5 +104,5 @@ export function buildGlazing(cfg: BuildingConfig, m: Materials): THREE.Group {
   const lobby = mesh('Glass_Lobby', mb.build(), m.glass);
   lobby.castShadow = false;
 
-  return group('Glazing', [...floors, lobby]);
+  return group('Glazing', [...floors, transomPanels, lobby]);
 }
