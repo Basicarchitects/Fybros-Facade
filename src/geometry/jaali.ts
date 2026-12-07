@@ -1,0 +1,164 @@
+import type { Vec2 } from '../model/config';
+
+/**
+ * GRC jaali patterns, tiled per panel in unrolled (u, y) space.
+ *  petal      – flower-of-life: lens petals on every edge of a triangular lattice (6-petal flowers)
+ *  quatrefoil – lens petals on every edge of a square lattice (4-petal flowers)
+ *  star       – the negative of the flower-of-life: curved-triangle openings between the petals
+ *  octagram   – Islamic 8-point star on a square lattice
+ *  hex        – hexagon honeycomb
+ *  rosette    – 6 teardrop petals round a round centre, one flower per node
+ * R = lattice pitch (m), t = GRC rib width between openings (m).
+ */
+export type JaaliPattern = 'petal' | 'quatrefoil' | 'star' | 'octagram' | 'hex' | 'rosette';
+const SQUARE = (p: JaaliPattern) => p === 'quatrefoil' || p === 'octagram';
+const MOTIF = (p: JaaliPattern) => p === 'octagram' || p === 'hex' || p === 'rosette';
+
+const S3 = Math.sqrt(3);
+
+interface Lattice { a1: Vec2; a2: Vec2; edges: Vec2[]; c: number; rho0: number; cell: number }
+function lattice(p: JaaliPattern, R: number): Lattice {
+  if (SQUARE(p)) return { a1: [R, 0], a2: [0, R], edges: [[R, 0], [0, R]], c: R / 2, rho0: R / Math.SQRT2, cell: R * R };
+  const a1: Vec2 = [0, R], a2: Vec2 = [(R * S3) / 2, R / 2];
+  return { a1, a2, edges: [a1, a2, [a2[0] - a1[0], a2[1] - a1[1]]], c: (R * S3) / 2, rho0: R, cell: (S3 / 2) * R * R };
+}
+
+function lensArea(rho: number, c: number): number {
+  if (rho <= c) return 0;
+  return 2 * (rho * rho * Math.acos(c / rho) - c * Math.sqrt(rho * rho - c * c));
+}
+
+/** lens along edge e from point P (clockwise loop) */
+function lens(P: Vec2, e: Vec2, c: number, rho: number, n: number): Vec2[] | null {
+  if (rho <= c + 1e-4) return null;
+  const L = Math.hypot(e[0], e[1]), dx = e[0] / L, dy = e[1] / L, nx = -dy, ny = dx;
+  const mx = P[0] + e[0] / 2, my = P[1] + e[1] / 2;
+  const f0 = Math.asin(Math.sqrt(rho * rho - c * c) / rho);
+  const pts: Vec2[] = [];
+  for (let i = 0; i <= n; i++) {                       // +n side, tip → tip
+    const f = -f0 + (2 * f0 * i) / n, s = rho * Math.sin(f), w = rho * Math.cos(f) - c;
+    pts.push([mx + dx * s + nx * w, my + dy * s + ny * w]);
+  }
+  for (let i = n - 1; i >= 1; i--) {                   // −n side, back
+    const f = -f0 + (2 * f0 * i) / n, s = rho * Math.sin(f), w = rho * Math.cos(f) - c;
+    pts.push([mx + dx * s - nx * w, my + dy * s - ny * w]);
+  }
+  return pts;
+}
+
+/** curved triangle ABC: outside the three discs (radius rho) centred on the reflected apexes; ray-marched from the centroid */
+function star(A: Vec2, B: Vec2, C: Vec2, rho: number, n: number): Vec2[] | null {
+  const g: Vec2 = [(A[0] + B[0] + C[0]) / 3, (A[1] + B[1] + C[1]) / 3];
+  const D: Vec2[] = [[A[0] + B[0] - C[0], A[1] + B[1] - C[1]], [B[0] + C[0] - A[0], B[1] + C[1] - A[1]], [C[0] + A[0] - B[0], C[1] + A[1] - B[1]]];
+  const pts: Vec2[] = [];
+  for (let i = 0; i < n; i++) {
+    const th = -(2 * Math.PI * i) / n + Math.PI / 2, ux = Math.cos(th), uy = Math.sin(th);
+    let r = Infinity;
+    for (const d of D) {                                 // first hit of |g + r u − d| = rho
+      const ox = g[0] - d[0], oy = g[1] - d[1], b = ox * ux + oy * uy, cc = ox * ox + oy * oy - rho * rho, disc = b * b - cc;
+      if (disc < 0) continue;
+      const r0 = -b - Math.sqrt(disc);
+      if (r0 > 0) r = Math.min(r, r0);
+    }
+    if (!isFinite(r) || r < 0.004) return null;
+    pts.push([g[0] + r * ux, g[1] + r * uy]);
+  }
+  return pts;
+}
+
+/** openings around one lattice node (node at the origin), clockwise loops */
+function motif(p: JaaliPattern, R: number, t: number, segs: number): Vec2[][] {
+  const out: Vec2[][] = [];
+  if (p === 'octagram') {                              // two squares overlaid; axial tips stop t short of the neighbours'
+    const ro = R / 2 - t / 2, ri = ro * Math.cos(Math.PI / 4) / Math.cos(Math.PI / 8), l: Vec2[] = [];
+    for (let i = 0; i < 16; i++) { const a = -(i * Math.PI) / 8, r = i % 2 ? ri : ro; l.push([r * Math.cos(a), r * Math.sin(a)]); }
+    out.push(l);
+  } else if (p === 'hex') {                            // flat faces to the 6 neighbours, rib t
+    const rc = (R - t) / S3, l: Vec2[] = [];
+    for (let i = 0; i < 6; i++) { const a = -(i * Math.PI) / 3; l.push([rc * Math.cos(a), rc * Math.sin(a)]); }
+    out.push(l);
+  } else if (p === 'rosette') {                        // round centre + 6 teardrops pointing to the neighbours
+    const rc = 0.2 * R, r1 = rc + t, r2 = R / 2 - t / 2, L = r2 - r1, W = Math.min(0.75 * L, ((r1 + r2) / 2) * Math.tan(Math.PI / 6) * 2 - t);
+    if (rc > 0.004) { const c: Vec2[] = []; for (let i = 0; i < segs * 3; i++) { const a = -(2 * Math.PI * i) / (segs * 3); c.push([rc * Math.cos(a), rc * Math.sin(a)]); } out.push(c); }
+    if (L > 0.01 && W > 0.004) for (let k = 0; k < 6; k++) {
+      const th = Math.PI / 2 + (k * Math.PI) / 3, dx = Math.cos(th), dy = Math.sin(th), nx = -dy, ny = dx, l: Vec2[] = [];
+      const half = (s: number) => (W / 2) * Math.sin(Math.PI * s) * (0.55 + 0.45 * s) * 1.25;      // fuller towards the tip side
+      const n = segs * 2;
+      for (let i = 0; i <= n; i++) { const s = i / n, r = r1 + s * L, w = half(s); l.push([dx * r - nx * w, dy * r - ny * w]); }
+      for (let i = n - 1; i >= 1; i--) { const s = i / n, r = r1 + s * L, w = half(s); l.push([dx * r + nx * w, dy * r + ny * w]); }
+      out.push(l);
+    }
+  }
+  return out;
+}
+
+function polyArea(p: Vec2[]): number {
+  let s = 0;
+  for (let i = 0; i < p.length; i++) { const [a, b] = p[i], [c, d] = p[(i + 1) % p.length]; s += a * d - c * b; }
+  return Math.abs(s) / 2;
+}
+
+/** open fraction of an infinite field (0..1) */
+export function jaaliOpenness(p: JaaliPattern, R: number, t: number): number {
+  const L = lattice(p, R);
+  if (MOTIF(p)) return motif(p, R, t, 12).reduce((s, l) => s + polyArea(l), 0) / L.cell;
+  if (p === 'star') {
+    const s = star([0, 0], L.a2, L.a1, R + t / 2, 48);
+    return s ? polyArea(s) / (L.cell / 2) : 0;
+  }
+  return (L.edges.length * lensArea(L.rho0 - t / 2, L.c)) / L.cell;
+}
+
+/** pitch that gives the target open fraction (clamped to [rMin, rMax]) */
+export function solveJaaliPitch(p: JaaliPattern, target: number, t: number, rMin: number, rMax: number): number {
+  if (jaaliOpenness(p, rMax, t) <= target) return rMax;
+  let lo = rMin, hi = rMax;
+  for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (jaaliOpenness(p, m, t) < target) lo = m; else hi = m; }
+  return hi;
+}
+
+/** all openings whose lattice cell overlaps the box, lattice centred on the box centre */
+export function jaaliTile(p: JaaliPattern, R: number, t: number, u0: number, u1: number, y0: number, y1: number, segs = 8): { loop: Vec2[]; u: number; y: number }[] {
+  const L = lattice(p, R), cu = (u0 + u1) / 2, cy = (y0 + y1) / 2;
+  const span = Math.hypot(u1 - u0, y1 - y0) / 2 + R, N = Math.ceil(span / (R * (SQUARE(p) ? 1 : S3 / 2))) + 1;
+  const out: { loop: Vec2[]; u: number; y: number }[] = [];
+  const add = (l: Vec2[] | null) => {
+    if (!l) return;
+    let uu = 0, yy = 0;
+    for (const [a, b] of l) { uu += a; yy += b; }
+    out.push({ loop: l, u: uu / l.length, y: yy / l.length });
+  };
+  for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) {
+    const P: Vec2 = [cu + i * L.a1[0] + j * L.a2[0], cy + i * L.a1[1] + j * L.a2[1]];
+    if (P[0] < u0 - R || P[0] > u1 + R || P[1] < y0 - R || P[1] > y1 + R) continue;
+    if (MOTIF(p)) for (const l of motif(p, R, t, segs)) add(l.map(([x, y]) => [P[0] + x, P[1] + y] as Vec2));
+    else if (p === 'star') {
+      const A2: Vec2 = [P[0] + L.a2[0], P[1] + L.a2[1]], A1: Vec2 = [P[0] + L.a1[0], P[1] + L.a1[1]], A3: Vec2 = [A2[0] - L.a1[0], A2[1] - L.a1[1]];
+      add(star(P, A2, A1, R + t / 2, segs * 4));
+      add(star(P, A3, A2, R + t / 2, segs * 4));
+    } else for (const e of L.edges) add(lens(P, e, L.c, L.rho0 - t / 2, segs));
+  }
+  return out;
+}
+
+/** Sutherland–Hodgman clip of a loop to an axis-aligned box (the jaali runs into the panel frame, as cast) */
+export function clipToBox(loop: Vec2[], u0: number, u1: number, y0: number, y1: number): Vec2[] {
+  let pts = loop;
+  const edges: [(p: Vec2) => boolean, (a: Vec2, b: Vec2) => Vec2][] = [
+    [(p) => p[0] >= u0, (a, b) => { const k = (u0 - a[0]) / (b[0] - a[0]); return [u0, a[1] + k * (b[1] - a[1])]; }],
+    [(p) => p[0] <= u1, (a, b) => { const k = (u1 - a[0]) / (b[0] - a[0]); return [u1, a[1] + k * (b[1] - a[1])]; }],
+    [(p) => p[1] >= y0, (a, b) => { const k = (y0 - a[1]) / (b[1] - a[1]); return [a[0] + k * (b[0] - a[0]), y0]; }],
+    [(p) => p[1] <= y1, (a, b) => { const k = (y1 - a[1]) / (b[1] - a[1]); return [a[0] + k * (b[0] - a[0]), y1]; }],
+  ];
+  for (const [inside, cut] of edges) {
+    const out: Vec2[] = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length], ia = inside(a), ib = inside(b);
+      if (ia) out.push(a);
+      if (ia !== ib) out.push(cut(a, b));
+    }
+    pts = out;
+    if (pts.length < 3) return [];
+  }
+  return pts;
+}

@@ -1,5 +1,6 @@
 import type { ApertureField, ApertureShape, BuildingConfig, Facade, HoleType, PerFacade, Vec2 } from '../model/config';
 import { evalPerimeter } from './perimeter';
+import { clipToBox, jaaliOpenness, jaaliTile, solveJaaliPitch } from './jaali';
 import { distToLoop, pointInPoly, type PanelPiece, type SkinLayout } from './skin';
 
 export interface Hole { piece: PanelPiece; u: number; y: number; d: number; violation: boolean; x: number; z: number; /** d relative to its cell (halftone tone) */ tone: number }
@@ -322,7 +323,82 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
   };
 
   const dFac: PerFacade<number> = { ...a.facadeD };
-  if (perFace) {
+  const J = a.jaali?.enabled ? a.jaali : null;
+  /** GRC jaali: one lattice per panel (centred, inside a solid border), pitch per facade */
+  const placeJaali = (pitch: PerFacade<number>, scale: PerFacade<number>, rib: PerFacade<number>) => {
+    holes = []; area = {};
+    for (const piece of layout.pieces) {
+      piece.holes = [];
+      const face = piece.column.face, col = piece.column;
+      area[face] ??= [0, 0];
+      area[face][0] += polyArea(piece.outline);
+      if (!s.showHoles) continue;
+      const F = FACADE_OF[face] ?? 'N', [y0, y1] = layout.rows[piece.row], R = pitch[F], k = scale[F];
+      for (const o of jaaliTile(J!.pattern, R, rib[F], col.u0, col.u1, y0, y1)) {
+        if (k < 0.999) o.loop = o.loop.map(([u, y]) => [o.u + (u - o.u) * k, o.y + (y - o.y) * k] as Vec2);   // opening size, same pattern
+        // keep openings fully inside the piece with the border all round (box test first, then the outline)
+        const b = J!.border;
+        let cl = clipToBox(o.loop, col.u0 + b, col.u1 - b, y0 + b, y1 - b);   // runs into the frame, as cast
+        if (!cl.length) continue;
+        if (piece.trimmed) {
+          // trimmed (curved-edge) piece: keep the frame along the cut too. Points clipped onto the box sit exactly b from
+          // the straight sides, so test with a small tolerance; an opening that crosses the cut shrinks about its centre to fit.
+          const fits = (l: Vec2[]) => l.every(([u, y]) => pointInPoly(u, y, piece.outline) && distToLoop(u, y, piece.outline) >= b - 2e-3);
+          let cu = 0, cy = 0;
+          for (const [u, y] of cl) { cu += u; cy += y; }
+          cu /= cl.length; cy /= cl.length;
+          let ok: Vec2[] | null = fits(cl) ? cl : null;
+          for (const k of [0.8, 0.6, 0.45]) {
+            if (ok) break;
+            const sl = cl.map(([u, y]) => [cu + (u - cu) * k, cy + (y - cy) * k] as Vec2);
+            if (fits(sl)) ok = sl;
+          }
+          if (!ok) continue;
+          cl = ok;
+        }
+        let sa = 0;
+        for (let i = 0; i < cl.length; i++) { const [p0, p1] = cl[i], [q0, q1] = cl[(i + 1) % cl.length]; sa += p0 * q1 - q0 * p1; }
+        if (Math.abs(sa) / 2 < 0.5 * J!.rib * J!.rib) continue;                 // no tiny clipped corners
+        const loop = sa > 0 ? cl.slice().reverse() : cl;                      // clockwise, like the hole grid
+        piece.holes.push(loop);
+        const pp = at(o.u, o.y, col.seg);
+        holes.push({ piece, u: o.u, y: o.y, d: R, violation: false, x: pp.x, z: pp.z, tone: R });
+        area[face][1] += Math.abs(sa) / 2;
+      }
+    }
+  };
+  if (J) {
+    // solve the pitch for each facade's openness, then correct once for the borders / trimmed edges
+    const target = (f: Facade, k = 1) => Math.min(0.95, (a.targetOpenness[f] / 100) * k);
+    const pitch = {} as PerFacade<number>;
+    // pattern size per facade (fixed or solved); the opening % is met with one knob q per facade:
+    // q ≤ 1 scales each opening about its centre (rib = J.rib), q in 1..2 thins the rib from J.rib to 15 mm (openings at full size)
+    const want = (f: Facade) => Math.min(0.95, (J.open?.[f] ?? a.targetOpenness[f]) / 100);
+    const tMin = Math.min(0.015, J.rib);
+    const ribOf = (q: number) => (q <= 1 ? J.rib : J.rib - (Math.min(q, 2) - 1) * (J.rib - tMin));
+    const field = (f: Facade, q: number) => jaaliOpenness(J.pattern, pitch[f], ribOf(q)) * Math.min(1, q) ** 2;
+    const solveQ = (f: Facade, goal: number) => { let lo = 0.05, hi = 2; if (field(f, hi) <= goal) return hi; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (field(f, m) < goal) lo = m; else hi = m; } return hi; };
+    const q = {} as PerFacade<number>, loss = {} as PerFacade<number>;     // loss: built / field openness (frames, trimmed edges)
+    for (const f of FACADES) {
+      pitch[f] = Math.min(J.pitchMax, J.pitch?.[f] ?? solveJaaliPitch(J.pattern, target(f), J.rib, J.pitchMin, J.pitchMax));
+      loss[f] = 0.75; q[f] = solveQ(f, want(f) / loss[f]);
+    }
+    for (let pass = 0; pass < 3; pass++) {
+      const scale = {} as PerFacade<number>, rib = {} as PerFacade<number>;
+      for (const f of FACADES) { scale[f] = Math.min(1, q[f]); rib[f] = ribOf(q[f]); }
+      placeJaali(pitch, scale, rib);
+      if (pass === 2) break;
+      const sums = facadeSums();
+      let again = false;
+      for (const f of FACADES) {
+        const [pa, ha] = sums[f], now = pa > 0 ? ha / pa : 0;
+        if (now > 0 && Math.abs(now - want(f)) > 0.005 && !(q[f] >= 2 && now < want(f))) {
+          loss[f] = now / field(f, q[f]); q[f] = solveQ(f, want(f) / loss[f]); again = true;
+        }
+      }
+      if (!again) break;
+    }
+  } else if (perFace) {
     const step = Math.max(0.001, a.dRound || 0.001);
     const fit = (f: Facade, d: number) => Math.max(step, Math.min(d, Math.floor(capOf[f] / step + 1e-9) * step));
     for (const f of FACADES) dFac[f] = fit(f, dFac[f]);

@@ -26,6 +26,7 @@ type Get = (k: string) => unknown;
 const graded = (get: Get) => get('Apertures.graded') === true;
 const GRADED = { render: graded };
 const HUMAN = (get: Get) => get('View.view') === 'human';
+const JAALI = { render: (get: Get) => get('Jaali.jaaliOn') === true };
 const FIELD = { render: (get: Get) => graded(get) && get('Apertures.sizing') === 'field' };
 const PERFACE = { render: (get: Get) => graded(get) && get('Apertures.sizing') === 'perFace' };
 const AUTO = { render: (get: Get) => PERFACE.render(get) && get('Apertures.autoSize') === true };
@@ -37,6 +38,18 @@ export const params: Param[] = [
   P('Skin', 'circleSegments', 'skin.circleSegments', { min: 8, max: 48, step: 4, label: 'circle segs (LOD)' }),
   M('Skin', 'thickness', 'skin.thickness', { min: 0, max: 0.1, step: 0.005 }),
   P('Apertures', 'graded', 'skin.apertures.graded', { label: 'parametric (off = measured)' }),
+  P('Jaali', 'jaaliOn', 'skin.apertures.jaali.enabled', { label: 'GRC jaali' }),
+  P('Jaali', 'jPattern', 'skin.apertures.jaali.pattern', { ...JAALI, options: { 'Flower petals (6)': 'petal', 'Quatrefoil (4)': 'quatrefoil', 'Curved stars': 'star', '8-point star': 'octagram', 'Hexagon honeycomb': 'hex', 'Rosette (6 teardrops)': 'rosette' }, label: 'pattern' }),
+  P('Jaali', 'joN', 'skin.apertures.jaali.open.N', { ...JAALI, min: 2, max: 50, step: 1, label: 'opening North %' }),
+  P('Jaali', 'joS', 'skin.apertures.jaali.open.S', { ...JAALI, min: 2, max: 50, step: 1, label: 'opening South %' }),
+  P('Jaali', 'joE', 'skin.apertures.jaali.open.E', { ...JAALI, min: 2, max: 50, step: 1, label: 'opening East %' }),
+  P('Jaali', 'joW', 'skin.apertures.jaali.open.W', { ...JAALI, min: 2, max: 50, step: 1, label: 'opening West %' }),
+  M('Jaali', 'jN', 'skin.apertures.jaali.pitch.N', { ...JAALI, min: 0.15, max: 0.6, step: 0.01, label: 'pattern size N' }),
+  M('Jaali', 'jS', 'skin.apertures.jaali.pitch.S', { ...JAALI, min: 0.15, max: 0.6, step: 0.01, label: 'pattern size S' }),
+  M('Jaali', 'jE', 'skin.apertures.jaali.pitch.E', { ...JAALI, min: 0.15, max: 0.6, step: 0.01, label: 'pattern size E' }),
+  M('Jaali', 'jW', 'skin.apertures.jaali.pitch.W', { ...JAALI, min: 0.15, max: 0.6, step: 0.01, label: 'pattern size W' }),
+  M('Jaali', 'jRib', 'skin.apertures.jaali.rib', { ...JAALI, min: 0.02, max: 0.1, step: 0.005, label: 'min rib' }),
+  M('Jaali', 'jBorder', 'skin.apertures.jaali.border', { ...JAALI, min: 0, max: 0.2, step: 0.005, label: 'panel frame' }),
   P('Apertures', 'sizing', 'skin.apertures.sizing', { ...GRADED, options: { 'One size per facade (buildable)': 'perFace', 'Graded within facade (concept)': 'field' }, label: 'aperture sizing' }),
   P('Apertures', 'autoSize', 'skin.apertures.autoSize', { ...PERFACE,  label: 'size from required %' }),
   P('Apertures', 'reqN', 'skin.apertures.targetOpenness.N', { ...PERFACE,  min: 0, max: 60, step: 0.5, label: 'required % North' }),
@@ -145,6 +158,7 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
       skin: state.layers.skin, canopy: state.layers.canopy, signage: state.layers.signage,
     }, { collapsed: true }),
     Skin: folder(folders.Skin as never, { collapsed: true }),
+    Jaali: folder(folders.Jaali as never),
     Apertures: folder(folders.Apertures as never),
     Curves: folder(folders.Curves as never),
     Canopy: folder(folders.Canopy as never),
@@ -262,6 +276,12 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
       editable: false,
     },
   }, [built]);
+  // jaali: open % per facade, live under the sliders
+  const jOn = resolveConfig(state.preset, state.overrides as never).skin.apertures.jaali?.enabled;
+  // leva keeps a row's first value, so push the built openness in after every rebuild
+  const jText = jOn ? (['N', 'S', 'E', 'W'] as const).map((f) => `${f} ${a.facades[f].openness}%`).join(' · ') : 'jaali off';
+  const [, setJ] = useControls('Jaali', () => ({ 'open %': { value: jText, editable: false } }));
+  useEffect(() => { setJ({ 'open %': jText }); }, [jText, setJ]);
   return set as unknown as (v: Record<string, unknown>) => void;
 }
 

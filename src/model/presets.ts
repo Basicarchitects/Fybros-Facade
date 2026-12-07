@@ -11,16 +11,41 @@ export function deepMerge<T>(base: T, patch: unknown): T {
   return out as T;
 }
 
-export type PresetId = 'baseline' | 'gradedNW' | 'curvesArch' | 'curvesSwoop' | 'curvesWave' | 'waveTri' | 'waveHex' | 'waveDiamond' | 'waveRectIrr' | 'waveSlots' | 'waveSplit' | 'anjali' | 'anjali2' | 'anjali3' | AnjCanopy;
+export type PresetId = 'jaaliPetal' | 'jaaliQuatrefoil' | 'jaaliStar' | 'jaaliOctagram' | 'jaaliHex' | 'jaaliRosette' | 'baseline' | 'gradedNW' | 'curvesArch' | 'curvesSwoop' | 'curvesWave' | 'waveTri' | 'waveHex' | 'waveDiamond' | 'waveRectIrr' | 'waveSlots' | 'waveSplit' | 'anjali' | 'anjali2' | 'anjali3' | AnjCanopy;
 type AnjCanopy = `anjali2_${'grid' | 'cascade' | 'gradient' | 'hex'}_fillet` | `anjali2_wave_${'ripple' | 'swell'}` | 'anjali2_glass';
 
 /** Anjali options: panel row joints centred on the slab mid-lines (7.221 / 11.021 / 14.821 / 18.546), top joint + skin top unchanged */
 const SLAB_ROWS = [3.6733, 3.7486, 3.7486, 3.6736, 3.6736, 1.2993];   // row 5 = row 4 (same holes), the remainder to the skin top as a top band
 
 /** baseline = the measured replica with F3–F5 switched off. Later phases add presets here. */
+/** option 1: the L4 cutout runs one more back-face column, over the stair (user 2026-12-07: no panel left above the stair top) */
+const OPT1_U1 = 41.251;
+
+/** GRC jaali options: the project's GRC panels (Fillet option 1 form) with a lattice jaali; the pitch per facade comes from its
+ *  openness target (N 49 % → big openings, S/E/W ~16 % → small, dense openings). user 2026-12-07 */
+const JAALI_PITCH = { petal: { N: 0.5, S: 0.3, E: 0.28, W: 0.28 }, quatrefoil: { N: 0.5, S: 0.21, E: 0.2, W: 0.2 }, star: { N: 0.6, S: 0.45, E: 0.4, W: 0.4 },
+  octagram: { N: 0.55, S: 0.3, E: 0.3, W: 0.3 }, hex: { N: 0.45, S: 0.25, E: 0.25, W: 0.25 }, rosette: { N: 0.55, S: 0.35, E: 0.32, W: 0.32 } };   // m: pattern size; opening % per facade is set separately (jaali.open). user 2026-12-07
+function jaali(pattern: keyof typeof JAALI_PITCH, white = false) {
+  return {
+    skin: {
+      rowHeights: SLAB_ROWS, fillet: { enabled: true, openingU1: OPT1_U1 },
+      apertures: { graded: true, autoSize: false, jaali: { enabled: true, pattern, rib: 0.04, border: 0.075, pitch: JAALI_PITCH[pattern] } },
+    },
+    // canopy down from +6.0 m (skin lintel) to flush with the L1 slab: top 3.496 / soffit 3.346 = 2.85 m clear over stilt FFL. user 2026-12-07
+    canopy: { y0: 3.346, y1: 3.496 },
+    ...(white ? { materials: { skin: { name: 'Skin_GRC_Sandstone', color: '#cdbb9a' } } } : {}),   // D–F sandstone-beige exposed-aggregate GRC; A–C the project's orange (user 2026-12-07)
+  };
+}
+
 export const presets: Record<PresetId, { label: string; patch: unknown }> = {
+  jaaliPetal: { label: 'GRC jaali A · flower petals (6-petal), large on N, dense on E/W', patch: jaali('petal') },
+  jaaliQuatrefoil: { label: 'GRC jaali B · quatrefoil (4-petal), large on N, dense on E/W', patch: jaali('quatrefoil') },
+  jaaliStar: { label: 'GRC jaali C · curved stars (petal negative), large on N, dense on E/W', patch: jaali('star') },
+  jaaliOctagram: { label: 'GRC jaali D · sandstone GRC · 8-point star, large on N, dense on E/W', patch: jaali('octagram', true) },
+  jaaliHex: { label: 'GRC jaali E · sandstone GRC · hexagon honeycomb, large on N, dense on E/W', patch: jaali('hex', true) },
+  jaaliRosette: { label: 'GRC jaali F · sandstone GRC · rosette (6 teardrops round a centre), large on N, dense on E/W', patch: jaali('rosette', true) },
   baseline: { label: 'Baseline (measured replica)', patch: {} },
-  anjali: { label: 'Fillet option 1 · filleted corners, one aperture size per facade', patch: { skin: { rowHeights: SLAB_ROWS, fillet: { enabled: true }, apertures: { graded: true, autoSize: false, facadeD: { N: 1.0, S: 0.9, E: 0.55, W: 0.575 } } } } },
+  anjali: { label: 'Fillet option 1 · filleted corners, one aperture size per facade', patch: { skin: { rowHeights: SLAB_ROWS, fillet: { enabled: true, openingU1: OPT1_U1 }, apertures: { graded: true, autoSize: false, facadeD: { N: 1.0, S: 0.9, E: 0.55, W: 0.575 } } } } },
   anjali2: { label: 'Fillet option 2 · + curved panel edges at the stair', patch: { skin: { rowHeights: SLAB_ROWS, fillet: { enabled: true }, apertures: { graded: true, autoSize: false, facadeD: { N: 1.0, S: 0.9, E: 0.55, W: 0.575 } } }, stair: { skinCutTop: 18.256, cutFillet: { top: 1.2, bottom: 1.2 }, cutExtend: 2 } } },
   // option 3: panel row joints centred on the slab mid-lines (7.221 / 11.021 / 14.821 / 18.546), top joint and skin top unchanged
   anjali3: { label: 'Fillet option 3 · L4 cutout ends: rounded nose in half a panel · glass canopy on steel rods', patch: { skin: { rowHeights: SLAB_ROWS, fillet: { enabled: true, openingEnd: 'halfNose' }, apertures: { graded: true, autoSize: false, facadeD: { N: 1.0, S: 0.9, E: 0.55, W: 0.575 } } }, stair: { skinCutTop: 18.256, cutFillet: { top: 1.2, bottom: 1.2 }, cutExtend: 2 }, canopyBlend: { enabled: false }, canopy: { glass: true } } },
@@ -56,7 +81,7 @@ function anjaliCanopies() {
   const f = { rowHeights: SLAB_ROWS, fillet: { enabled: true }, apertures: { graded: true, autoSize: false, facadeD: { N: 1.0, S: 0.9, E: 0.55, W: 0.575 } } };
   const out = {} as Record<AnjCanopy, { label: string; patch: unknown }>;
   for (const opt of ['anjali2'] as ('anjali' | 'anjali2')[]) {
-    const base = opt === 'anjali' ? { skin: f } : { skin: f, stair: { skinCutTop: 18.256, cutFillet: { top: 1.2, bottom: 1.2 }, cutExtend: 2 } };
+    const base = opt === 'anjali' ? { skin: { ...f, fillet: { enabled: true, openingU1: OPT1_U1 } } } : { skin: f, stair: { skinCutTop: 18.256, cutFillet: { top: 1.2, bottom: 1.2 }, cutExtend: 2 } };
     for (const [m, [mt, mc]] of Object.entries(modes)) for (const [k, [ft, fc]] of Object.entries(forms))
       out[`${opt}_${m}_${k}` as AnjCanopy] = {
         label: `Fillet option ${opt === 'anjali' ? 1 : 2} · canopy ${ft} · ${mt}`,

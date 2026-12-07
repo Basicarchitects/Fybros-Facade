@@ -8,6 +8,7 @@ VIEWS = {   # name: (position, target, fov)
     'corner': ([72.15, 19.117, 0.737], [41.755, 14.923, -24.926], 27.01),   # = master camera
     'side':   ([82.0, 14.0, -42.5], [22.5, 12.0, -42.5], 34.0),            # north face
     'back':   ([32.0, 15.0, -112.0], [22.5, 12.0, -43.0], 32.0),           # west (back) face
+    'detail': ([38.0, 9.0, -36.0], [27.0, 9.0, -40.0], 40.0),             # close-up of the north panels (jaali)
 }
 out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
 presets = sys.argv[2:]

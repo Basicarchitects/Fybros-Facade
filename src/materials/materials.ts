@@ -50,7 +50,8 @@ function make(spec: MaterialSpec, style: StyleId, key: MaterialKey): THREE.Mater
     // realistic context: corten boundary walls and a paved forecourt (as in the client render)
     if (key === 'wall') { common.color = new THREE.Color('#7e3f22'); spec = { ...spec, roughness: 0.85, metalness: 0.25 }; }
     if (key === 'ground') common.color = new THREE.Color('#a39f97');
-    if (key === 'skin') { common.color = new THREE.Color('#b35a2c'); spec = { ...spec, roughness: 0.9, metalness: 0 }; }          // GRC: same colour, matte mineral finish
+    if (key === 'skin') { if (spec.color.toLowerCase() === '#ffa16f') common.color = new THREE.Color('#b35a2c');   // orange GRC as rendered; other colours (white GRC) kept
+      spec = { ...spec, roughness: 0.9, metalness: 0 }; }          // GRC: same colour, matte mineral finish
     if (key === 'glass') { common.color = new THREE.Color('#4f5a63'); spec = { ...spec, roughness: 0.03, metalness: 0.25 }; }   // dark reflective
     m = new THREE.MeshPhysicalMaterial({
       ...common,

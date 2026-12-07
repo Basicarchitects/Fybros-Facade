@@ -98,6 +98,16 @@ export interface ApertureField {
   radialRadius: number;
   maxNeighbourDelta: number;  // acceptance: max relative Δd between neighbouring holes
   shape?: ApertureShape;      // undefined = circle (measured replica)
+  /** GRC jaali: a lattice pattern tiled over every panel instead of the hole grid; pitch per facade from its openness target */
+  jaali?: {
+    enabled: boolean;
+    pattern: 'petal' | 'quatrefoil' | 'star' | 'octagram' | 'hex' | 'rosette';
+    rib: number;              // m: GRC rib between openings
+    border: number;           // m: solid frame round each panel
+    pitch?: Partial<PerFacade<number>>;   // m: pattern size (lattice pitch) per facade (else solved from targetOpenness)
+    open?: Partial<PerFacade<number>>;    // %: opening per facade; each opening is scaled about its centre to hit it (rib = minimum rib)
+    pitchMin: number; pitchMax: number;   // m: solver limits
+  };
 }
 
 export type CurveShape = 'softArch' | 'swoop' | 'wave';
@@ -360,6 +370,7 @@ export const baselineConfig: BuildingConfig = {
       radialRadius: 30,
       maxNeighbourDelta: 0.08,
       shape: "circle",                // A: aperture outline (F4 wave options: triangle / hexagon / diamond)
+      jaali: { enabled: false, pattern: "petal", rib: 0.04, border: 0.075, pitch: { N: 0.5, S: 0.3, E: 0.28, W: 0.28 }, open: { N: 45, S: 35, E: 30, W: 27 }, pitchMin: 0.12, pitchMax: 0.6 },   // GRC jaali options (user 2026-12-07)
     },
     // Zone B, measured from trimmed panel extents. Lines run at slope 1.027 (≈45.8°).
     // D = "Fybros architecture drawing.pdf" A-201 north / A-203 east elevations (1:100), 45° cuts; heights off the L01 band (FFL +3600 = 3.496)
@@ -427,7 +438,7 @@ export const baselineConfig: BuildingConfig = {
 
   // ref "for canopy and facade ref.pdf" (section, 1:75): canopy top +5994 / soffit +5844 (150), 2850 out from the glass line → model y = FFL − 0.104
   // A-201: canopy centred at z −44.910 (drawn 6644 long; kept 7740), top flush under the skin lintel
-  canopy: { x0: 27.176, x1: 30.026, z0: -48.780, z1: -41.040, y0: 5.812, y1: 5.962 }, // user 2026-12-03: 7740 long (z, same centre) × 2250 wide (x, same building edge); was M 9125 × 3000
+  canopy: { x0: 27.176, x1: 30.026, z0: -48.780, z1: -41.040, y0: 5.812, y1: 5.962, glass: true }, // user 2026-12-07: glass in every option unless it blends with the facade; // user 2026-12-03: 7740 long (z, same centre) × 2250 wide (x, same building edge); was M 9125 × 3000
 
   canopyBlend: {
     enabled: false,
