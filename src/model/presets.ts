@@ -26,6 +26,8 @@ const OPT1_U1 = 41.251;
 const JAALI_PITCH = { petal: { N: 0.5, S: 0.3, E: 0.28, W: 0.28 }, quatrefoil: { N: 0.5, S: 0.21, E: 0.2, W: 0.2 }, star: { N: 0.6, S: 0.45, E: 0.4, W: 0.4 },
   octagram: { N: 0.55, S: 0.3, E: 0.3, W: 0.3 },
   circle: { N: 0.4, S: 0.26, E: 0.24, W: 0.24 }, cluster: { N: 0.55, S: 0.4, E: 0.36, W: 0.36 }, crescent: { N: 0.5, S: 0.34, E: 0.3, W: 0.3 }, scale: { N: 0.45, S: 0.3, E: 0.28, W: 0.28 },
+  flap: { N: 0.2, S: 0.17, E: 0.15, W: 0.15 },
+  phyllo: { N: 0.36, S: 0.27, E: 0.24, W: 0.22 }, mandala: { N: 0.32, S: 0.26, E: 0.23, W: 0.21 },
   truchet: { N: 0.6, S: 0.42, E: 0.38, W: 0.38 }, wheel: { N: 0.6, S: 0.42, E: 0.38, W: 0.38 }, hex: { N: 0.45, S: 0.25, E: 0.25, W: 0.25 }, rosette: { N: 0.55, S: 0.35, E: 0.32, W: 0.32 } };   // m: pattern size; opening % per facade is set separately (jaali.open). user 2026-12-07
 function jaali(pattern: keyof typeof JAALI_PITCH, white = false) {
   return {
@@ -40,8 +42,8 @@ function jaali(pattern: keyof typeof JAALI_PITCH, white = false) {
 }
 
 /** New Design: four circle-based GRC jaalis + a bronze mesh whose density changes with the facade orientation. user 2026-12-07 */
-export type NewId = 'ndCircle' | 'ndTruchet' | 'ndWheel' | 'ndScale' | 'ndMesh';
-export const NEW_IDS: NewId[] = ['ndCircle', 'ndTruchet', 'ndWheel', 'ndScale', 'ndMesh'];
+export type NewId = 'ndCircle' | 'ndTruchet' | 'ndWheel' | 'ndScale' | 'ndMesh' | 'ndPhyllo' | 'ndMandala' | 'ndFlap';
+export const NEW_IDS: NewId[] = ['ndCircle', 'ndTruchet', 'ndWheel', 'ndScale', 'ndMesh', 'ndPhyllo', 'ndMandala', 'ndFlap'];
 const MESH = (() => {
   const p = jaali('petal');
   // coarse, open diamonds on the north (diffuse light) → fine, dense mesh on the west (low hot sun)
@@ -55,6 +57,11 @@ export const presets: Record<PresetId, { label: string; patch: unknown }> = {
   ndTruchet: { label: 'New 2 · meandering quarter-circle arcs (Truchet)', patch: jaali('truchet') },
   ndWheel: { label: 'New 3 · sandstone chakra wheels (circle in 6 sectors)', patch: jaali('wheel', true) },
   ndScale: { label: 'New 4 · sandstone fish-scale arches (half circles)', patch: jaali('scale', true) },
+  ndPhyllo: { label: 'New 6 · sunflower spiral over each pair of panels (phyllotaxis)', patch: jaali('phyllo') },
+  ndMandala: { label: 'New 7 · sandstone rose-window mandala over each pair of panels', patch: jaali('mandala', true) },
+  ndFlap: { label: 'New 8 · dark bronze punched discs, tilted to draw circles in light', patch: (() => { const p = jaali('flap');
+    return { ...p, skin: { ...p.skin, apertures: { ...p.skin.apertures, jaali: { ...p.skin.apertures.jaali, rib: 0.03, border: 0.05 } } },
+      materials: { skin: { name: 'Skin_Bronze_Punched', color: '#4d4640', roughness: 0.3, metalness: 0.8 } } }; })() },
   ndMesh: { label: 'New 5 · bronze mesh, density by side (N open → W dense)', patch: MESH },
   jaaliPetal: { label: 'GRC jaali A · flower petals (6-petal), large on N, dense on E/W', patch: jaali('petal') },
   jaaliQuatrefoil: { label: 'GRC jaali B · quatrefoil (4-petal), large on N, dense on E/W', patch: jaali('quatrefoil') },

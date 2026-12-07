@@ -12,6 +12,7 @@ import { buildStair, buildOHT } from './stair';
 import { buildInteriors } from './interiors';
 import { buildCurveEdges, buildCurvatureComb, curveStats, type CurveStats } from './curves';
 import { sampleProfile } from './perimeter';
+import { buildFlaps } from './flaps';
 import { applyApertures, type ApertureStats, type Hole } from './apertureField';
 
 export interface BuildResult {
@@ -35,6 +36,8 @@ export function buildBuilding(cfg: BuildingConfig, style: StyleId = 'realistic')
   const skinGroup = buildSkin(cfg, skin, mats.skin);
   const support = buildSupports(cfg, skin, mats.support, mats.catwalk);       // steel behind the joints, on the Skin layer
   if (support) skinGroup.add(support);
+  const flaps = buildFlaps(cfg, skin, mats.skin);                            // punched-disc option: the discs, hinged and tilted
+  if (flaps) skinGroup.add(flaps);
 
   const root = new THREE.Group();
   root.name = 'Fybros';

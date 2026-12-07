@@ -1,6 +1,6 @@
 import type { ApertureField, ApertureShape, BuildingConfig, Facade, HoleType, PerFacade, Vec2 } from '../model/config';
 import { evalPerimeter } from './perimeter';
-import { clipToBox, jaaliOpenness, jaaliTile, solveJaaliPitch } from './jaali';
+import { clipToBox, jaaliOpenness, jaaliPair, jaaliTile, PAIRED, solveJaaliPitch } from './jaali';
 import { distToLoop, pointInPoly, type PanelPiece, type SkinLayout } from './skin';
 
 export interface Hole { piece: PanelPiece; u: number; y: number; d: number; violation: boolean; x: number; z: number; /** d relative to its cell (halftone tone) */ tone: number }
@@ -344,6 +344,29 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
     }
     return (1 - V.amp * t) / (1 - V.amp / 2);                 // mean ≈ 1: the rings swing the openings either side of the facade size
   };
+  // paired patterns: columns of one face taken two by two (left to right); the motif spans the pair
+  const pairOf = new Map<string, [number, number]>();
+  if (J && PAIRED(J.pattern)) {
+    const byFace = new Map<string, [number, number][]>();
+    for (const piece of layout.pieces) {
+      const c = piece.column, l = byFace.get(c.face) ?? [];
+      if (!l.some(([a]) => Math.abs(a - c.u0) < 1e-6)) l.push([c.u0, c.u1]);
+      byFace.set(c.face, l);
+    }
+    for (const [face, l] of byFace) {
+      l.sort((a, b) => a[0] - b[0]);
+      for (let i = 0; i < l.length; i += 2) {
+        const pr: [number, number] = i + 1 < l.length ? [l[i][0], l[i + 1][1]] : l[i];
+        pairOf.set(`${face}|${l[i][0].toFixed(4)}`, pr);
+        if (i + 1 < l.length) pairOf.set(`${face}|${l[i + 1][0].toFixed(4)}`, pr);
+      }
+    }
+  }
+  const tile = (R: number, t: number, col: PanelPiece['column'], y0: number, y1: number) => {
+    if (!PAIRED(J!.pattern)) return jaaliTile(J!.pattern, R, t, col.u0, col.u1, y0, y1);
+    const [pu0, pu1] = pairOf.get(`${col.face}|${col.u0.toFixed(4)}`) ?? [col.u0, col.u1];
+    return jaaliPair(J!.pattern, R, t, pu0, pu1, y0, y1).filter((o) => o.u > col.u0 - R && o.u < col.u1 + R);
+  };
   const placeJaali = (pitch: PerFacade<number>, scale: PerFacade<number>, rib: PerFacade<number>) => {
     holes = []; area = {};
     for (const piece of layout.pieces) {
@@ -353,7 +376,7 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
       area[face][0] += polyArea(piece.outline);
       if (!s.showHoles) continue;
       const F = FACADE_OF[face] ?? 'N', [y0, y1] = layout.rows[piece.row], R = pitch[F], k0 = scale[F];
-      for (const o of jaaliTile(J!.pattern, R, rib[F], col.u0, col.u1, y0, y1)) {
+      for (const o of tile(R, rib[F], col, y0, y1)) {
         const k = Math.min(1, k0 * varyAt(F, o.u, o.y));             // never past full size (the rib stays)
         if (k < 0.999) o.loop = o.loop.map(([u, y]) => [o.u + (u - o.u) * k, o.y + (y - o.y) * k] as Vec2);   // opening size, same pattern
         // keep openings fully inside the piece with the border all round (box test first, then the outline)

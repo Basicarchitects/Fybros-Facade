@@ -19,7 +19,7 @@ export function Welcome() {
         <button className="wc-card new" onClick={() => go('new')}>
           <span className="wc-tag">New design</span>
           <span className="wc-title">Circles &amp; mesh</span>
-          <span className="wc-text">Four GRC jaalis with circle-based punctures, and a bronze mesh whose density changes with each side of the building.</span>
+          <span className="wc-text">Circle-based GRC jaalis, motifs spanning pairs of panels, tilted punched discs, and a bronze mesh whose density changes with each side.</span>
         </button>
       </div>
     </div>

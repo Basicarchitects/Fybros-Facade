@@ -17,14 +17,18 @@ import type { Vec2 } from '../model/config';
  *  mesh       – expanded-metal look: wide diamonds on a staggered (rhombic) lattice, 2:1
  * R = lattice pitch (m), t = GRC rib width between openings (m).
  */
-export type JaaliPattern = 'petal' | 'quatrefoil' | 'star' | 'octagram' | 'hex' | 'rosette' | 'mesh' | 'circle' | 'cluster' | 'crescent' | 'scale' | 'truchet' | 'wheel';
-const SQUARE = (p: JaaliPattern) => p === 'quatrefoil' || p === 'octagram' || p === 'truchet';
-const MOTIF = (p: JaaliPattern) => p !== 'petal' && p !== 'quatrefoil' && p !== 'star';
+export type JaaliPattern = 'petal' | 'quatrefoil' | 'star' | 'octagram' | 'hex' | 'rosette' | 'mesh' | 'circle' | 'cluster' | 'crescent' | 'scale' | 'truchet' | 'wheel' | 'phyllo' | 'mandala' | 'flap';
+const SQUARE = (p: JaaliPattern) => p === 'quatrefoil' || p === 'octagram' || p === 'truchet' || p === 'flap';
+const MOTIF = (p: JaaliPattern) => p !== 'petal' && p !== 'quatrefoil' && p !== 'star' && !PAIRED(p);
+/** patterns laid out over a PAIR of panels (one big motif centred on the joint), not per panel */
+export const PAIRED = (p: JaaliPattern) => p === 'phyllo' || p === 'mandala';
 const MESH_H = 0.5;                                    // mesh diamond height / width
 /** row step of the lattice (for the tiling extent) */
 const rowStep = (p: JaaliPattern, R: number, t = 0) => (p === 'mesh' ? (R * MESH_H) / 2 : p === 'scale' ? R / 2 + t / 2 : SQUARE(p) ? R : (R * S3) / 2);
 
 const S3 = Math.sqrt(3);
+/** vertex count of a flap punch: flaps.ts only hangs a disc in an unclipped punch */
+export const FLAP_SEGS = 28;
 
 interface Lattice { a1: Vec2; a2: Vec2; edges: Vec2[]; c: number; rho0: number; cell: number }
 function lattice(p: JaaliPattern, R: number, t = 0): Lattice {
@@ -105,6 +109,9 @@ function motif(p: JaaliPattern, R: number, t: number, segs: number, i = 0, j = 0
       for (let m = 0; m <= 3; m++) { const a = a0 + dI + ((a1 - a0 - 2 * dI) * m) / 3; l.push([rh * Math.cos(a), rh * Math.sin(a)]); }
       out.push(l);
     }
+  } else if (p === 'flap') {                           // punched disc on a square grid (the disc stays on, hinged: see flaps.ts)
+    const r = R / 2 - t / 2;
+    if (r > 0.004) out.push(ring(0, 0, r, FLAP_SEGS));
   } else if (p === 'circle') {
     const r = R / 2 - t / 2;
     if (r > 0.004) out.push(ring(0, 0, r, n));
@@ -160,6 +167,14 @@ function polyArea(p: Vec2[]): number {
 
 /** open fraction of an infinite field (0..1) */
 export function jaaliOpenness(p: JaaliPattern, R: number, t: number): number {
+  if (PAIRED(p)) {                                     // measured on a nominal pair of panels (2 × 1.2 m by one 3.7 m row)
+    const key = `${p}|${R.toFixed(4)}|${t.toFixed(4)}`, hit = OPEN_CACHE.get(key);
+    if (hit !== undefined) return hit;
+    const W = 1.2, H = 1.85;
+    const a = jaaliPair(p, R, t, -W, W, -H, H, 6).filter((o) => Math.abs(o.u) < W && Math.abs(o.y) < H).reduce((s, o) => s + polyArea(o.loop), 0) / (4 * W * H);
+    OPEN_CACHE.set(key, a);
+    return a;
+  }
   const L = lattice(p, R, t);
   if (MOTIF(p)) return motif(p, R, t, 12).reduce((s, l) => s + polyArea(l), 0) / L.cell;
   if (p === 'star') {
@@ -221,4 +236,53 @@ export function clipToBox(loop: Vec2[], u0: number, u1: number, y0: number, y1: 
     if (pts.length < 3) return [];
   }
   return pts;
+}
+
+const OPEN_CACHE = new Map<string, number>();
+const GOLDEN = Math.PI * (3 - Math.sqrt(5));            // 137.5°
+
+function teardrop(cx: number, cy: number, th: number, r1: number, L: number, W: number, n: number): Vec2[] {
+  const dx = Math.cos(th), dy = Math.sin(th), nx = -dy, ny = dx, l: Vec2[] = [];
+  const half = (s: number) => (W / 2) * Math.sin(Math.PI * s) * (0.55 + 0.45 * s) * 1.25;
+  for (let i = 0; i <= n; i++) { const s = i / n, r = r1 + s * L, w = half(s); l.push([cx + dx * r - nx * w, cy + dy * r - ny * w]); }
+  for (let i = n - 1; i >= 1; i--) { const s = i / n, r = r1 + s * L, w = half(s); l.push([cx + dx * r + nx * w, cy + dy * r + ny * w]); }
+  return l;
+}
+
+/**
+ * One motif over a pair of panels, centred on the pair (u0..u1 = both panels, y0..y1 = the row).
+ *  phyllo  – sunflower phyllotaxis: round holes on the golden-angle spiral, small at the eye, full size from mid-radius out
+ *  mandala – rose window: rings of outward petals and circles round a centre rosette, finished outside the medallion by a lace of small dots
+ * R = hole spacing (phyllo) / ring spacing (mandala).
+ */
+export function jaaliPair(p: JaaliPattern, R: number, t: number, u0: number, u1: number, y0: number, y1: number, segs = 8): { loop: Vec2[]; u: number; y: number }[] {
+  const cu = (u0 + u1) / 2, cy = (y0 + y1) / 2, rDiag = Math.hypot(u1 - u0, y1 - y0) / 2 + R, rMed = Math.min(u1 - u0, y1 - y0) / 2;
+  const out: { loop: Vec2[]; u: number; y: number }[] = [];
+  const add = (l: Vec2[]) => { let a = 0, b = 0; for (const [x, y] of l) { a += x; b += y; } out.push({ loop: l, u: a / l.length, y: b / l.length }); };
+  if (p === 'phyllo') {
+    const c = R / 1.905;                                // Vogel spiral: one hole per π c² ≈ hex spacing R
+    for (let n = 1; ; n++) {
+      const r = c * Math.sqrt(n);
+      if (r > rDiag) break;
+      const g = 0.45 + 0.55 * Math.min(1, r / (0.45 * rMed)), rh = (0.84 * R * g - t) / 2;
+      if (rh > 0.006) add(ring(cu + r * Math.cos(n * GOLDEN), cy + r * Math.sin(n * GOLDEN), rh, segs * 2));
+    }
+  } else if (p === 'mandala') {
+    const r0 = 0.55 * R;                                // centre rosette: 8 petals round a solid boss
+    for (let k = 0; k < 8; k++) add(teardrop(cu, cy, (k * Math.PI) / 4, 0.18 * R + t / 2, r0 + 0.45 * R - 0.18 * R - t, 2 * Math.PI * (r0 / 2 + 0.18 * R) / 8 - t, segs));
+    for (let k = 1; ; k++) {
+      const rho = (k + 0.5) * R;
+      if (rho - R / 2 > rDiag) break;
+      const lace = rho > rMed - R / 2;                  // past the medallion: small dots
+      const kind = lace ? 'dot' : k % 3 === 0 ? 'circle' : 'petal', off = k % 3 === 2 ? 0.5 : 0;
+      const pitch = kind === 'petal' ? 0.75 * R : kind === 'circle' ? R : 0.7 * R;
+      const m = Math.max(8, 4 * Math.round((2 * Math.PI * rho) / pitch / 4)), arc = (2 * Math.PI * rho) / m;
+      for (let i = 0; i < m; i++) {
+        const th = ((i + off) * 2 * Math.PI) / m, x = cu + rho * Math.cos(th), y = cy + rho * Math.sin(th);
+        if (kind === 'petal') { const L = R - t, W = Math.min(0.8 * L, arc - t); if (W > 0.005) add(teardrop(cu, cy, th, rho - L / 2, L, W, segs)); }
+        else { const rr = (Math.min(kind === 'dot' ? 0.7 * R : R, arc) - t) / 2; if (rr > 0.005) add(ring(x, y, rr, segs * 2)); }
+      }
+    }
+  }
+  return out;
 }
