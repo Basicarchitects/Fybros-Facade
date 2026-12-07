@@ -150,6 +150,26 @@ function sCurveProfile(p: Profile, raw: Profile, ranges: [number, number][]): Pr
   return out;
 }
 
+/**
+ * User 2026-12-07 (New Design): the bottom-row panels from u = 0 to u1 go (skin bottom held at the row joint above),
+ * and the corner panel before u = 0 (wrapping round the perimeter end) drops to the base on the north end's 45° line
+ * with the same fillets, tangent to the joint exactly at u = 0 (corner of the 45° line at -t).
+ */
+function bottomDrop(b: Profile, d: { u1: number; row: number }, rows: [number, number][], jointV: number, L: number, r: number): Profile {
+  const Y = rows[d.row][1] + jointV / 2, y0 = sampleProfile(b, L);
+  const slope = (5.962 - 3.522) / (29.396 - 26.923);                      // north end of the lintel cut (D)
+  const t = r * Math.tan(Math.atan(slope) / 2), D = (Y - y0) / slope;
+  const F = filletProfile([[-D - 6, y0], [-t - D, y0], [-t, Y], [6, Y]], r, 0.04);   // v = u - L (< 0) … u (>= 0)
+  const G = (v: number) => sampleProfile(F, v);
+  const vs = [...F.map(([v]) => v).filter((v) => v < -1e-6 && v > -D - 3), 0];
+  const uA = L + vs[0];
+  return normaliseProfile([
+    [0, Y], [d.u1, Y], [d.u1 + 1e-4, sampleProfile(b, d.u1 + 1e-4)],
+    ...b.filter(([u]) => u > d.u1 + 1e-4 && u < uA - 1e-6),
+    ...vs.map((v): [number, number] => [L + v, Math.max(sampleProfile(b, L + v), G(v))]),
+  ]);
+}
+
 /** "Anjali comments": the rectangular opening with filleted corners (same extent, rounded corners only). */
 function roundedOpening(o: { u0: number; u1: number; y0: number; y1: number }, r: number, squareU1 = false, stretch = 1, rx?: number) {
   // elliptical corners: Ry capped at half the height, Rx stretched along the facade (or fixed = one panel width)
@@ -250,6 +270,7 @@ export function layoutSkin(cfg: BuildingConfig): SkinLayout {
   const fil = !c.enabled && s.fillet?.enabled ? s.fillet.radius : 0;    // "Anjali comments": fillet the measured trims
   let bottom = normaliseProfile(c.enabled ? zoneProfile(c.zoneB, perimeter.length) : fil ? sCurveProfile(filletProfile(s.bottomProfile, fil), s.bottomProfile, s.fillet.bottomSCurves ?? []) : s.bottomProfile);
   const top = normaliseProfile(c.enabled ? zoneProfile(c.zoneA, perimeter.length) : fil ? sCurveProfile(filletProfile(s.fillet.topProfile ?? s.topProfile, fil), s.fillet.topProfile ?? s.topProfile, s.fillet.sCurves ?? []) : s.topProfile);
+  if (fil && s.fillet.bottomDrop) bottom = bottomDrop(bottom, s.fillet.bottomDrop, rows, s.jointV, perimeter.length, fil);
   if (cfg.canopyBlend.enabled) bottom = normaliseProfile(peelEdge(cfg, bottom, perimeter.length));
   const stairLensOn = !!(fil && cfg.stair.cutFillet);
   if (!stairLensOn) bottom = stairCut(cfg, bottom);                // skin stops at both sides of the MS stair

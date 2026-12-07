@@ -158,7 +158,7 @@ export interface BuildingConfig {
     /** unperforated open areas: no skin where a panel centre falls inside [u0,u1]×[y0,y1] */
     openings: { name: string; u0: number; u1: number; y0: number; y1: number }[];
     /** "Anjali comments": fillet the sharp corners of the Zone A/B edges and of the L4 cutout (nothing else changes) */
-    fillet: { enabled: boolean; radius: number; topProfile?: Profile; minPiece?: number; minPieceDim?: number; openingU1?: number; openingStretch?: number; openingRadius?: number; openingEnd?: 'stretch' | 'nose' | 'halfNose'; noseFillet?: number; noseU1?: number; sCurves?: [number, number][]; bottomSCurves?: [number, number][] };
+    fillet: { enabled: boolean; radius: number; topProfile?: Profile; minPiece?: number; minPieceDim?: number; openingU1?: number; openingStretch?: number; openingRadius?: number; openingEnd?: 'stretch' | 'nose' | 'halfNose'; noseFillet?: number; noseU1?: number; sCurves?: [number, number][]; bottomSCurves?: [number, number][]; bottomDrop?: { u1: number; row: number } };
   };
 
   floors: {
