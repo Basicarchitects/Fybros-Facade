@@ -27,7 +27,7 @@ const JAALI_PITCH = { petal: { N: 0.5, S: 0.3, E: 0.28, W: 0.28 }, quatrefoil: {
   octagram: { N: 0.55, S: 0.3, E: 0.3, W: 0.3 },
   circle: { N: 0.4, S: 0.26, E: 0.24, W: 0.24 }, cluster: { N: 0.55, S: 0.4, E: 0.36, W: 0.36 }, crescent: { N: 0.5, S: 0.34, E: 0.3, W: 0.3 }, scale: { N: 0.45, S: 0.3, E: 0.28, W: 0.28 },
   flap: { N: 0.25, S: 0.17, E: 0.15, W: 0.15 },
-  phyllo: { N: 0.62, S: 0.29, E: 0.23, W: 0.2 }, halftone: { N: 0.62, S: 0.32, E: 0.24, W: 0.21 }, pill: { N: 0.3, S: 0.24, E: 0.22, W: 0.2 }, flow: { N: 0.5, S: 0.35, E: 0.3, W: 0.27 },
+  phyllo: { N: 0.62, S: 0.29, E: 0.23, W: 0.2 }, halftone: { N: 0.62, S: 0.32, E: 0.24, W: 0.21 }, pill: { N: 0.3, S: 0.24, E: 0.22, W: 0.2 }, flow: { N: 0.5, S: 0.35, E: 0.3, W: 0.27 }, interlace: { N: 0.45, S: 0.3, E: 0.27, W: 0.26 },
   truchet: { N: 0.6, S: 0.42, E: 0.38, W: 0.38 }, wheel: { N: 0.7, S: 0.5, E: 0.43, W: 0.4 }, hex: { N: 0.45, S: 0.25, E: 0.25, W: 0.25 }, rosette: { N: 0.55, S: 0.35, E: 0.32, W: 0.32 } };   // m: pattern size; opening % per facade is set separately (jaali.open). user 2026-12-07
 function jaali(pattern: keyof typeof JAALI_PITCH, white = false) {
   return {
@@ -42,8 +42,8 @@ function jaali(pattern: keyof typeof JAALI_PITCH, white = false) {
 }
 
 /** New Design: four circle-based GRC jaalis + a bronze mesh whose density changes with the facade orientation. user 2026-12-07 */
-export type NewId = 'ndCircle' | 'ndWheel' | 'ndPill' | 'ndMesh' | 'ndFlow' | 'ndHalftone' | 'ndFlap';
-export const NEW_IDS: NewId[] = ['ndCircle', 'ndWheel', 'ndPill', 'ndMesh', 'ndFlow', 'ndHalftone', 'ndFlap'];
+export type NewId = 'ndCircle' | 'ndWheel' | 'ndPill' | 'ndMesh' | 'ndFlow' | 'ndHalftone' | 'ndFlap' | 'ndInterlace';
+export const NEW_IDS: NewId[] = ['ndCircle', 'ndWheel', 'ndPill', 'ndMesh', 'ndFlow', 'ndHalftone', 'ndFlap', 'ndInterlace'];
 const MESH = (() => {
   const p = jaali('petal');
   // coarse, open diamonds on the north (diffuse light) → fine, dense mesh on the west (low hot sun)
@@ -61,6 +61,8 @@ export const presets: Record<PresetId, { label: string; patch: unknown }> = {
   ndFlap: { label: 'New 7 · dark bronze punched discs, tilted to draw waves in light', patch: (() => { const p = jaali('flap');
     return { ...p, skin: { ...p.skin, apertures: { ...p.skin.apertures, jaali: { ...p.skin.apertures.jaali, rib: 0.05, ribMin: 0.05, border: 0.05 } } },
       materials: { skin: { name: 'Skin_Bronze_Punched', color: '#4d4640', roughness: 0.3, metalness: 0.8 } } }; })() },
+  ndInterlace: { label: 'New 8 · terracotta interlocking circles (4-petal flowers + curved stars)', patch: { ...jaali('interlace'),
+    materials: { skin: { name: 'Skin_GRC_Terracotta', color: '#b8643c' } } } },   // user 2026-12-07: ref Divisare brick jaali
   ndMesh: { label: 'New 4 · bronze mesh, density by side (N open → W dense)', patch: MESH },
   jaaliPetal: { label: 'GRC jaali A · flower petals (6-petal), large on N, dense on E/W', patch: jaali('petal') },
   jaaliQuatrefoil: { label: 'GRC jaali B · quatrefoil (4-petal), large on N, dense on E/W', patch: jaali('quatrefoil') },

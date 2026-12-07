@@ -17,9 +17,9 @@ import type { Vec2 } from '../model/config';
  *  mesh       – expanded-metal look: wide diamonds on a staggered (rhombic) lattice, 2:1
  * R = lattice pitch (m), t = GRC rib width between openings (m).
  */
-export type JaaliPattern = 'petal' | 'quatrefoil' | 'star' | 'octagram' | 'hex' | 'rosette' | 'mesh' | 'circle' | 'cluster' | 'crescent' | 'scale' | 'truchet' | 'wheel' | 'phyllo' | 'halftone' | 'pill' | 'flow' | 'flap';
-const SQUARE = (p: JaaliPattern) => p === 'quatrefoil' || p === 'octagram' || p === 'truchet' || p === 'flap';
-const MOTIF = (p: JaaliPattern) => p !== 'petal' && p !== 'quatrefoil' && p !== 'star' && !PAIRED(p);
+export type JaaliPattern = 'petal' | 'quatrefoil' | 'star' | 'octagram' | 'hex' | 'rosette' | 'mesh' | 'circle' | 'cluster' | 'crescent' | 'scale' | 'truchet' | 'wheel' | 'phyllo' | 'halftone' | 'pill' | 'flow' | 'flap' | 'interlace';
+const SQUARE = (p: JaaliPattern) => p === 'quatrefoil' || p === 'interlace' || p === 'octagram' || p === 'truchet' || p === 'flap';
+const MOTIF = (p: JaaliPattern) => p !== 'petal' && p !== 'quatrefoil' && p !== 'star' && p !== 'interlace' && !PAIRED(p);
 /** patterns laid out over a PAIR of panels (one big motif centred on the joint), not per panel */
 export const PAIRED = (p: JaaliPattern) => p === 'phyllo' || p === 'halftone' || p === 'pill' || p === 'flow';
 const MESH_H = 0.5;                                    // mesh diamond height / width
@@ -77,6 +77,28 @@ function star(A: Vec2, B: Vec2, C: Vec2, rho: number, n: number): Vec2[] | null 
       if (r0 > 0) r = Math.min(r, r0);
     }
     if (!isFinite(r) || r < 0.004) return null;
+    pts.push([g[0] + r * ux, g[1] + r * uy]);
+  }
+  return pts;
+}
+
+/**
+ * interlace: circles of radius R/√2 on the cell centres of a square lattice (each passes through its cell's 4 corners).
+ * The circle lines are the ribs (t wide): 4-petal lens flowers round every node + a concave 4-point star in every cell.
+ * The star in the cell centred at g: outside the 4 side-neighbour circles (+t/2), inside its own circle (−t/2).
+ */
+function cellStar(g: Vec2, R: number, t: number, n: number): Vec2[] | null {
+  const rho = R / Math.SQRT2, D: Vec2[] = [[g[0] + R, g[1]], [g[0] - R, g[1]], [g[0], g[1] + R], [g[0], g[1] - R]], pts: Vec2[] = [];
+  for (let i = 0; i < n; i++) {
+    const th = -(2 * Math.PI * i) / n, ux = Math.cos(th), uy = Math.sin(th);
+    let r = rho - t / 2;
+    for (const d of D) {
+      const ox = g[0] - d[0], oy = g[1] - d[1], b = ox * ux + oy * uy, cc = ox * ox + oy * oy - (rho + t / 2) ** 2, disc = b * b - cc;
+      if (disc < 0) continue;
+      const r0 = -b - Math.sqrt(disc);
+      if (r0 > 0) r = Math.min(r, r0);
+    }
+    if (r < 0.004) return null;
     pts.push([g[0] + r * ux, g[1] + r * uy]);
   }
   return pts;
@@ -177,6 +199,10 @@ export function jaaliOpenness(p: JaaliPattern, R: number, t: number): number {
   }
   const L = lattice(p, R, t);
   if (MOTIF(p)) return motif(p, R, t, 12).reduce((s, l) => s + polyArea(l), 0) / L.cell;
+  if (p === 'interlace') {
+    const c = cellStar([0, 0], R, t, 192);
+    return (2 * lensArea(L.rho0 - t / 2, L.c) + (c ? polyArea(c) : 0)) / L.cell;
+  }
   if (p === 'star') {
     const s = star([0, 0], L.a2, L.a1, R + t / 2, 48);
     return s ? polyArea(s) / (L.cell / 2) : 0;
@@ -211,7 +237,10 @@ export function jaaliTile(p: JaaliPattern, R: number, t: number, u0: number, u1:
       const A2: Vec2 = [P[0] + L.a2[0], P[1] + L.a2[1]], A1: Vec2 = [P[0] + L.a1[0], P[1] + L.a1[1]], A3: Vec2 = [A2[0] - L.a1[0], A2[1] - L.a1[1]];
       add(star(P, A2, A1, R + t / 2, segs * 4));
       add(star(P, A3, A2, R + t / 2, segs * 4));
-    } else for (const e of L.edges) add(lens(P, e, L.c, L.rho0 - t / 2, segs));
+    } else {
+      for (const e of L.edges) add(lens(P, e, L.c, L.rho0 - t / 2, segs));
+      if (p === 'interlace') add(cellStar([P[0] + R / 2, P[1] + R / 2], R, t, segs * 12));
+    }
   }
   return out;
 }
