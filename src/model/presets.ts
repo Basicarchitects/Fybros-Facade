@@ -32,7 +32,7 @@ const JAALI_PITCH = { petal: { N: 0.5, S: 0.3, E: 0.28, W: 0.28 }, quatrefoil: {
 function jaali(pattern: keyof typeof JAALI_PITCH, white = false) {
   return {
     skin: {
-      rowHeights: SLAB_ROWS, fillet: { enabled: true, openingU1: OPT1_U1, bottomDrop: { u1: 2.355, row: 0 } },   // user 2026-12-07: east bottom-row cols 1–2 go, SE corner panel filleted like the north end
+      rowHeights: SLAB_ROWS, fillet: { enabled: true, openingU1: OPT1_U1 },
       apertures: { graded: true, autoSize: false, jaali: { enabled: true, pattern, rib: 0.05, ribMin: 0.05, pitchMax: 0.8, border: 0.075, pitch: JAALI_PITCH[pattern] } },
     },
     // canopy down from +6.0 m (skin lintel) to flush with the L1 slab: top 3.496 / soffit 3.346 = 2.85 m clear over stilt FFL. user 2026-12-07
