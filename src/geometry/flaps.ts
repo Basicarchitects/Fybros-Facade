@@ -14,9 +14,8 @@ const smooth = (e0: number, e1: number, x: number) => { const t = Math.min(1, Ma
 /** 0..1: long horizontal waves rolling round the building (user 2026-12-07: waves, not circles) — two swells of
  *  different length beat against each other so the crests thicken and thin along the facade */
 export function flapField(u: number, y: number): number {
-  const crest = y - 1.6 * Math.sin((2 * Math.PI * u) / 14) - 0.7 * Math.sin((2 * Math.PI * u) / 5.3 + 1.1);
-  const w = 0.5 + 0.5 * Math.sin((2 * Math.PI * crest) / 4.2);
-  return smooth(0.25, 0.85, w);
+  const crest = y - 3.2 * Math.sin((2 * Math.PI * u) / 32) - 0.9 * Math.sin((2 * Math.PI * u) / 13 + 1.1);   // user: bigger, calmer swells
+  return 0.5 + 0.5 * Math.sin((2 * Math.PI * crest) / 9);
 }
 
 export function buildFlaps(cfg: BuildingConfig, layout: SkinLayout, mat: THREE.Material): THREE.Object3D | null {
@@ -33,7 +32,7 @@ export function buildFlaps(cfg: BuildingConfig, layout: SkinLayout, mat: THREE.M
     const seg = piece.column.seg, p0 = evalPerimeter(layout.perimeter, cu, seg), p1 = evalPerimeter(layout.perimeter, cu + 0.01, seg);
     N.set(p0.nx, 0, p0.nz).normalize();
     X.set(p1.x - p0.x, 0, p1.z - p0.z).normalize();
-    const th = THREE.MathUtils.degToRad(6 + 74 * flapField(cu, cy));       // 6° (nearly shut, dark) … 80° (open, catches the sky)
+    const th = THREE.MathUtils.degToRad(12 + 48 * flapField(cu, cy));      // 12° … 60°: a soft tonal swell, not a hard graphic
     const D = new THREE.Vector3().copy(up).multiplyScalar(-Math.cos(th)).addScaledVector(N, Math.sin(th));   // hinge → disc centre
     P.set(p0.x, cy + r, p0.z).addScaledVector(D, r).addScaledVector(N, 0.004);
     Y.copy(D).negate(); Z.crossVectors(X, Y).normalize();
