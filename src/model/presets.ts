@@ -43,27 +43,30 @@ function jaali(pattern: keyof typeof JAALI_PITCH, white = false) {
 
 /** New Design: four circle-based GRC jaalis + a bronze mesh whose density changes with the facade orientation. user 2026-12-07 */
 export type NewId = 'ndCircle' | 'ndWheel' | 'ndPill' | 'ndMesh' | 'ndFlow' | 'ndHalftone' | 'ndFlap' | 'ndInterlace';
+// all New Design options in terracotta GRC (user 2026-12-07)
+const TERRA = { skin: { name: 'Skin_GRC_Terracotta', color: '#c4824a' } };
+const terra = <T extends object>(p: T) => ({ ...p, materials: TERRA });
 export const NEW_IDS: NewId[] = ['ndCircle', 'ndWheel', 'ndPill', 'ndMesh', 'ndFlow', 'ndHalftone', 'ndFlap', 'ndInterlace'];
 const MESH = (() => {
   const p = jaali('petal');
   // coarse, open diamonds on the north (diffuse light) → fine, dense mesh on the west (low hot sun)
   return { ...p, skin: { ...p.skin, apertures: { ...p.skin.apertures, jaali: { enabled: true, pattern: 'mesh', rib: 0.025, border: 0.05,
     pitch: { N: 0.6, S: 0.36, E: 0.24, W: 0.18 } } } },
-    materials: { skin: { name: 'Skin_Mesh_Bronze', color: '#6e6256', roughness: 0.45, metalness: 0.6 } } };
+    materials: TERRA };
 })();
 
 export const presets: Record<PresetId, { label: string; patch: unknown }> = {
-  ndCircle: { label: 'New 1 · round punctures, staggered', patch: jaali('circle') },
-  ndWheel: { label: 'New 2 · sandstone chakra wheels (circle in 6 sectors)', patch: jaali('wheel', true) },
-  ndPill: { label: 'New 3 · sandstone capsule slots, length rolling in long diagonal waves', patch: jaali('pill', true) },
-  ndFlow: { label: 'New 5 · elliptical openings turning with a flow field', patch: jaali('flow') },
-  ndHalftone: { label: 'New 6 · sandstone halftone disc over each pair of panels (graded round holes)', patch: jaali('halftone', true) },
-  ndFlap: { label: 'New 7 · dark bronze punched discs, tilted to draw waves in light', patch: (() => { const p = jaali('flap');
+  ndCircle: { label: 'New 1 · terracotta round punctures, staggered', patch: terra(jaali('circle')) },
+  ndWheel: { label: 'New 2 · terracotta chakra wheels (circle in 6 sectors)', patch: terra(jaali('wheel', true)) },
+  ndPill: { label: 'New 3 · terracotta capsule slots, length rolling in long diagonal waves', patch: terra(jaali('pill', true)) },
+  ndFlow: { label: 'New 5 · terracotta elliptical openings turning with a flow field', patch: terra(jaali('flow')) },
+  ndHalftone: { label: 'New 6 · terracotta halftone disc over each pair of panels (graded round holes)', patch: terra(jaali('halftone', true)) },
+  ndFlap: { label: 'New 7 · terracotta punched discs, tilted to draw waves in light', patch: (() => { const p = jaali('flap');
     return { ...p, skin: { ...p.skin, apertures: { ...p.skin.apertures, jaali: { ...p.skin.apertures.jaali, rib: 0.05, ribMin: 0.05, border: 0.05 } } },
-      materials: { skin: { name: 'Skin_Bronze_Punched', color: '#4d4640', roughness: 0.3, metalness: 0.8 } } }; })() },
+      materials: TERRA }; })() },
   ndInterlace: { label: 'New 8 · terracotta interlocking circles (4-petal flowers + curved stars)', patch: { ...jaali('interlace'),
-    materials: { skin: { name: 'Skin_GRC_Terracotta', color: '#c4824a' } } } },   // user 2026-12-07: ref Divisare brick jaali
-  ndMesh: { label: 'New 4 · bronze mesh, density by side (N open → W dense)', patch: MESH },
+    materials: TERRA } },   // user 2026-12-07: ref Divisare brick jaali
+  ndMesh: { label: 'New 4 · terracotta mesh, density by side (N open → W dense)', patch: MESH },
   jaaliPetal: { label: 'GRC jaali A · flower petals (6-petal), large on N, dense on E/W', patch: jaali('petal') },
   jaaliQuatrefoil: { label: 'GRC jaali B · quatrefoil (4-petal), large on N, dense on E/W', patch: jaali('quatrefoil') },
   jaaliStar: { label: 'GRC jaali C · curved stars (petal negative), large on N, dense on E/W', patch: jaali('star') },
