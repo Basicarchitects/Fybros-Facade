@@ -171,12 +171,10 @@ function bottomDrop(b: Profile, d: { u1: number; row: number }, rows: [number, n
 }
 
 /** "Anjali comments": the rectangular opening with filleted corners (same extent, rounded corners only). */
-function roundedOpening(o: { u0: number; u1: number; y0: number; y1: number }, r: number, squareU1 = false, stretch = 1, rx?: number, rx1?: number) {
+function roundedOpening(o: { u0: number; u1: number; y0: number; y1: number }, r: number, squareU1 = false, stretch = 1, rx?: number) {
   // elliptical corners: Ry capped at half the height, Rx stretched along the facade (or fixed = one panel width)
   const R = Math.min(r, (o.y1 - o.y0) / 2), Rx = Math.min(rx ?? R * stretch, (o.u1 - o.u0) / 2);
-  const Rx1 = Math.min(rx1 ?? Rx, (o.u1 - o.u0) / 2);   // u1 end: its own column width
-  const arc = (dx: number, w: number) => (dx >= w ? 0 : R - R * Math.sqrt(Math.max(0, 1 - ((w - dx) / w) ** 2)));
-  const dy = (u: number) => Math.max(arc(u - o.u0, Rx), squareU1 ? 0 : arc(o.u1 - u, Rx1));
+  const dy = (u: number) => { const dx = squareU1 ? u - o.u0 : Math.min(u - o.u0, o.u1 - u); return dx >= Rx ? 0 : R - R * Math.sqrt(Math.max(0, 1 - ((Rx - dx) / Rx) ** 2)); };
   const BIG = 1e3, inside = (u: number) => u >= o.u0 && u <= o.u1;
   return {
     u0: o.u0, u1: o.u1,
@@ -289,10 +287,10 @@ export function layoutSkin(cfg: BuildingConfig): SkinLayout {
   const onePanelOpening = (o: { u0: number; u1: number; y0: number; y1: number }, squareU1: boolean) => {
     const cl = columns.find((cc) => o.u0 > cc.u0 - 1e-6 && o.u0 < cc.u1 - 1e-6), cr = columns.find((cc) => o.u1 > cc.u0 + 1e-6 && o.u1 < cc.u1 + 1e-6);
     const q = { ...o, u0: cl ? cl.u0 : o.u0, u1: squareU1 || !cr ? o.u1 : cr.u1 };
-    return roundedOpening(q, s.fillet.openingRadius ?? 1.2, squareU1, 1, cl ? cl.u1 - cl.u0 : undefined, cr ? cr.u1 - cr.u0 : undefined);
+    return roundedOpening(q, s.fillet.openingRadius ?? 1.2, squareU1, 1, cl ? cl.u1 - cl.u0 : undefined);
   };
   type Lens = { u0: number; u1: number; lo: (u: number) => number; hi: (u: number) => number; nose?: boolean };
-  const lenses: Lens[] = c.enabled ? s.openings.map(lensOf) : fil ? s.openings.map(snapRows).map((o) => s.fillet.openingEnd === 'nose' || s.fillet.openingEnd === 'halfNose' ? noseOpening({ ...o, u1: s.fillet.noseU1 ?? s.fillet.openingU1 ?? o.u1 }, columns, s.fillet.noseFillet ?? 0.3, s.fillet.openingEnd === 'halfNose' ? 0.5 : 1) : onePanelOpening({ ...o, u1: s.fillet.openingU1 ?? o.u1 }, !!s.fillet.openingU1 && !s.fillet.openingRoundU1)) : [];
+  const lenses: Lens[] = c.enabled ? s.openings.map(lensOf) : fil ? s.openings.map(snapRows).map((o) => s.fillet.openingEnd === 'nose' || s.fillet.openingEnd === 'halfNose' ? noseOpening({ ...o, u1: s.fillet.noseU1 ?? s.fillet.openingU1 ?? o.u1 }, columns, s.fillet.noseFillet ?? 0.3, s.fillet.openingEnd === 'halfNose' ? 0.5 : 1) : onePanelOpening({ ...o, u1: s.fillet.openingU1 ?? o.u1 }, !!s.fillet.openingU1)) : [];
   // Anjali 2/3: the stair cut as a rounded opening over whole panel columns, top at a row joint, fillets top AND bottom
   if (stairLensOn) {
     const st = cfg.stair, seg = perimeter.segs.find((q) => q.face === 'back' && q.kind === 'line');
