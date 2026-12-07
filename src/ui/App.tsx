@@ -28,7 +28,7 @@ import type { BuildingConfig, ViewId } from '../model/config';
 import { useGui } from './Gui';
 import { CompareOverlay } from './CompareOverlay';
 import { Surroundings } from './Surroundings';
-import { EffectComposer, N8AO, SMAA, SelectiveBloom, ToneMapping, Vignette } from '@react-three/postprocessing';
+import { Bloom, EffectComposer, N8AO, SMAA, SelectiveBloom, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
 import { CameraPath, resolveKeys, summariseHits, type WalkSettings } from '../model/walkthrough';
 import { WalkProbe, WalkthroughRig, walkBridge, type WalkMode } from './Walkthrough';
@@ -36,6 +36,7 @@ import { WalkthroughPanel } from './WalkthroughPanel';
 import { SunPanel, SunScene, sunStore, useSun } from './SunStudy';
 import { OpennessPanel } from './OpennessPanel';
 import { HumanRig } from './HumanView';
+import { NightLights } from './NightLights';
 
 const query = new URLSearchParams(location.search);
 const recordMode = query.get('record') === '1';
@@ -269,6 +270,11 @@ export function App() {
     guiSet(p);
     sunStore.set({ on: true });
   };
+  const night = !!state.night && state.style === 'realistic' && !sunOn;
+  const toggleNight = () => {
+    if (!state.night && state.style !== 'realistic') guiSet({ style: 'realistic' });
+    setState((s) => ({ ...s, night: !s.night }));
+  };
   const sceneState = sunOn && !sunFacade ? { ...state, layers: { ...state.layers, skin: false } } : state;
   // side panel width: drag its left edge; remembered per browser
   const [panelW, setPanelW] = useState(() => { try { return +(localStorage.getItem('panelW') ?? 0) || 340; } catch { return 340; } });
@@ -344,7 +350,7 @@ export function App() {
           dpr={widget || sized ? 1 : sunOn ? [1, 1.5] : [1, 2]}
           shadows={state.style === 'realistic' || sunOn}
           gl={{ antialias: true, preserveDrawingBuffer: true }}
-          style={{ background: state.style === 'realistic' && state.environment ? '#dfe3e6' : '#ffffff' }}
+          style={{ background: night ? 'linear-gradient(#03060d, #0d1526 55%, #1a2234)' : state.style === 'realistic' && state.environment ? '#dfe3e6' : '#ffffff' }}
         >
           {wMode === 'off'
             ? state.view === 'human' ? <HumanRig cfg={cfg} hs={state.human} /> : <CameraRig view={state.view} cfg={cfg} />
@@ -352,19 +358,21 @@ export function App() {
           <WalkProbe masterTarget={cfg.camera.master.target} />
           {sunOn
             ? <SunScene built={built} cfg={cfg} />
-            : <Lights style={state.style} />}
+            : night ? <NightLights cfg={cfg} built={built} /> : <Lights style={state.style} />}
           <Scene state={sceneState} built={built} />
           <ExportBridge built={built} />
           {state.style === 'realistic' && (
             <>
-              <Environment files="env/sky_1k.hdr" environmentIntensity={sunOn ? 0.3 : 0.55} />
-              {state.environment && <fog attach="fog" args={['#e1e4e6', 120, 520]} />}
-              {state.environment && <Surroundings cfg={cfg} />}
+              <Environment files="env/sky_1k.hdr" environmentIntensity={night ? 0.04 : sunOn ? 0.3 : 0.55} />
+              {state.environment && <fog attach="fog" args={night ? ['#0b1220', 90, 420] : ['#e1e4e6', 120, 520]} />}
+              {state.environment && <Surroundings cfg={cfg} night={night} />}
               {/* ambient occlusion grounds the building, trees and walls; ACES + light vignette = photographic */}
               <EffectComposer multisampling={0}>
                 {sunOn ? <></> : <N8AO aoRadius={1.6} distanceFalloff={0.6} intensity={2.2} halfRes />}
                 <SMAA />
-                <GlassBloom built={built} />
+                {night
+                  ? <Bloom intensity={0.85} luminanceThreshold={0.85} luminanceSmoothing={0.3} mipmapBlur radius={0.7} />
+                  : <GlassBloom built={built} />}
                 <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
                 <Vignette offset={0.3} darkness={0.45} />
               </EffectComposer>
@@ -378,6 +386,12 @@ export function App() {
           background: 'rgba(0,0,0,0.55)', borderRadius: 6, pointerEvents: 'none', zIndex: 1000 }}>
           Human view · drag = look · WASD/arrows = walk (Shift run) · Q/E = down/up · wheel = zoom
         </div>
+      )}
+      {!widget && (
+        <button className="wt-toggle night-toggle" onClick={toggleNight} title="Night view: interiors, facade and canopy lighting"
+          style={state.night ? { background: '#f2c26b', color: '#1d1d1b' } : undefined}>
+          {state.night ? '☀ Day view' : '☾ Night view'}
+        </button>
       )}
       {!widget && <SunPanel onOpen={openSun} />}
       {!widget && <OpennessPanel built={built} apply={guiSet} />}

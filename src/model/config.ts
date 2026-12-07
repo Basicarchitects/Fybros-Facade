@@ -107,6 +107,7 @@ export interface ApertureField {
     vary?: { mode: 'rings' | 'flow'; amp: number; wave: number };
     rib: number;              // m: GRC rib between openings
     border: number;           // m: solid frame round each panel
+    grad?: { d: PerFacade<number>; gap: number };   // one hole Ø per facade + clear gap, staggered (New 1)
     pitch?: Partial<PerFacade<number>>;   // m: pattern size (lattice pitch) per facade (else solved from targetOpenness)
     open?: Partial<PerFacade<number>>;    // %: opening per facade; each opening is scaled about its centre to hit it (rib = minimum rib)
     ribMin?: number;                    // m: floor for the rib when the solver thins it (default 15 mm)
@@ -146,6 +147,7 @@ export interface BuildingConfig {
     jointU: number;                  // vertical-joint gap between columns (along u)
     jointV: number;                  // horizontal-joint gap between rows
     thickness: number;               // panel thickness
+    band?: { enabled: boolean; buffer: number; over?: boolean; proud?: number; groove?: number };   // skin–glass closing band; over: on the panel edge, proud of the face; groove: open reveal GRC to band
     cornerArcDivisions: number;      // tessellation of one curved corner panel
     faces: FaceSpec[];               // perimeter order starting at the front-left tangent point
     holes: Record<HoleType, HoleLayout>;
@@ -196,7 +198,12 @@ export interface BuildingConfig {
     lobbyGlass: { z0: number; z1: number; y0: number; y1: number };
   };
 
-  canopy: { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number; glass?: boolean };   // glass: hung glass canopy on tension rods
+  canopy: { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number; glass?: boolean;
+    /** spider-glass roof from the boundary wall to the building slab; GRC shade (north jaali) hung flat below it. user 2026-12-07
+     *  grc = shade length across the passage, gap = glass top to shade top */
+    wall?: { grc: number; gap: number };
+    /** shade under the wall canopy: GRC jaali plates or horizontal terracotta louvres. user 2026-12-07 */
+    shade: 'grc' | 'louvre' };   // glass: hung glass canopy on tension rods
 
   /** F5 — canopy as a peel of the facade skin from the Zone B edge */
   canopyBlend: {
@@ -247,7 +254,7 @@ export interface BuildingConfig {
   };
 
   materials: Record<
-    'skin' | 'glass' | 'glassFrosted' | 'mullion' | 'slab' | 'slabEdge' | 'concrete' | 'wall' | 'ground' | 'canopy' | 'signage' | 'volume' | 'support' | 'stair' | 'catwalk' | 'partition' | 'door',
+    'skin' | 'glass' | 'glassFrosted' | 'mullion' | 'slab' | 'slabEdge' | 'concrete' | 'wall' | 'ground' | 'canopy' | 'signage' | 'volume' | 'support' | 'stair' | 'catwalk' | 'partition' | 'door' | 'terracotta',
     MaterialSpec
   >;
 
@@ -310,6 +317,7 @@ export const baselineConfig: BuildingConfig = {
     jointU: 0.050,                                                                    // M horizontal joint (pitch 1.244 − 1.194)
     jointV: 0.0514,                                                                   // M vertical joint (5 joints close 3.522 → 23.596)
     thickness: 0.05,                                                                  // user: 50 mm panels
+    band: { enabled: true, buffer: 0.01, groove: 0.05 },   // user 2026-12-07: band 10 mm short of the glass, 50 mm groove to the GRC
     cornerArcDivisions: 9,                                                            // M (OBJ corner panels: 9 facets)
     faces: [
       { id: 'front',    cols: 5,  holeType: 'C' },                                    // M
@@ -442,7 +450,7 @@ export const baselineConfig: BuildingConfig = {
 
   // ref "for canopy and facade ref.pdf" (section, 1:75): canopy top +5994 / soffit +5844 (150), 2850 out from the glass line → model y = FFL − 0.104
   // A-201: canopy centred at z −44.910 (drawn 6644 long; kept 7740), top flush under the skin lintel
-  canopy: { x0: 27.176, x1: 30.026, z0: -48.780, z1: -41.040, y0: 5.812, y1: 5.962, glass: true }, // user 2026-12-07: glass in every option unless it blends with the facade; // user 2026-12-03: 7740 long (z, same centre) × 2250 wide (x, same building edge); was M 9125 × 3000
+  canopy: { x0: 27.176, x1: 30.026, z0: -48.780, z1: -41.040, y0: 5.812, y1: 5.962, glass: true, shade: 'grc' }, // user 2026-12-07: glass in every option unless it blends with the facade; // user 2026-12-03: 7740 long (z, same centre) × 2250 wide (x, same building edge); was M 9125 × 3000
 
   canopyBlend: {
     enabled: false,
@@ -527,6 +535,7 @@ export const baselineConfig: BuildingConfig = {
     stair:    { name: 'Stair_MS_Red',         color: '#9b1c16', roughness: 0.35, metalness: 0.75 },   // user 2026-12-03: MS stair, metallic red
     catwalk:  { name: 'Catwalk_MS_Grating',   color: '#8c9196', roughness: 0.45, metalness: 0.8 },    // A — galvanised MS grating catwalk at every slab
     partition:{ name: 'Wall_Plaster_White',   color: '#e9e6df', roughness: 0.9,  metalness: 0.0 },    // A — internal block walls, plastered
+    terracotta: { name: 'Terracotta_Louvre', color: '#b0603a', roughness: 0.85, metalness: 0.0 }, // user 2026-12-07: wall canopy louvres
     door:     { name: 'Door_Leaf',            color: '#6b5a48', roughness: 0.6,  metalness: 0.1 },    // A — door leaves (schedule FD/D/SD/LD)
     support:  { name: 'Facade_Support_Steel', color: '#3b3e42', roughness: 0.5,  metalness: 0.6 },   // A — skin posts, cleats, braces
   },

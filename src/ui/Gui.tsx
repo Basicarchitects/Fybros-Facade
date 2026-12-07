@@ -94,6 +94,7 @@ export const params: Param[] = [
   P('Curves', 'combScale', 'curves.combScale', { min: 1, max: 100, step: 1, label: 'comb scale' }),
   P('Fillet', 'filletOn', 'skin.fillet.enabled', { label: 'fillet corners' }),
   M('Fillet', 'filletR', 'skin.fillet.radius', { min: 0.2, max: 3, step: 0.05, label: 'fillet radius' }),
+  P('Top', 'wallShade', 'canopy.shade', { options: { 'GRC jaali': 'grc', 'Terracotta louvres': 'louvre' }, label: 'Canopy shade' }),   // user 2026-12-07: outside the folders
   P('Canopy', 'canopyOn', 'canopyBlend.enabled', { label: 'blend into skin' }),
   M('Canopy', 'projection', 'canopyBlend.projection', { min: 2.0, max: 2.35, step: 0.01, label: 'width (2250 +100 max)' }),
   P('Canopy', 'holeMode', 'canopyBlend.holeMode', { options: ['field', 'grid', 'cascade', 'gradient', 'hex', 'none'], label: 'holes' }),
@@ -134,6 +135,7 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
 
   const [v, set] = useControls(() => ({
     Preset: { value: state.preset, label: designMode() === 'new' ? 'Option' : 'Preset', options: Object.fromEntries(presetsFor(designMode()).map(([k, p]) => [p.label, k])) },
+    ...(folders.Top ?? {}),
     View: folder({
       view: {
         value: state.view,
@@ -149,25 +151,22 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
       style: { value: state.style, options: { Sketch: 'sketch', Diagram: 'diagram', Realistic: 'realistic' } },
       edges: state.edges,
       environment: { value: state.environment, label: 'environment' },
-      violations: { value: state.violations, label: 'show violations' },
-      compare: { value: state.compare, label: 'compare ref' },
-      refOpacity: { value: state.refOpacity, min: 0, max: 1, step: 0.05, label: 'ref opacity' },
-    }),
+    }, { collapsed: true }),   // user 2026-12-07: all parameter folders start collapsed
     Massing: folder({
       site: state.layers.site, massing: state.layers.massing, glazing: state.layers.glazing,
       skin: state.layers.skin, canopy: state.layers.canopy, signage: state.layers.signage,
     }, { collapsed: true }),
     Skin: folder(folders.Skin as never, { collapsed: true }),
-    Jaali: folder(folders.Jaali as never),
-    Apertures: folder(folders.Apertures as never),
-    Curves: folder(folders.Curves as never),
-    Canopy: folder(folders.Canopy as never),
-    'Fillet': folder(folders['Fillet'] as never),
+    Jaali: folder(folders.Jaali as never, { collapsed: true }),
+    Apertures: folder(folders.Apertures as never, { collapsed: true }),
+    Curves: folder(folders.Curves as never, { collapsed: true }),
+    Canopy: folder(folders.Canopy as never, { collapsed: true }),
+    'Fillet': folder(folders['Fillet'] as never, { collapsed: true }),
     Export: folder({
       'GLB (Rhino)': button(() => window.__fybrosExport?.('glb')),
       'OBJ + MTL': button(() => window.__fybrosExport?.('obj')),
       'PNG 1920×1080': button(() => window.__fybrosExport?.('png')),
-    }),
+    }, { collapsed: true }),
     'copy link': button(() => navigator.clipboard?.writeText(location.href)),
   }));
 
@@ -242,7 +241,7 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
       view: v.view as AppState['view'],
       human: { station: v.station, eye: v.eye, dist: v.hdist, fov: v.hfov, level: v.level } as AppState['human'],
       style: v.style as AppState['style'],
-      edges: v.edges as boolean, environment: v.environment as boolean, violations: v.violations as boolean, compare: v.compare as boolean, refOpacity: v.refOpacity as number,
+      edges: v.edges as boolean, environment: v.environment as boolean, 
       layers: { site: v.site, massing: v.massing, glazing: v.glazing, skin: v.skin, canopy: v.canopy, signage: v.signage } as AppState['layers'],
       overrides,
     });

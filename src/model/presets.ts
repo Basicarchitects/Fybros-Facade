@@ -42,11 +42,13 @@ function jaali(pattern: keyof typeof JAALI_PITCH, white = false) {
 }
 
 /** New Design: four circle-based GRC jaalis + a bronze mesh whose density changes with the facade orientation. user 2026-12-07 */
-export type NewId = 'ndCircle' | 'ndWheel' | 'ndPill' | 'ndMesh' | 'ndFlow' | 'ndHalftone' | 'ndFlap' | 'ndInterlace';
+export type NewId = 'ndCircle' | 'ndCircleBand' | 'ndWheel' | 'ndPill' | 'ndMesh' | 'ndFlow' | 'ndHalftone' | 'ndFlap' | 'ndInterlace';
 // all New Design options in terracotta GRC (user 2026-12-07)
 const TERRA = { skin: { name: 'Skin_GRC_Terracotta', color: '#c4824a' } };
 const terra = <T extends object>(p: T) => ({ ...p, materials: TERRA });
-export const NEW_IDS: NewId[] = ['ndCircle', 'ndWheel', 'ndPill', 'ndMesh', 'ndFlow', 'ndHalftone', 'ndFlap', 'ndInterlace'];
+/** user 2026-12-07 sketch: spider glass from the boundary wall to the slab, same height; 3000 GRC shade (north panel) flat below */
+const WALL_CANOPY = { grc: 3.0, gap: 0.25 };
+export const NEW_IDS: NewId[] = ['ndCircle', 'ndCircleBand'];   // user 2026-12-07: everything else moved to the archive
 const MESH = (() => {
   const p = jaali('petal');
   // coarse, open diamonds on the north (diffuse light) → fine, dense mesh on the west (low hot sun)
@@ -56,7 +58,13 @@ const MESH = (() => {
 })();
 
 export const presets: Record<PresetId, { label: string; patch: unknown }> = {
-  ndCircle: { label: 'New 1 · terracotta round punctures, staggered', patch: terra(jaali('circle')) },
+  ndCircle: { label: 'New 1 · terracotta round punctures, N Ø290 · S Ø200 · E Ø150 · W Ø100, 75 mm apart', patch: (() => { const p = jaali('circle');
+    return { ...p, canopy: { ...p.canopy, wall: WALL_CANOPY }, skin: { ...p.skin, apertures: { ...p.skin.apertures, jaali: { ...p.skin.apertures.jaali, grad: { d: { N: 0.29, S: 0.2, E: 0.15, W: 0.1 }, gap: 0.075 } } } },
+      materials: TERRA }; })() },   // user 2026-12-07: one size per facade, no variation; N largest, then S, E, W smallest; 50 mm between circles
+  ndCircleBand: { label: 'New 1B · as New 1, concrete band over the GRC panel edge, 40 mm proud', patch: (() => { const p = jaali('circle');
+    return { ...p, canopy: { ...p.canopy, wall: WALL_CANOPY }, skin: { ...p.skin, band: { enabled: true, buffer: 0.01, over: true, proud: 0.04, groove: 0.05 },
+      apertures: { ...p.skin.apertures, jaali: { ...p.skin.apertures.jaali, grad: { d: { N: 0.29, S: 0.2, E: 0.15, W: 0.1 }, gap: 0.075 } } } },
+      materials: TERRA }; })() },   // user 2026-12-07: band over the panel profile instead of behind it
   ndWheel: { label: 'New 2 · terracotta chakra wheels (circle in 6 sectors)', patch: terra(jaali('wheel', true)) },
   ndPill: { label: 'New 3 · terracotta capsule slots, length rolling in long diagonal waves', patch: terra(jaali('pill', true)) },
   ndFlow: { label: 'New 5 · terracotta elliptical openings turning with a flow field', patch: terra(jaali('flow')) },

@@ -47,6 +47,7 @@ html, body, #root { margin: 0; height: 100%; background: var(--bg); color: var(-
 .sun-legend i { display: inline-block; width: 170px; height: 10px; border-radius: 2px; }
 /* openness study panel */
 .open-toggle { left: 236px; background: #2f6f9f; }
+.night-toggle { left: 372px; background: #1f2a44; }
 .wt.openness { top: 12px; bottom: auto; width: min(600px, calc(100vw - 24px)); }
 .open-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 @media (max-width: 560px) { .open-grid { grid-template-columns: 1fr; } }
@@ -80,5 +81,6 @@ canvas { touch-action: none; }
   .wt-toggle { padding: 6px 9px; font-size: 11px; }
   .sun-toggle { left: 108px; }
   .open-toggle { left: 196px; }
+  .night-toggle { left: 316px; }
   .wt, .wt.sun { width: calc(100vw - 24px); max-height: 55vh; }
 }

@@ -89,7 +89,7 @@ function make(spec: MaterialSpec, style: StyleId, key: MaterialKey): THREE.Mater
     if (key === 'ground') common.color = new THREE.Color('#a39f97');
     if (key === 'skin') { if (spec.color.toLowerCase() === '#ffa16f') common.color = new THREE.Color('#b35a2c');   // orange GRC as rendered; other colours (white GRC) kept
       spec = { ...spec, roughness: 0.9, metalness: 0 }; }          // GRC: same colour, matte mineral finish
-    if (key === 'concrete' || key === 'volume') { common.color = new THREE.Color('#c9c5bc'); spec = { ...spec, roughness: 0.88, metalness: 0 }; }
+    if (key === 'concrete' || key === 'volume' || key === 'slab') { common.color = new THREE.Color('#c9c5bc'); spec = { ...spec, roughness: 0.88, metalness: 0 }; }
     if (key === 'slabEdge') { common.color = new THREE.Color('#c9c5bc'); spec = { ...spec, roughness: 0.88, metalness: 0 }; }   // cast concrete, not white (user 2026-12-07)
     if (key === 'glass') { common.color = new THREE.Color('#4f5a63'); spec = { ...spec, roughness: 0.03, metalness: 0.25 }; }   // dark reflective
     m = new THREE.MeshPhysicalMaterial({
@@ -104,7 +104,7 @@ function make(spec: MaterialSpec, style: StyleId, key: MaterialKey): THREE.Mater
     const b = grcBump();
     if (b) { (m as THREE.MeshLambertMaterial).bumpMap = b; (m as THREE.MeshLambertMaterial).bumpScale = style === 'sketch' ? 0.6 : 1.2; }
   }
-  if ((key === 'slabEdge' || key === 'concrete' || key === 'volume') && style === 'realistic') {
+  if ((key === 'slabEdge' || key === 'concrete' || key === 'volume' || key === 'slab') && style === 'realistic') {
     const t = concreteMap();
     const g = grcBump();
     if (t) (m as THREE.MeshPhysicalMaterial).map = t;

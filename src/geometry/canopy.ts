@@ -10,8 +10,114 @@ import { apertureLoops, holeDiameter, holeTypeOf, makeField } from './apertureFi
 /** Baseline: the separate white porch canopy (F5 off). */
 function baselineCanopy(cfg: BuildingConfig, m: Materials, layout?: SkinLayout): THREE.Group {
   const c = cfg.canopy;
+  if (c.wall) return wallCanopy(cfg, m);
   if (c.glass && layout) return glassCanopy(cfg, m, layout);
   return group('Canopy', [mesh('Canopy_Slab', box(c.x0, c.x1, c.y0, c.y1, c.z0, c.z1), m.canopy)]);
+}
+
+/** canopy off the boundary wall (user sketch 2026-12-07): spider glass from the raised boundary wall to the L1 slab edge,
+ *  top = canopy y1 (flush with the slab); below it a flat GRC shade, the north panel's round punctures (Ø290, 75 apart). */
+function wallCanopy(cfg: BuildingConfig, m: Materials): THREE.Group {
+  const c = cfg.canopy, W = c.wall!, zc = (c.z0 + c.z1) / 2, L = c.z1 - c.z0;
+  // inner face of the boundary wall arm facing the building: x = wx(z)
+  let best: { ax: number; az: number; dx: number; dz: number; x: number } | null = null;
+  for (const ring of cfg.site.walls) for (let i = 0; i + 1 < ring.length; i++) {
+    const [ax, az] = ring[i], [bx, bz] = ring[i + 1];
+    if (az === bz || (az - zc) * (bz - zc) > 0) continue;
+    const x = ax + ((zc - az) / (bz - az)) * (bx - ax);
+    if (x > cfg.skin.outline.x1 && (!best || x < best.x)) best = { ax, az, dx: bx - ax, dz: bz - az, x };
+  }
+  if (!best) return group('Canopy', []);
+  const B = best, wx = (z: number) => B.ax + ((z - B.az) / B.dz) * B.dx;
+  const xs = cfg.floors.glassLine.x1 + 0.6;                                // slab edge, 600 out from the glass line
+  const gTop = c.y1, gBot = gTop - 0.026, yArm = gBot - 0.03, yBeam = gBot - 0.1, yG = gTop - W.gap, tG = cfg.skin.thickness;
+  const nP = Math.max(1, Math.round(L / 1.3)), pw = L / nP, zj = Array.from({ length: nP + 1 }, (_, i) => c.z0 + i * pw);
+  const ni = (g: THREE.BufferGeometry) => { const r = g.index ? g.toNonIndexed() : g; r.deleteAttribute('uv'); return r; };
+  const steel: THREE.BufferGeometry[] = [], glass: THREE.BufferGeometry[] = [], grc: THREE.BufferGeometry[] = [], louvre: THREE.BufferGeometry[] = [];
+  const rod = (a: THREE.Vector3, b: THREE.Vector3, r: number) => {
+    const d = b.clone().sub(a), g = new THREE.CylinderGeometry(r, r, d.length(), 12);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()));
+    g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+    steel.push(ni(g));
+  };
+  // flat plate from a plan shape (x, z), top at y, thickness t
+  const plate = (sh: THREE.Shape, y: number, t: number) => {
+    const g = new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false, curveSegments: 24 });
+    g.rotateX(Math.PI / 2);                                                // (x, z) shape → plan, extruded downwards
+    g.translate(0, y, 0);
+    return ni(g);
+  };
+  const quad = (pts: [number, number][]) => { const sh = new THREE.Shape(); sh.moveTo(...pts[0]); pts.slice(1).forEach((q) => sh.lineTo(...q)); sh.closePath(); return sh; };
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+
+  // laminated panes wall → slab, 12 mm joints, 20 mm off the wall
+  for (let i = 0; i < nP; i++) {
+    const z0 = zj[i] + 0.006, z1 = zj[i + 1] - 0.006;
+    glass.push(plate(quad([[xs, z0], [wx(z0) - 0.02, z0], [wx(z1) - 0.02, z1], [xs, z1]]), gTop, 0.026));
+  }
+  // steel beams wall → slab at the pane joints (80×100), spiders near each end, hangers to the GRC shade
+  const gx0 = xs + 0.1, gx1 = (z: number) => wx(z) - 0.02;   // shade slab edge → boundary wall
+  for (const z of zj) {
+    const zA = Math.max(c.z0, z - 0.04), zB = Math.min(c.z1, z + 0.04);
+    steel.push(ni(box(xs - 0.15, wx(z) + 0.1, yBeam - 0.1, yBeam, zA, zB)));
+    for (const x of [xs + 0.3, wx(z) - 0.3]) {
+      rod(V(x, yBeam, z), V(x, yArm, z), 0.035);
+      for (const sz of [-1, 1]) {
+        if (z + sz * 0.01 < c.z0 || z + sz * 0.01 > c.z1) continue;
+        for (const sx of [-1, 1]) {
+          const e = V(x + sx * 0.13, yArm, z + sz * 0.13);
+          rod(V(x, yArm, z), e, 0.014);
+          rod(e, e.clone().setY(gTop + 0.012), 0.022);                       // point fixing through the glass
+        }
+      }
+    }
+    for (const x of [gx0 + 0.3, gx1(z) - 0.3]) rod(V(x, yBeam - 0.1, z), V(x, yG, z), 0.008);   // Ø16 hanger
+  }
+  if (c.shade === 'louvre') {
+    // terracotta louvres: 50 × 150 blades running slab → wall (x) at 200 c/c along the passage, clear of the hangers,
+    // hung from two 20 mm steel carriers running along the passage
+    const bw = 0.05, bd = 0.15, pitch = 0.2, n = Math.floor((L - 0.1) / pitch), z00 = zc - ((n - 1) * pitch) / 2;
+    for (let k = 0; k < n; k++) {
+      const z = z00 + k * pitch;
+      if (zj.some((q) => Math.abs(q - z) < 0.045)) continue;
+      louvre.push(ni(box(gx0, wx(z) - 0.03, yG - bd, yG, z - bw / 2, z + bw / 2)));
+    }
+    for (const x of [gx0 + 0.3, Math.min(wx(c.z0), wx(c.z1)) - 0.35]) steel.push(ni(box(x - 0.02, x + 0.02, yG, yG + 0.02, c.z0 + 0.02, c.z1 - 0.02)));
+  }
+  // GRC shade: one 3000 panel per bay, the north panel's pattern: staggered (hex) rows of round holes, N size + gap + border
+  const J = cfg.skin.apertures.jaali, d = J?.grad?.d.N ?? 0.29, P = d + (J?.grad?.gap ?? 0.075), bord = J?.border ?? 0.075, r = d / 2;
+  for (let i = 0; c.shade !== 'louvre' && i < nP; i++) {
+    const z0 = zj[i] + 0.005, z1 = zj[i + 1] - 0.005, sh = quad([[gx0, z0], [gx1(z0), z0], [gx1(z1), z1], [gx0, z1]]);
+    // as on the wall: u (across the panel) = z, y (along the panel) = x
+    const U0 = z0 + bord + r, U1 = z1 - bord - r, Y0 = gx0 + bord + r, Y1 = Math.min(gx1(z0), gx1(z1)) - bord - r;
+    const h = (P * Math.sqrt(3)) / 2, uc = (U0 + U1) / 2, nr = Math.floor((Y1 - Y0) / h + 1e-9), yb = (Y0 + Y1) / 2 - (nr * h) / 2;
+    const nu = Math.ceil((U1 - U0) / P) + 1;
+    for (let k = 0; k <= nr; k++) for (let cc = -nu; cc <= nu; cc++) {
+      const u = uc + cc * P + (k % 2 ? P / 2 : 0), y = yb + k * h;
+      if (u < U0 - 1e-9 || u > U1 + 1e-9) continue;
+      const hp = new THREE.Path();
+      hp.absarc(y, u, r, 0, Math.PI * 2, true);
+      sh.holes.push(hp);
+    }
+    grc.push(plate(sh, yG, tG));
+  }
+  // boundary wall raised behind the canopy (local frame along the wall)
+  const t = new THREE.Vector3(B.dx, 0, B.dz).normalize();
+  if (t.z < 0) t.negate();
+  const M = new THREE.Matrix4().makeBasis(t, new THREE.Vector3(0, 1, 0), new THREE.Vector3(-t.z, 0, t.x)).setPosition(wx(zc), 0, zc);
+  const wall = box(-L / 2 - 0.3, L / 2 + 0.3, cfg.site.wallY[1], gTop + 0.3, -0.23, 0).applyMatrix4(M);
+  const out = (name: string, gs: THREE.BufferGeometry[], mat: THREE.Material) => {
+    const g = mergeGeometries(gs)!;
+    g.computeVertexNormals();
+    return mesh(name, g, mat);
+  };
+  return group('Canopy', [
+    out('Canopy_Glass', glass, m.glass),
+    out('Canopy_Spider_Steel', steel, m.support),
+    ...(grc.length ? [out('Canopy_GRC_Shade', grc, m.skin)] : []),
+    ...(louvre.length ? [out('Canopy_Terracotta_Louvres', louvre, m.terracotta)] : []),
+    mesh('Canopy_Wall_Raise', wall, m.wall),
+  ]);
 }
 
 /** laminated glass canopy, back edge in a wall channel, front edge hung on tension rods

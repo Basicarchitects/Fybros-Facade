@@ -21,6 +21,8 @@ export interface AppState {
   violations: boolean;
   /** realistic style: street, trees, sky around the building (off = plain building on white) */
   environment: boolean;
+  /** night view: interior + facade lighting (user 2026-12-07) */
+  night?: boolean;
   overrides: unknown;
   /** F7 walkthrough: preset / custom keyframes + recording settings */
   walk: WalkSettings;

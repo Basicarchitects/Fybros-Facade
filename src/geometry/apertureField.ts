@@ -410,7 +410,38 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
       }
     }
   };
-  if (J) {
+  if (J?.grad) {
+    // New 1: one hole size per facade, constant over the whole facade (N largest → S → E → W smallest), staggered
+    // hex grid (offset rows, not columns or random; user 2026-12-07) with a fixed clear gap, so smaller holes = more holes. user 2026-12-07: Ø300 N … Ø100 W, 50 mm between circles
+    const G = J.grad;
+    holes = []; area = {};
+    for (const piece of layout.pieces) {
+      piece.holes = [];
+      const face = piece.column.face, col = piece.column;
+      area[face] ??= [0, 0];
+      area[face][0] += polyArea(piece.outline);
+      if (!s.showHoles) continue;
+      const F = FACADE_OF[face] ?? 'N', [y0, y1] = layout.rows[piece.row], b = J.border, d = G.d[F], r = d / 2, P = d + G.gap;
+      const U0 = col.u0 + b + r, U1 = col.u1 - b - r, Y0 = y0 + b + r, Y1 = y1 - b - r;
+      if (U1 < U0 - 1e-9 || Y1 < Y0 - 1e-9) continue;
+      // staggered (hex) grid centred on the panel: every other row shifted half a pitch (not columns, not random). user 2026-12-07
+      const h = (P * Math.sqrt(3)) / 2, uc = (U0 + U1) / 2, nr = Math.floor((Y1 - Y0) / h + 1e-9), yb = (Y0 + Y1) / 2 - (nr * h) / 2;
+      const nu = Math.ceil((U1 - U0) / P) + 1;
+      for (let k = 0; k <= nr; k++) {
+        const y = yb + k * h, off = k % 2 ? P / 2 : 0;
+        for (let c = -nu; c <= nu; c++) {
+          const u = uc + c * P + off;
+          if (u < U0 - 1e-9 || u > U1 + 1e-9) continue;
+          if (piece.trimmed && (!pointInPoly(u, y, piece.outline) || distToLoop(u, y, piece.outline) < r + b - 2e-3)) continue;
+          const loop = circle(u, y, r, Math.max(16, Math.round(s.circleSegments * Math.sqrt(d / 0.3))));
+          piece.holes.push(loop);
+          const pp = at(u, y, col.seg);
+          holes.push({ piece, u, y, d, violation: false, x: pp.x, z: pp.z, tone: d });
+          area[face][1] += polyArea(loop);
+        }
+      }
+    }
+  } else if (J) {
     // solve the pitch for each facade's openness, then correct once for the borders / trimmed edges
     const target = (f: Facade, k = 1) => Math.min(0.95, (a.targetOpenness[f] / 100) * k);
     const pitch = {} as PerFacade<number>;

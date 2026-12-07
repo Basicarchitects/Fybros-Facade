@@ -90,7 +90,7 @@ export function buildSupports(cfg: BuildingConfig, layout: SkinLayout, mat: THRE
   // MS catwalks: deck (40) flush with each slab top + edge angle (50 × 150) behind the skin, wherever the skin passes the slab
   geos = walk;
   const coveredAt = (u: number, y: number) => cols.some((c) => u >= c.u0 && u <= c.u1 && covered(c, u, y));
-  const step = 0.1, d0 = t + 0.003;
+  const step = 0.02, d0 = t + 0.003;   // fine step: the deck ends at the edge band, no stubs into openings (user 2026-12-07)
   for (const [si, [, yTop]] of slabs.entries()) {
     const gap = gapOf(si);
     let run: number[] = [];
@@ -107,7 +107,7 @@ export function buildSupports(cfg: BuildingConfig, layout: SkinLayout, mat: THRE
     };
     for (let u = 0; u <= L + 1e-6; u += step) {
       const uu = Math.min(u, L);
-      if (coveredAt(uu, yTop + 0.15) || coveredAt(uu, yTop - 0.3)) run.push(uu); else flush();
+      if (coveredAt(uu, yTop + 0.15) && coveredAt(uu, yTop - 0.3)) run.push(uu); else flush();   // skin above and below: inside the banded cavity
     }
     flush();
   }

@@ -84,14 +84,34 @@ function useTextures() {
   }, []);
 }
 
+/* --------------------------- street lamps (night) --------------------------- */
+
+/** 8 m poles on the far footpath, heads over the road; light cut off at 15 m so none reaches the facade skin */
+function StreetLamps({ x, arm, y, zs }: { x: number; arm: number; y: number; zs: number[] }) {
+  return (
+    <group name="__lamps">
+      {zs.map((z) => (
+        <group key={z} position={[x, y, z]}>
+          <mesh position={[0, 4, 0]}><cylinderGeometry args={[0.06, 0.09, 8, 8]} /><meshStandardMaterial color="#3a3d40" roughness={0.6} metalness={0.6} /></mesh>
+          <mesh position={[arm / 2, 7.95, 0]}><boxGeometry args={[Math.abs(arm), 0.08, 0.08]} /><meshStandardMaterial color="#3a3d40" roughness={0.6} metalness={0.6} /></mesh>
+          <mesh position={[arm, 7.88, 0]}><boxGeometry args={[0.6, 0.06, 0.25]} /><meshBasicMaterial color={new THREE.Color('#ffd7a3').multiplyScalar(6)} /></mesh>
+          <pointLight position={[arm, 7.7, 0]} color="#ffcf96" intensity={260} distance={15} decay={2} />
+        </group>
+      ))}
+    </group>
+  );
+}
+
 /* ----------------------------------- sky ----------------------------------- */
 
-function Sky() {
+function Sky({ night = false }: { night?: boolean }) {
   const mat = useMemo(() => new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color('#aeb8c1') }, horizon: { value: new THREE.Color('#e4e7e8') }, ground: { value: new THREE.Color('#c9ccc8') } },
+    uniforms: night
+      ? { top: { value: new THREE.Color('#02040a') }, horizon: { value: new THREE.Color('#141c2c') }, ground: { value: new THREE.Color('#07080a') }, cloud: { value: 0.12 } }
+      : { top: { value: new THREE.Color('#aeb8c1') }, horizon: { value: new THREE.Color('#e4e7e8') }, ground: { value: new THREE.Color('#c9ccc8') }, cloud: { value: 0.95 } },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 ground; varying vec3 vP;
+    fragmentShader: `uniform float cloud; uniform vec3 top; uniform vec3 horizon; uniform vec3 ground; varying vec3 vP;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
       float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
         return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
@@ -99,11 +119,11 @@ function Sky() {
         vec3 c = y > 0. ? mix(horizon, top, pow(smoothstep(0., .9, y), .7)) : ground;
         vec2 q = vP.xz / max(y, .08) * 1.6;                                   // soft overcast cloud mottling
         float cl = n(q) * .5 + n(q * 2.3) * .3 + n(q * 5.1) * .2;
-        if (y > 0.) c = mix(c, vec3(.95), smoothstep(.45, .85, cl) * .35 * smoothstep(0., .25, y));
+        if (y > 0.) c = mix(c, vec3(cloud), smoothstep(.45, .85, cl) * .35 * smoothstep(0., .25, y));
         gl_FragColor = vec4(c, 1.);
         #include <colorspace_fragment>
       }`,
-  }), []);
+  }), [night]);
   return <mesh material={mat} renderOrder={-1}><sphereGeometry args={[1500, 32, 16]} /></mesh>;
 }
 
@@ -250,7 +270,7 @@ function ContextBlocks() {
 
 /* --------------------------------- streets --------------------------------- */
 
-export function Surroundings({ cfg }: { cfg: BuildingConfig }) {
+export function Surroundings({ cfg, night = false }: { cfg: BuildingConfig; night?: boolean }) {
   const T = useTextures();
   const gnd = cfg.site.ground;
   // street sits right outside the boundary wall (no deep setback): footpath from the wall line, then the carriageway;
@@ -318,7 +338,8 @@ export function Surroundings({ cfg }: { cfg: BuildingConfig }) {
 
   return (
     <group name="__surroundings">
-      <Sky />
+      <Sky night={night} />
+      {night && <StreetLamps x={fp2 - 0.4} arm={-2.2} y={yTop} zs={[-130, -100, -70, -40, -10, 20, 50]} />}
       {/* lawn everywhere else */}
       <mesh rotation-x={-Math.PI / 2} position={[0, gnd.y1 - 0.17, 0]} receiveShadow>
         <planeGeometry args={[2400, 2400]} />

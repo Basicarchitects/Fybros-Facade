@@ -14,7 +14,10 @@ export function buildMassing(cfg: BuildingConfig, m: Materials): THREE.Group {
   const slabs = f.slabs.map(([a, b], i) => mesh(`Slab_L${i + 1}`, plate(i === 0 ? f.slabOutline : upper, a, b), m.slabEdge));
   // In the source model the bands start inside the slab (coplanar bottoms → z-fighting);
   // only the part above the slab is visible, so start each band at its slab's top.
-  const bands = f.bands.map(([a, b], i) => mesh(`SlabBand_L${i + 1}`, ring(f.frameLine, 0.1, Math.max(a, f.slabs[i][1]), b), m.slab));
+  // user 2026-12-07: the band clashed with the transom (frameLine = glass line on the straights, R1400 < R1800 at the
+  // corners → poked through); it now sits 5 mm behind the transom, so the transom is the front surface
+  const bandLine = insetRect(f.glassLine, f.mullion.depth + 0.005);
+  const bands = f.bands.map(([a, b], i) => mesh(`SlabBand_L${i + 1}`, ring(bandLine, 0.1, Math.max(a, f.slabs[i][1]), b), m.slab));
   const ceilings = f.ceilings.map(([a, b], i) => mesh(`Ceiling_L${i + 1}`, plate(f.frameLine, a, b), m.slab));
 
   // perimeter RC columns from the plans (stilt FFL → terrace slab), each behind a frosted pane of the glazing

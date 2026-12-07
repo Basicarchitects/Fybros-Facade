@@ -8,6 +8,7 @@ import { buildSite } from './site';
 import { buildCanopy } from './canopy';
 import { buildSignage } from './signage';
 import { buildSupports } from './supports';
+import { buildBand } from './band';
 import { buildStair, buildOHT } from './stair';
 import { buildInteriors } from './interiors';
 import { buildCurveEdges, buildCurvatureComb, curveStats, type CurveStats } from './curves';
@@ -36,6 +37,8 @@ export function buildBuilding(cfg: BuildingConfig, style: StyleId = 'realistic')
   const skinGroup = buildSkin(cfg, skin, mats.skin);
   const support = buildSupports(cfg, skin, mats.support, mats.catwalk);       // steel behind the joints, on the Skin layer
   if (support) skinGroup.add(support);
+  const band = buildBand(cfg, skin, mats.concrete);   // cast-concrete finish (user 2026-12-07)                               // return band skin → glass at every free edge
+  if (band) skinGroup.add(band);
   const flaps = buildFlaps(cfg, skin, mats.skin);                            // punched-disc option: the discs, hinged and tilted
   if (flaps) skinGroup.add(flaps);
 
