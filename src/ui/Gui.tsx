@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { button, folder, useControls } from 'leva';
 import type { AppState } from '../model/urlState';
-import { presets, resolveConfig, type PresetId } from '../model/presets';
+import { designMode, presets, presetsFor, resolveConfig, type PresetId } from '../model/presets';
 import type { BuildingConfig } from '../model/config';
 import type { BuildResult } from '../geometry/buildBuilding';
 
@@ -39,7 +39,7 @@ export const params: Param[] = [
   M('Skin', 'thickness', 'skin.thickness', { min: 0, max: 0.1, step: 0.005 }),
   P('Apertures', 'graded', 'skin.apertures.graded', { label: 'parametric (off = measured)' }),
   P('Jaali', 'jaaliOn', 'skin.apertures.jaali.enabled', { label: 'GRC jaali' }),
-  P('Jaali', 'jPattern', 'skin.apertures.jaali.pattern', { ...JAALI, options: { 'Flower petals (6)': 'petal', 'Quatrefoil (4)': 'quatrefoil', 'Curved stars': 'star', '8-point star': 'octagram', 'Hexagon honeycomb': 'hex', 'Rosette (6 teardrops)': 'rosette' }, label: 'pattern' }),
+  P('Jaali', 'jPattern', 'skin.apertures.jaali.pattern', { ...JAALI, options: { 'Flower petals (6)': 'petal', 'Quatrefoil (4)': 'quatrefoil', 'Curved stars': 'star', '8-point star': 'octagram', 'Hexagon honeycomb': 'hex', 'Rosette (6 teardrops)': 'rosette', 'Mesh (diamonds)': 'mesh', Circles: 'circle', 'Big + small circles': 'cluster', Crescents: 'crescent', 'Quarter-circle arcs': 'truchet', 'Chakra wheels': 'wheel', 'Fish-scale arches': 'scale' }, label: 'pattern' }),
   P('Jaali', 'joN', 'skin.apertures.jaali.open.N', { ...JAALI, min: 2, max: 50, step: 1, label: 'opening North %' }),
   P('Jaali', 'joS', 'skin.apertures.jaali.open.S', { ...JAALI, min: 2, max: 50, step: 1, label: 'opening South %' }),
   P('Jaali', 'joE', 'skin.apertures.jaali.open.E', { ...JAALI, min: 2, max: 50, step: 1, label: 'opening East %' }),
@@ -133,7 +133,7 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
   for (const p of params) (folders[p.folder] ??= {})[p.key] = { value: v0[p.key], ...p.schema };
 
   const [v, set] = useControls(() => ({
-    Preset: { value: state.preset, options: Object.fromEntries(Object.entries(presets).map(([k, p]) => [p.label, k])) },
+    Preset: { value: state.preset, label: designMode() === 'new' ? 'Option' : 'Preset', options: Object.fromEntries(presetsFor(designMode()).map(([k, p]) => [p.label, k])) },
     View: folder({
       view: {
         value: state.view,

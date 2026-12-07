@@ -11,7 +11,7 @@ export function deepMerge<T>(base: T, patch: unknown): T {
   return out as T;
 }
 
-export type PresetId = 'jaaliPetal' | 'jaaliQuatrefoil' | 'jaaliStar' | 'jaaliOctagram' | 'jaaliHex' | 'jaaliRosette' | 'baseline' | 'gradedNW' | 'curvesArch' | 'curvesSwoop' | 'curvesWave' | 'waveTri' | 'waveHex' | 'waveDiamond' | 'waveRectIrr' | 'waveSlots' | 'waveSplit' | 'anjali' | 'anjali2' | 'anjali3' | AnjCanopy;
+export type PresetId = NewId | 'jaaliPetal' | 'jaaliQuatrefoil' | 'jaaliStar' | 'jaaliOctagram' | 'jaaliHex' | 'jaaliRosette' | 'baseline' | 'gradedNW' | 'curvesArch' | 'curvesSwoop' | 'curvesWave' | 'waveTri' | 'waveHex' | 'waveDiamond' | 'waveRectIrr' | 'waveSlots' | 'waveSplit' | 'anjali' | 'anjali2' | 'anjali3' | AnjCanopy;
 type AnjCanopy = `anjali2_${'grid' | 'cascade' | 'gradient' | 'hex'}_fillet` | `anjali2_wave_${'ripple' | 'swell'}` | 'anjali2_glass';
 
 /** Anjali options: panel row joints centred on the slab mid-lines (7.221 / 11.021 / 14.821 / 18.546), top joint + skin top unchanged */
@@ -24,7 +24,9 @@ const OPT1_U1 = 41.251;
 /** GRC jaali options: the project's GRC panels (Fillet option 1 form) with a lattice jaali; the pitch per facade comes from its
  *  openness target (N 49 % → big openings, S/E/W ~16 % → small, dense openings). user 2026-12-07 */
 const JAALI_PITCH = { petal: { N: 0.5, S: 0.3, E: 0.28, W: 0.28 }, quatrefoil: { N: 0.5, S: 0.21, E: 0.2, W: 0.2 }, star: { N: 0.6, S: 0.45, E: 0.4, W: 0.4 },
-  octagram: { N: 0.55, S: 0.3, E: 0.3, W: 0.3 }, hex: { N: 0.45, S: 0.25, E: 0.25, W: 0.25 }, rosette: { N: 0.55, S: 0.35, E: 0.32, W: 0.32 } };   // m: pattern size; opening % per facade is set separately (jaali.open). user 2026-12-07
+  octagram: { N: 0.55, S: 0.3, E: 0.3, W: 0.3 },
+  circle: { N: 0.4, S: 0.26, E: 0.24, W: 0.24 }, cluster: { N: 0.55, S: 0.4, E: 0.36, W: 0.36 }, crescent: { N: 0.5, S: 0.34, E: 0.3, W: 0.3 }, scale: { N: 0.45, S: 0.3, E: 0.28, W: 0.28 },
+  truchet: { N: 0.6, S: 0.42, E: 0.38, W: 0.38 }, wheel: { N: 0.6, S: 0.42, E: 0.38, W: 0.38 }, hex: { N: 0.45, S: 0.25, E: 0.25, W: 0.25 }, rosette: { N: 0.55, S: 0.35, E: 0.32, W: 0.32 } };   // m: pattern size; opening % per facade is set separately (jaali.open). user 2026-12-07
 function jaali(pattern: keyof typeof JAALI_PITCH, white = false) {
   return {
     skin: {
@@ -37,7 +39,23 @@ function jaali(pattern: keyof typeof JAALI_PITCH, white = false) {
   };
 }
 
+/** New Design: four circle-based GRC jaalis + a bronze mesh whose density changes with the facade orientation. user 2026-12-07 */
+export type NewId = 'ndCircle' | 'ndTruchet' | 'ndWheel' | 'ndScale' | 'ndMesh';
+export const NEW_IDS: NewId[] = ['ndCircle', 'ndTruchet', 'ndWheel', 'ndScale', 'ndMesh'];
+const MESH = (() => {
+  const p = jaali('petal');
+  // coarse, open diamonds on the north (diffuse light) → fine, dense mesh on the west (low hot sun)
+  return { ...p, skin: { ...p.skin, apertures: { ...p.skin.apertures, jaali: { enabled: true, pattern: 'mesh', rib: 0.025, border: 0.05,
+    pitch: { N: 0.6, S: 0.36, E: 0.24, W: 0.18 } } } },
+    materials: { skin: { name: 'Skin_Mesh_Bronze', color: '#6e6256', roughness: 0.45, metalness: 0.6 } } };
+})();
+
 export const presets: Record<PresetId, { label: string; patch: unknown }> = {
+  ndCircle: { label: 'New 1 · round punctures, staggered', patch: jaali('circle') },
+  ndTruchet: { label: 'New 2 · meandering quarter-circle arcs (Truchet)', patch: jaali('truchet') },
+  ndWheel: { label: 'New 3 · sandstone chakra wheels (circle in 6 sectors)', patch: jaali('wheel', true) },
+  ndScale: { label: 'New 4 · sandstone fish-scale arches (half circles)', patch: jaali('scale', true) },
+  ndMesh: { label: 'New 5 · bronze mesh, density by side (N open → W dense)', patch: MESH },
   jaaliPetal: { label: 'GRC jaali A · flower petals (6-petal), large on N, dense on E/W', patch: jaali('petal') },
   jaaliQuatrefoil: { label: 'GRC jaali B · quatrefoil (4-petal), large on N, dense on E/W', patch: jaali('quatrefoil') },
   jaaliStar: { label: 'GRC jaali C · curved stars (petal negative), large on N, dense on E/W', patch: jaali('star') },
@@ -105,3 +123,9 @@ function anjaliCanopies() {
   };
   return out;
 }
+
+/** welcome-page choice: 'new' = New Design (the five NEW_IDS), 'archive' = every earlier option. Kept in ?d= */
+export type DesignMode = 'new' | 'archive';
+export const designMode = (): DesignMode | null => { const d = new URLSearchParams(location.search).get('d'); return d === 'new' || d === 'archive' ? d : null; };
+export const presetsFor = (m: DesignMode | null) =>
+  Object.entries(presets).filter(([k]) => m === null || (NEW_IDS as string[]).includes(k) === (m === 'new')) as [PresetId, (typeof presets)[PresetId]][];

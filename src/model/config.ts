@@ -101,7 +101,10 @@ export interface ApertureField {
   /** GRC jaali: a lattice pattern tiled over every panel instead of the hole grid; pitch per facade from its openness target */
   jaali?: {
     enabled: boolean;
-    pattern: 'petal' | 'quatrefoil' | 'star' | 'octagram' | 'hex' | 'rosette';
+    pattern: 'petal' | 'quatrefoil' | 'star' | 'octagram' | 'hex' | 'rosette' | 'mesh' | 'circle' | 'cluster' | 'crescent' | 'scale' | 'truchet' | 'wheel';
+    /** size variation over each facade (New Design): 'rings' = concentric circles of large/small openings round the facade
+     *  centre, 'flow' = soft drifting density (mesh). amp 0..1 = how much the openings shrink in the small bands, wave = band spacing (m) */
+    vary?: { mode: 'rings' | 'flow'; amp: number; wave: number };
     rib: number;              // m: GRC rib between openings
     border: number;           // m: solid frame round each panel
     pitch?: Partial<PerFacade<number>>;   // m: pattern size (lattice pitch) per facade (else solved from targetOpenness)

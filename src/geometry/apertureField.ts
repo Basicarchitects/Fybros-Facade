@@ -325,6 +325,25 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
   const dFac: PerFacade<number> = { ...a.facadeD };
   const J = a.jaali?.enabled ? a.jaali : null;
   /** GRC jaali: one lattice per panel (centred, inside a solid border), pitch per facade */
+  // New Design: opening size varies over each facade (concentric rings round the facade centre, or a soft drifting density)
+  const box = {} as PerFacade<[number, number, number, number]>;
+  for (const piece of layout.pieces) {
+    const F = FACADE_OF[piece.column.face] ?? 'N', [y0, y1] = layout.rows[piece.row], b = (box[F] ??= [Infinity, -Infinity, Infinity, -Infinity]);
+    b[0] = Math.min(b[0], piece.column.u0); b[1] = Math.max(b[1], piece.column.u1); b[2] = Math.min(b[2], y0); b[3] = Math.max(b[3], y1);
+  }
+  const V = J?.vary;
+  const varyAt = (F: Facade, u: number, y: number): number => {
+    if (!V || !(V.amp > 0) || !box[F]) return 1;
+    const [u0, u1, y0, y1] = box[F], W = V.wave, TAU = Math.PI * 2;
+    let t: number;
+    if (V.mode === 'rings') t = 0.5 - 0.5 * Math.cos((TAU * Math.hypot(u - (u0 + u1) / 2, y - (y0 + y1) / 2)) / W);   // 0 at the centre (large) → 1 half a wave out (small)
+    else {
+      const uu = (u - u0) / W, yy = (y - y0) / W;
+      t = 0.5 + 0.28 * Math.sin(TAU * uu + 1.8 * Math.sin(TAU * yy * 0.6)) + 0.22 * Math.sin(TAU * yy * 0.9 + 0.8 * Math.cos(TAU * uu * 0.45));
+      t = Math.min(1, Math.max(0, t));
+    }
+    return (1 - V.amp * t) / (1 - V.amp / 2);                 // mean ≈ 1: the rings swing the openings either side of the facade size
+  };
   const placeJaali = (pitch: PerFacade<number>, scale: PerFacade<number>, rib: PerFacade<number>) => {
     holes = []; area = {};
     for (const piece of layout.pieces) {
@@ -333,8 +352,9 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
       area[face] ??= [0, 0];
       area[face][0] += polyArea(piece.outline);
       if (!s.showHoles) continue;
-      const F = FACADE_OF[face] ?? 'N', [y0, y1] = layout.rows[piece.row], R = pitch[F], k = scale[F];
+      const F = FACADE_OF[face] ?? 'N', [y0, y1] = layout.rows[piece.row], R = pitch[F], k0 = scale[F];
       for (const o of jaaliTile(J!.pattern, R, rib[F], col.u0, col.u1, y0, y1)) {
+        const k = Math.min(1, k0 * varyAt(F, o.u, o.y));             // never past full size (the rib stays)
         if (k < 0.999) o.loop = o.loop.map(([u, y]) => [o.u + (u - o.u) * k, o.y + (y - o.y) * k] as Vec2);   // opening size, same pattern
         // keep openings fully inside the piece with the border all round (box test first, then the outline)
         const b = J!.border;
@@ -383,11 +403,11 @@ export function applyApertures(cfg: BuildingConfig, layout: SkinLayout): { holes
       pitch[f] = Math.min(J.pitchMax, J.pitch?.[f] ?? solveJaaliPitch(J.pattern, target(f), J.rib, J.pitchMin, J.pitchMax));
       loss[f] = 0.75; q[f] = solveQ(f, want(f) / loss[f]);
     }
-    for (let pass = 0; pass < 3; pass++) {
+    for (let pass = 0, passes = V ? 5 : 3; pass < passes; pass++) {
       const scale = {} as PerFacade<number>, rib = {} as PerFacade<number>;
       for (const f of FACADES) { scale[f] = Math.min(1, q[f]); rib[f] = ribOf(q[f]); }
       placeJaali(pitch, scale, rib);
-      if (pass === 2) break;
+      if (pass === passes - 1) break;
       const sums = facadeSums();
       let again = false;
       for (const f of FACADES) {

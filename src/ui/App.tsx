@@ -9,6 +9,7 @@ import { exportGLB } from '../export/exportGLB';
 import { exportOBJ } from '../export/exportOBJ';
 import { download, exportPNG } from '../export/exportPNG';
 import { resolveConfig } from '../model/presets';
+import { HomeButton } from './Welcome';
 import { readState, writeState, type AppState } from '../model/urlState';
 
 /** leva bug: an open folder keeps a stale fixed px height when its transitionend never fires (e.g. rows shown/hidden
@@ -315,12 +316,15 @@ export function App() {
     : lock
       ? win.w / win.h > a ? { w: win.h * a, h: win.h } : { w: win.w, h: win.w / a }
       : { w: win.w, h: win.h };
+  // phones: panel starts collapsed and never wider than the screen
+  const mobile = win.w < 700, pw = mobile ? Math.min(panelW, win.w - 96) : panelW;   // leaves room for the Home button
   const recScale = sized ? Math.min(win.w / box.w, win.h / box.h) : 1;
 
   return (
     <div className="stage">
-      <Leva hidden={widget} collapsed={false} titleBar={{ title: 'Fybros facade' }}
-        theme={{ sizes: { rootWidth: `${panelW}px`, controlWidth: `${Math.round(panelW * 0.5)}px` } }} />
+      <Leva hidden={widget} collapsed={mobile} titleBar={{ title: 'Fybros facade' }}
+        theme={{ sizes: { rootWidth: `${pw}px`, controlWidth: `${Math.round(pw * 0.5)}px` } }} />
+      {!widget && !recordMode && <HomeButton />}
       {!widget && (
         <div
           title="drag to resize panel"
@@ -370,7 +374,7 @@ export function App() {
         {state.compare && lock && <CompareOverlay src={cfg.camera.master.refImage} opacity={state.refOpacity} />}
       </div>
       {!widget && state.view === 'human' && wMode === 'off' && (
-        <div style={{ position: 'fixed', left: 12, top: 12, padding: '6px 10px', font: '12px system-ui', color: '#fff',
+        <div style={{ position: 'fixed', left: 12, top: 48, padding: '6px 10px', font: '12px system-ui', color: '#fff',
           background: 'rgba(0,0,0,0.55)', borderRadius: 6, pointerEvents: 'none', zIndex: 1000 }}>
           Human view · drag = look · WASD/arrows = walk (Shift run) · Q/E = down/up · wheel = zoom
         </div>

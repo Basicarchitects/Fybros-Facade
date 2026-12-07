@@ -54,3 +54,31 @@ html, body, #root { margin: 0; height: 100%; background: var(--bg); color: var(-
 .open-card .seg button { padding: 2px 7px; font-size: 11px; }
 .sun-tab td.bad, .bad-txt { color: #ff8a7a; font-weight: 600; }
 .ok-txt { color: #8fd18f; font-weight: 600; }
+
+/* welcome page */
+.welcome { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 40px; background: #f4f1ec; color: #1d1d1b; font-family: system-ui, sans-serif; padding: 24px; }
+.wc-head { text-align: center; }
+.wc-kicker { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: #8a7f73; }
+.welcome h1 { margin: 6px 0 0; font-size: clamp(30px, 4vw, 46px); font-weight: 600; letter-spacing: -.01em; }
+.wc-cards { display: flex; gap: 24px; flex-wrap: wrap; justify-content: center; }
+.wc-card { width: min(340px, 86vw); min-height: 200px; display: flex; flex-direction: column; gap: 10px; text-align: left; padding: 28px; border-radius: 12px;
+  border: 1px solid #d9d2c7; background: #fff; color: inherit; font: inherit; cursor: pointer; transition: transform .15s, box-shadow .15s, border-color .15s; }
+.wc-card:hover, .wc-card:focus-visible { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(0,0,0,.08); border-color: #b5531f; outline: none; }
+.wc-card.new { background: #1d1d1b; color: #f4f1ec; border-color: #1d1d1b; }
+.wc-card.new:hover, .wc-card.new:focus-visible { border-color: #e07a3f; }
+.wc-tag { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #b5531f; font-weight: 600; }
+.wc-card.new .wc-tag { color: #e07a3f; }
+.wc-title { font-size: 24px; font-weight: 600; }
+.wc-text { font-size: 14px; line-height: 1.5; opacity: .75; }
+.home-btn { position: fixed; left: 12px; top: 12px; z-index: 1002; font: 600 12px system-ui; padding: 7px 12px; border-radius: 6px; border: 0; background: #1d1d1b; color: #fff; cursor: pointer; }
+
+/* mobile: touch drags orbit / look instead of scrolling the page; compact buttons */
+canvas { touch-action: none; }
+@media (max-width: 700px) {
+  .welcome { justify-content: flex-start; padding-top: 48px; overflow: auto; }
+  .wc-card { min-height: 0; padding: 20px; }
+  .wt-toggle { padding: 6px 9px; font-size: 11px; }
+  .sun-toggle { left: 108px; }
+  .open-toggle { left: 196px; }
+  .wt, .wt.sun { width: calc(100vw - 24px); max-height: 55vh; }
+}

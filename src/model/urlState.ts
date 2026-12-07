@@ -1,5 +1,5 @@
 import type { StyleId, ViewId } from './config';
-import { presets, type PresetId } from './presets';
+import { designMode, presets, presetsFor, type PresetId } from './presets';
 
 /** signature of a preset's patch: overrides saved against an older definition of the preset are dropped */
 const sigOf = (id: PresetId) => JSON.stringify(presets[id]?.patch ?? null);
@@ -54,6 +54,9 @@ export function readState(): AppState {
     try { st = { ...st, ...JSON.parse(dec(m[1])) }; } catch { /* ignore malformed hash */ }
   }
   if (st.sig !== sigOf(st.preset)) st.overrides = {};
+  // welcome-page mode: keep the preset inside the chosen set
+  const mode = designMode(), allowed = presetsFor(mode).map(([k]) => k);
+  if (mode && !allowed.includes(st.preset)) { st.preset = allowed[0]; st.overrides = {}; }
   const view = q.get('view') as ViewId | null;
   const style = q.get('style') as StyleId | null;
   if (view) st.view = view;

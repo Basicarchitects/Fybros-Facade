@@ -8,16 +8,28 @@ import type { Vec2 } from '../model/config';
  *  octagram   – Islamic 8-point star on a square lattice
  *  hex        – hexagon honeycomb
  *  rosette    – 6 teardrop petals round a round centre, one flower per node
+ *  circle     – round punctures on a staggered (triangular) grid
+ *  cluster    – big circles on the nodes + small circles in every gap (two sizes)
+ *  crescent   – crescent moons (a circle minus an offset circle), turning 60° from node to node
+ *  truchet    – quarter-circle slots, each square tile turned at random: the arcs link into meandering curves (ribs at tile edges)
+ *  wheel      – chakra: a circle split into 6 sectors by spokes round a solid hub
+ *  scale      – fish-scale arches: half circles, rounded side up, rows offset by half a pitch
+ *  mesh       – expanded-metal look: wide diamonds on a staggered (rhombic) lattice, 2:1
  * R = lattice pitch (m), t = GRC rib width between openings (m).
  */
-export type JaaliPattern = 'petal' | 'quatrefoil' | 'star' | 'octagram' | 'hex' | 'rosette';
-const SQUARE = (p: JaaliPattern) => p === 'quatrefoil' || p === 'octagram';
-const MOTIF = (p: JaaliPattern) => p === 'octagram' || p === 'hex' || p === 'rosette';
+export type JaaliPattern = 'petal' | 'quatrefoil' | 'star' | 'octagram' | 'hex' | 'rosette' | 'mesh' | 'circle' | 'cluster' | 'crescent' | 'scale' | 'truchet' | 'wheel';
+const SQUARE = (p: JaaliPattern) => p === 'quatrefoil' || p === 'octagram' || p === 'truchet';
+const MOTIF = (p: JaaliPattern) => p !== 'petal' && p !== 'quatrefoil' && p !== 'star';
+const MESH_H = 0.5;                                    // mesh diamond height / width
+/** row step of the lattice (for the tiling extent) */
+const rowStep = (p: JaaliPattern, R: number, t = 0) => (p === 'mesh' ? (R * MESH_H) / 2 : p === 'scale' ? R / 2 + t / 2 : SQUARE(p) ? R : (R * S3) / 2);
 
 const S3 = Math.sqrt(3);
 
 interface Lattice { a1: Vec2; a2: Vec2; edges: Vec2[]; c: number; rho0: number; cell: number }
-function lattice(p: JaaliPattern, R: number): Lattice {
+function lattice(p: JaaliPattern, R: number, t = 0): Lattice {
+  if (p === 'scale') { const h = rowStep(p, R, t); return { a1: [R, 0], a2: [R / 2, h], edges: [], c: 0, rho0: 0, cell: R * h }; }
+  if (p === 'mesh') { const h = (R * MESH_H) / 2; return { a1: [R, 0], a2: [R / 2, h], edges: [], c: 0, rho0: 0, cell: (R * h) }; }
   if (SQUARE(p)) return { a1: [R, 0], a2: [0, R], edges: [[R, 0], [0, R]], c: R / 2, rho0: R / Math.SQRT2, cell: R * R };
   const a1: Vec2 = [0, R], a2: Vec2 = [(R * S3) / 2, R / 2];
   return { a1, a2, edges: [a1, a2, [a2[0] - a1[0], a2[1] - a1[1]]], c: (R * S3) / 2, rho0: R, cell: (S3 / 2) * R * R };
@@ -67,9 +79,54 @@ function star(A: Vec2, B: Vec2, C: Vec2, rho: number, n: number): Vec2[] | null 
 }
 
 /** openings around one lattice node (node at the origin), clockwise loops */
-function motif(p: JaaliPattern, R: number, t: number, segs: number): Vec2[][] {
-  const out: Vec2[][] = [];
-  if (p === 'octagram') {                              // two squares overlaid; axial tips stop t short of the neighbours'
+function ring(cx: number, cy: number, r: number, n: number): Vec2[] {
+  const l: Vec2[] = [];
+  for (let i = 0; i < n; i++) { const a = -(2 * Math.PI * i) / n; l.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
+  return l;
+}
+function motif(p: JaaliPattern, R: number, t: number, segs: number, i = 0, j = 0): Vec2[][] {
+  const out: Vec2[][] = [], n = segs * 3;
+  if (p === 'truchet') {                               // two quarter-circle bands about opposite corners of the tile
+    const w = (Math.SQRT2 - 1) * R - t - 0.005, r1 = R / 2 - w / 2, r2 = R / 2 + w / 2, h = R / 2;
+    const flip = ((Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) >>> 0) % 7 % 2;   // per-tile turn, fixed by the tile's position
+    if (w > 0.006) for (const [cx, cy, a0] of (flip ? [[-h, -h, 0], [h, h, Math.PI]] : [[h, -h, Math.PI / 2], [-h, h, -Math.PI / 2]]) as [number, number, number][]) {
+      const d1 = (t / 2) / r1, d2 = (t / 2) / r2, l: Vec2[] = [];             // stop t/2 short of the tile edge → rib at every edge
+      for (let k = 0; k <= n; k++) { const a = a0 + d2 + ((Math.PI / 2 - 2 * d2) * k) / n; l.push([cx + r2 * Math.cos(a), cy + r2 * Math.sin(a)]); }
+      for (let k = n; k >= 0; k--) { const a = a0 + d1 + ((Math.PI / 2 - 2 * d1) * k) / n; l.push([cx + r1 * Math.cos(a), cy + r1 * Math.sin(a)]); }
+      out.push(l);
+    }
+  } else if (p === 'wheel') {                          // 6 annular sectors between a hub and the rim, spokes t wide
+    const r = R / 2 - t / 2, rh = 0.2 * R + t / 2;
+    if (r - rh > 0.01) for (let k = 0; k < 6; k++) {
+      const a0 = (k * Math.PI) / 3 + Math.PI / 6, a1 = a0 + Math.PI / 3, dO = Math.asin(Math.min(1, t / 2 / r)), dI = Math.asin(Math.min(1, t / 2 / rh));
+      if (a1 - a0 - 2 * dI < 0.05) continue;
+      const l: Vec2[] = [];
+      for (let m = 0; m <= n / 2; m++) { const a = a1 - dO - ((a1 - a0 - 2 * dO) * m) / (n / 2); l.push([r * Math.cos(a), r * Math.sin(a)]); }
+      for (let m = 0; m <= 3; m++) { const a = a0 + dI + ((a1 - a0 - 2 * dI) * m) / 3; l.push([rh * Math.cos(a), rh * Math.sin(a)]); }
+      out.push(l);
+    }
+  } else if (p === 'circle') {
+    const r = R / 2 - t / 2;
+    if (r > 0.004) out.push(ring(0, 0, r, n));
+  } else if (p === 'cluster') {                        // big circle on the node, small circles at the two triangle centres it owns
+    const rb = 0.36 * R - t / 2, rs = R / S3 - rb - t;
+    if (rb > 0.004) out.push(ring(0, 0, rb, n));
+    if (rs > 0.004) for (const a of [Math.PI / 6, -Math.PI / 6]) out.push(ring((R / S3) * Math.cos(a), (R / S3) * Math.sin(a), rs, segs * 2));
+  } else if (p === 'crescent') {                       // circle r minus the same circle shifted by d; horns point along th
+    const r = R / 2 - t / 2, d = 0.5 * r, th = (((2 * i + j) % 6) + 6) % 6 * (Math.PI / 3), c = Math.cos(th), s0 = Math.sin(th);
+    if (r > 0.006) {
+      const a1 = Math.acos(d / (2 * r)), l: Vec2[] = [];
+      for (let k = 0; k <= n; k++) { const a = a1 + ((2 * Math.PI - 2 * a1) * k) / n; l.push([r * Math.cos(a), r * Math.sin(a)]); }        // outer arc, far side
+      for (let k = n - 1; k >= 1; k--) { const a = a1 + ((2 * Math.PI - 2 * a1) * k) / n; l.push([d + r * Math.cos(a), r * Math.sin(a)]); } // inner arc back
+      out.push(l.map(([x, y]) => [x * c - y * s0, x * s0 + y * c] as Vec2));
+    }
+  } else if (p === 'scale') {                          // half circle, flat base on the node row, rounded top
+    const r = R / 2 - t / 2, l: Vec2[] = [];
+    if (r > 0.004) {
+      for (let k = 0; k <= n; k++) { const a = Math.PI - (Math.PI * k) / n; l.push([r * Math.cos(a), r * Math.sin(a) - r / 2]); }
+      out.push(l);
+    }
+  } else if (p === 'octagram') {                              // two squares overlaid; axial tips stop t short of the neighbours'
     const ro = R / 2 - t / 2, ri = ro * Math.cos(Math.PI / 4) / Math.cos(Math.PI / 8), l: Vec2[] = [];
     for (let i = 0; i < 16; i++) { const a = -(i * Math.PI) / 8, r = i % 2 ? ri : ro; l.push([r * Math.cos(a), r * Math.sin(a)]); }
     out.push(l);
@@ -77,6 +134,9 @@ function motif(p: JaaliPattern, R: number, t: number, segs: number): Vec2[][] {
     const rc = (R - t) / S3, l: Vec2[] = [];
     for (let i = 0; i < 6; i++) { const a = -(i * Math.PI) / 3; l.push([rc * Math.cos(a), rc * Math.sin(a)]); }
     out.push(l);
+  } else if (p === 'mesh') {                           // diamond, shrunk so the rib between neighbours is t
+    const a = R / 2, b = (R * MESH_H) / 2, d0 = (a * b) / Math.hypot(a, b), k = 1 - t / (2 * d0);
+    if (k > 0.05) out.push([[a * k, 0], [0, -b * k], [-a * k, 0], [0, b * k]]);
   } else if (p === 'rosette') {                        // round centre + 6 teardrops pointing to the neighbours
     const rc = 0.2 * R, r1 = rc + t, r2 = R / 2 - t / 2, L = r2 - r1, W = Math.min(0.75 * L, ((r1 + r2) / 2) * Math.tan(Math.PI / 6) * 2 - t);
     if (rc > 0.004) { const c: Vec2[] = []; for (let i = 0; i < segs * 3; i++) { const a = -(2 * Math.PI * i) / (segs * 3); c.push([rc * Math.cos(a), rc * Math.sin(a)]); } out.push(c); }
@@ -100,7 +160,7 @@ function polyArea(p: Vec2[]): number {
 
 /** open fraction of an infinite field (0..1) */
 export function jaaliOpenness(p: JaaliPattern, R: number, t: number): number {
-  const L = lattice(p, R);
+  const L = lattice(p, R, t);
   if (MOTIF(p)) return motif(p, R, t, 12).reduce((s, l) => s + polyArea(l), 0) / L.cell;
   if (p === 'star') {
     const s = star([0, 0], L.a2, L.a1, R + t / 2, 48);
@@ -119,8 +179,8 @@ export function solveJaaliPitch(p: JaaliPattern, target: number, t: number, rMin
 
 /** all openings whose lattice cell overlaps the box, lattice centred on the box centre */
 export function jaaliTile(p: JaaliPattern, R: number, t: number, u0: number, u1: number, y0: number, y1: number, segs = 8): { loop: Vec2[]; u: number; y: number }[] {
-  const L = lattice(p, R), cu = (u0 + u1) / 2, cy = (y0 + y1) / 2;
-  const span = Math.hypot(u1 - u0, y1 - y0) / 2 + R, N = Math.ceil(span / (R * (SQUARE(p) ? 1 : S3 / 2))) + 1;
+  const L = lattice(p, R, t), cu = (u0 + u1) / 2, cy = (y0 + y1) / 2;
+  const span = Math.hypot(u1 - u0, y1 - y0) / 2 + R, N = Math.ceil(span / rowStep(p, R, t)) + 1;
   const out: { loop: Vec2[]; u: number; y: number }[] = [];
   const add = (l: Vec2[] | null) => {
     if (!l) return;
@@ -131,7 +191,7 @@ export function jaaliTile(p: JaaliPattern, R: number, t: number, u0: number, u1:
   for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) {
     const P: Vec2 = [cu + i * L.a1[0] + j * L.a2[0], cy + i * L.a1[1] + j * L.a2[1]];
     if (P[0] < u0 - R || P[0] > u1 + R || P[1] < y0 - R || P[1] > y1 + R) continue;
-    if (MOTIF(p)) for (const l of motif(p, R, t, segs)) add(l.map(([x, y]) => [P[0] + x, P[1] + y] as Vec2));
+    if (MOTIF(p)) for (const l of motif(p, R, t, segs, Math.round(P[0] / R), Math.round(P[1] / R))) add(l.map(([x, y]) => [P[0] + x, P[1] + y] as Vec2));
     else if (p === 'star') {
       const A2: Vec2 = [P[0] + L.a2[0], P[1] + L.a2[1]], A1: Vec2 = [P[0] + L.a1[0], P[1] + L.a1[1]], A3: Vec2 = [A2[0] - L.a1[0], A2[1] - L.a1[1]];
       add(star(P, A2, A1, R + t / 2, segs * 4));
