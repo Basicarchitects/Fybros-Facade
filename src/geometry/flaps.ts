@@ -9,7 +9,6 @@ import type { SkinLayout } from './skin';
  * The tilt follows a field of big soft circles over each face, so the discs catch the sky / sun
  * differently and the waves read as a picture in light (like kinetic "pixel" metal screens).
  */
-const smooth = (e0: number, e1: number, x: number) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
 /** 0..1: long horizontal waves rolling round the building (user 2026-12-07: waves, not circles) — two swells of
  *  different length beat against each other so the crests thicken and thin along the facade */
