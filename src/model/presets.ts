@@ -25,10 +25,10 @@ const OPT1_U1 = 41.251;
  *  openness target (N 49 % → big openings, S/E/W ~16 % → small, dense openings). user 2026-12-07 */
 const JAALI_PITCH = { petal: { N: 0.5, S: 0.3, E: 0.28, W: 0.28 }, quatrefoil: { N: 0.5, S: 0.21, E: 0.2, W: 0.2 }, star: { N: 0.6, S: 0.45, E: 0.4, W: 0.4 },
   octagram: { N: 0.55, S: 0.3, E: 0.3, W: 0.3 },
-  circle: { N: 0.4, S: 0.26, E: 0.24, W: 0.24 }, cluster: { N: 0.55, S: 0.4, E: 0.36, W: 0.36 }, crescent: { N: 0.5, S: 0.34, E: 0.3, W: 0.3 }, scale: { N: 0.45, S: 0.3, E: 0.28, W: 0.28 },
+  circle: { N: 0.4, S: 0.4, E: 0.4, W: 0.4 }, cluster: { N: 0.55, S: 0.4, E: 0.36, W: 0.36 }, crescent: { N: 0.5, S: 0.34, E: 0.3, W: 0.3 }, scale: { N: 0.45, S: 0.3, E: 0.28, W: 0.28 },
   flap: { N: 0.25, S: 0.17, E: 0.15, W: 0.15 },
   phyllo: { N: 0.62, S: 0.29, E: 0.23, W: 0.2 }, halftone: { N: 0.62, S: 0.32, E: 0.24, W: 0.21 }, pill: { N: 0.3, S: 0.24, E: 0.22, W: 0.2 }, flow: { N: 0.5, S: 0.35, E: 0.3, W: 0.27 }, interlace: { N: 0.45, S: 0.3, E: 0.27, W: 0.26 },
-  truchet: { N: 0.6, S: 0.42, E: 0.38, W: 0.38 }, wheel: { N: 0.7, S: 0.5, E: 0.43, W: 0.4 }, hex: { N: 0.45, S: 0.25, E: 0.25, W: 0.25 }, rosette: { N: 0.55, S: 0.35, E: 0.32, W: 0.32 } };   // m: pattern size; opening % per facade is set separately (jaali.open). user 2026-12-07
+  truchet: { N: 0.6, S: 0.42, E: 0.38, W: 0.38 }, wheel: { N: 0.7, S: 0.7, E: 0.7, W: 0.7 }, hex: { N: 0.45, S: 0.25, E: 0.25, W: 0.25 }, rosette: { N: 0.55, S: 0.35, E: 0.32, W: 0.32 } };   // m: pattern size; opening % per facade is set separately (jaali.open). user 2026-12-07; New 1 circle + New 2 wheel: one pitch on all facades, openings shrink for lower % (matches FYB_Panels_NewDesign.dwg, user 2026-12-07)
 function jaali(pattern: keyof typeof JAALI_PITCH, white = false) {
   return {
     skin: {

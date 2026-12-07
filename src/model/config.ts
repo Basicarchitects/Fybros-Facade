@@ -374,7 +374,7 @@ export const baselineConfig: BuildingConfig = {
       radialRadius: 30,
       maxNeighbourDelta: 0.08,
       shape: "circle",                // A: aperture outline (F4 wave options: triangle / hexagon / diamond)
-      jaali: { enabled: false, pattern: "petal", rib: 0.04, border: 0.075, pitch: { N: 0.5, S: 0.3, E: 0.28, W: 0.28 }, open: { N: 45, S: 35, E: 30, W: 27 }, pitchMin: 0.12, pitchMax: 0.6 },   // GRC jaali options (user 2026-12-07)
+      jaali: { enabled: false, pattern: "petal", rib: 0.04, border: 0.075, pitch: { N: 0.5, S: 0.3, E: 0.28, W: 0.28 }, open: { N: 45, S: 32, E: 29, W: 25 }, pitchMin: 0.12, pitchMax: 0.6 },   // GRC jaali options (user 2026-12-07; S/E/W 32/29/25 per DWG)
     },
     // Zone B, measured from trimmed panel extents. Lines run at slope 1.027 (≈45.8°).
     // D = "Fybros architecture drawing.pdf" A-201 north / A-203 east elevations (1:100), 45° cuts; heights off the L01 band (FFL +3600 = 3.496)
