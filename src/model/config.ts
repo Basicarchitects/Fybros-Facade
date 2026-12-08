@@ -202,8 +202,12 @@ export interface BuildingConfig {
     /** spider-glass roof from the boundary wall to the building slab; GRC shade (north jaali) hung flat below it. user 2026-12-07
      *  grc = shade length across the passage, gap = glass top to shade top */
     wall?: { grc: number; gap: number };
+    /** user 2026-12-08: shade top measured down from the glass top (overrides wall.gap) */
+    shadeDrop?: number;
     /** shade under the wall canopy: GRC jaali plates or horizontal terracotta louvres. user 2026-12-07 */
-    shade: 'none' | 'grc' | 'louvre' };   // user 2026-12-08: 'none' = glass + steel members only   // glass: hung glass canopy on tension rods
+    shade: 'none' | 'grc' | 'louvre';
+    /** user 2026-12-08: rods = masts + tie rods; none = masts, no rods; low = no rods, posts and jaali end at the glass level */
+    hang?: 'rods' | 'none' | 'low' };   // user 2026-12-08: shade 'none' = glass + steel members only   // glass: hung glass canopy on tension rods
 
   /** F5 — canopy as a peel of the facade skin from the Zone B edge */
   canopyBlend: {
@@ -236,6 +240,11 @@ export interface BuildingConfig {
   };
 
   signage: { x0: number; x1: number; y0: number; y1: number; zFace: number; depth: number; text: string };
+
+  /** basement under the stilt floor (A-000 basement plan). user 2026-12-08 */
+  basement: { enabled: boolean; x0: number; x1: number; z0: number; z1: number; floorY: number; wall: number; slab: number };
+  /** slab cutouts (plan rects) in the ground (stilt) slab and the L1 slab: double-height entrance lobby. user 2026-12-08 */
+  slabCutouts: { enabled: boolean; ground: { x0: number; x1: number; z0: number; z1: number }[]; l1: { x0: number; x1: number; z0: number; z1: number }[] };
 
   site: {
     ground: { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number };
@@ -299,6 +308,8 @@ export interface BuildingConfig {
 
   /** overhead water tanks on the mumty roof */
   oht: { centres: Vec2[]; diameter: number; y0: number; height: number };
+  /** drop every building level above `above` (model y) by dy; heights in this config stay as drawn (L01 +3600) */
+  levelShift?: { above: number; dy: number; cap?: number };
 
   /** north direction in plan (x,z unit vector); west = north rotated 90° (seen from above) */
   north: Vec2;
@@ -315,9 +326,9 @@ export const baselineConfig: BuildingConfig = {
   skin: {
     outline: { x0: 16.503, x1: 28.413, z0: -56.990, z1: -28.600, r: 3.0 },            // user 2026-12-03: skin outer face 600 outside the plan slab edge, concentric R3000 (was M 17.103…27.813, −56.390…−29.200, r 2.425)
     yBase: 3.522,                                                                     // M
-    rowHeights: [3.6733, 3.7486, 3.7486, 3.6736, 3.6736, 1.2993],                    // user 2026-12-03: panel joints on slab mid-lines (was M 3.645×4, 2.439, 2.798)
+    rowHeights: [3.6733, 3.7486, 3.7486, 3.6736, 3.6736, 1.1743],                    // user 2026-12-03: panel joints on slab mid-lines; user 2026-12-08: top row −125 to PDF parapet +23575
     jointU: 0.050,                                                                    // M horizontal joint (pitch 1.244 − 1.194)
-    jointV: 0.0514,                                                                   // M vertical joint (5 joints close 3.522 → 23.596)
+    jointV: 0.0514,                                                                   // M vertical joint (5 joints close 3.522 → 23.471)
     thickness: 0.05,                                                                  // user: 50 mm panels
     band: { enabled: true, buffer: 0.01, groove: 0.05 },   // user 2026-12-07: band 10 mm short of the glass, 50 mm groove to the GRC
     cornerArcDivisions: 9,                                                            // M (OBJ corner panels: 9 facets)
@@ -343,7 +354,7 @@ export const baselineConfig: BuildingConfig = {
     fillet: {
       enabled: false, radius: 2.5,
       // Zone A with the baseline's 50° / 56° lines carried straight to the ledge: the two small steps (20.798 → 20.284) go, so the fillet reads as one smooth cut
-      topProfile: [[0.000, 23.596], [21.148, 23.596], [24.200, 20.544], [37.344, 20.544], [40.396, 23.596], [71.636, 23.596]], // D, one low ledge
+      topProfile: [[0.000, 23.471], [21.273, 23.471], [24.200, 20.544], [37.344, 20.544], [40.271, 23.471], [71.636, 23.471]], // D, one low ledge
       openingU1: 39.333,             // user 2026-12-03: L4 cutout runs on to the 3rd back-face joint, square at the stair (no curved leftover)
       openingEnd: 'stretch',         // user 2026-12-03: options 1/2 = stretched fillet ends; option 3 = 'halfNose' (rounded nose in half the end panel)
       noseU1: 36.950,                // west nose in the last back-face column before the stair (39.333 lies in the stair void)
@@ -399,17 +410,17 @@ export const baselineConfig: BuildingConfig = {
     ],
     // Zone A, measured from trimmed panel extents.
     topProfile: [                          // D A-201 / A-203: drops measured from the skin top
-      [0.000, 23.596], [21.148, 23.596],   // north face, full height                  D
+      [0.000, 23.471], [21.273, 23.471],   // north face, full height                  D
       [23.614, 21.130],                    // 45° down (2466)                          D
       [32.009, 21.130], [32.009, 20.544],  // step at the north-west corner (3052 below top on the west face) D
       [37.344, 20.544],                    // west face                                D
-      [40.396, 23.596],                    // 45° up                                   D
-      [71.636, 23.596],
+      [40.271, 23.471],                    // 45° up                                   D
+      [71.636, 23.471],
     ],
   },
 
   floors: {
-    slabs: [[2.970, 3.496], lvl(1, 3.346, 3.496), lvl(2, 3.346, 3.496), lvl(3, 3.346, 3.496), [18.471, 18.621]]   // D terrace FFL +18725 (3725 above L04, not 3800)
+    slabs: [[3.046, 3.496], lvl(1, 3.346, 3.496), lvl(2, 3.346, 3.496), lvl(3, 3.346, 3.496), [18.471, 18.621]]   // user 2026-12-08: L01 (stilt roof) slab 450 deep; D terrace FFL +18725 (3725 above L04, not 3800)
       .map((s, i) => (i === 0 ? s : [s[0], s[0] + 0.15])) as Vec2[],                 // M (L1 526 mm, others 150 mm)
     slabOutline: { x0: 17.103, x1: 27.813, z0: -56.390, z1: -29.200, r: 2.4 },        // D 10.710 × 27.190, R2400 slab edge on L01–L04 plans (was M 10.61 × 27.09, r 2.375)
     bands: [lvl(0, 3.346, 3.546), lvl(1, 3.346, 3.546), lvl(2, 3.346, 3.546), lvl(3, 3.346, 3.546)], // M
@@ -439,7 +450,18 @@ export const baselineConfig: BuildingConfig = {
 
   top: {
     parapet: { outline: { x0: 17.703, x1: 27.213, z0: -55.790, z1: -29.800, r: 1.4 }, y0: 18.546, y1: 20.371, thickness: 0.23 }, // M (thickness A)
-    volume: { outline: { x0: 17.501, x1: 23.106, z0: -53.566, z1: -29.597, r: [1.59, 0, 0, 0] }, y0: 18.746, y1: 23.596, roof: { y: 22.696, parapet: 0.23 } },        // M; roof D: mumty FFL +22675 inside a 230 parapet up to +23575 (holds the OHT)
+    volume: { outline: { x0: 17.501, x1: 23.106, z0: -53.566, z1: -29.597, r: [1.59, 0, 0, 0] }, y0: 18.746, y1: 23.471, roof: { y: 22.571, parapet: 0.23 } },        // M; roof D: mumty FFL +22675 inside a 230 parapet up to +23575 (holds the OHT)
+  },
+
+  // A-000 (Fybros plans.pdf): basement FFL -3000 (stilt FFL +600 = y 0.496), 230 RC walls, grids C-A x stair (N of grid 1) to 1.5 m S of grid 5
+  basement: { enabled: true, x0: 17.839, x1: 27.049, z0: -58.2, z1: -30.44, floorY: -3.104, wall: 0.23, slab: 0.3 },
+  // A-000: lobby cutouts 1350 wide on the grid-A column line; L1 = 1350 x 6540 between the grid 2 and 3 columns;
+  // stilt slab = two cutouts either side of the MS bridge + one south of the grid 3 column
+  slabCutouts: {
+    enabled: true,
+    ground: [{ x0: 25.249, x1: 26.599, z0: -48.197, z1: -45.69 }, { x0: 25.249, x1: 26.599, z0: -43.79, z1: -41.657 },
+             { x0: 25.249, x1: 26.599, z0: -41.657, z1: -39.25 }],
+    l1: [{ x0: 25.249, x1: 26.599, z0: -48.197, z1: -41.657 }],
   },
 
   ground: {
@@ -452,7 +474,7 @@ export const baselineConfig: BuildingConfig = {
 
   // ref "for canopy and facade ref.pdf" (section, 1:75): canopy top +5994 / soffit +5844 (150), 2850 out from the glass line → model y = FFL − 0.104
   // A-201: canopy centred at z −44.910 (drawn 6644 long; kept 7740), top flush under the skin lintel
-  canopy: { x0: 27.176, x1: 30.026, z0: -48.780, z1: -41.040, y0: 5.812, y1: 5.962, glass: true, shade: 'none' }, // user 2026-12-07: glass in every option unless it blends with the facade; // user 2026-12-03: 7740 long (z, same centre) × 2250 wide (x, same building edge); was M 9125 × 3000
+  canopy: { x0: 27.176, x1: 30.026, z0: -48.780, z1: -41.040, y0: 5.287, y1: 5.437, glass: true, shade: 'none', shadeDrop: 0.25, hang: 'rods' }, // user 2026-12-07: glass in every option unless it blends with the facade; // user 2026-12-03: 7740 long (z, same centre) × 2250 wide (x, same building edge); was M 9125 × 3000
 
   canopyBlend: {
     enabled: false,
@@ -552,7 +574,7 @@ export const baselineConfig: BuildingConfig = {
   curves: {
     enabled: false,
     // extents = the measured trim zones (tangent points of the baseline profiles)
-    zoneA: { u0: 20.018, u1: 39.374, base: 23.596, amp: -3.312, shape: 'swoop' },   // M extents/depth
+    zoneA: { u0: 20.018, u1: 39.374, base: 23.471, amp: -3.312, shape: 'swoop' },   // M extents/depth
     // user: east face fully open below the curve → the rise happens round the front-left corner (7.3 m ramp, R ≥ 2 m)
     zoneB: { u0: -7.6, u1: 28.842, base: 3.522, amp: 5.644, shape: 'swoop', rampIn: 7.3 },
     minRadius: 2.0,                                                                      // A
@@ -590,9 +612,11 @@ export const baselineConfig: BuildingConfig = {
       [20.920, -52.387], [20.920, -50.287], [20.920, -48.187],
     ],
     diameter: 1.8,
-    y0: 22.696,                      // D mumty FFL +22675 = 900 below parapet (+23575 = model volume top 23.596)
+    y0: 22.571,                      // D mumty FFL +22675 = 900 below parapet (+23575 = model volume top 23.471, user 2026-12-08: dropped 125 to the PDF)
     height: 2.2,
   },
 
+
+  levelShift: { above: 2.75, dy: -0.525, cap: 2.521 },   // user 2026-12-08: L01 TOS +3000 above site (road ±0), was +3525; all above −525; stilt interiors capped at the 450 slab soffit
   north: [1, 0],                                                                      // user: face with the largest holes (x = 27.813) is north → west = −z (back face)
 };

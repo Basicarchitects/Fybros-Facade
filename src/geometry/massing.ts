@@ -3,7 +3,7 @@ import type { BuildingConfig } from '../model/config';
 import type { Materials } from '../materials/materials';
 import { box, group, insetRect, mesh, plate, ring } from './util';
 import { roundedRectPoints } from './perimeter';
-import { extrudePlan } from './util';
+import { extrudePlan, rectPts } from './util';
 
 /** Slabs, edge bands, ceilings, ground-floor frame, top parapet and the L5 roof volume. */
 export function buildMassing(cfg: BuildingConfig, m: Materials): THREE.Group {
@@ -11,7 +11,9 @@ export function buildMassing(cfg: BuildingConfig, m: Materials): THREE.Group {
   // section (user 2026-12-07): only the L1 (stilt roof) slab protrudes; the upper slabs end behind the glass line,
   // their edge hidden by the glazing transom (glazing.ts)
   const upper = insetRect(f.glassLine, f.mullion.depth);
-  const slabs = f.slabs.map(([a, b], i) => mesh(`Slab_L${i + 1}`, plate(i === 0 ? f.slabOutline : upper, a, b), m.slabEdge));
+  const l1Holes = cfg.slabCutouts.enabled ? cfg.slabCutouts.l1.map(rectPts) : [];   // user 2026-12-08: double-height lobby (A-000)
+  const slabs = f.slabs.map(([a, b], i) => mesh(`Slab_L${i + 1}`,
+    i === 0 ? extrudePlan(roundedRectPoints(f.slabOutline), a, b, l1Holes) : plate(upper, a, b), m.slabEdge));
   // In the source model the bands start inside the slab (coplanar bottoms → z-fighting);
   // only the part above the slab is visible, so start each band at its slab's top.
   // user 2026-12-07: the band clashed with the transom (frameLine = glass line on the straights, R1400 < R1800 at the

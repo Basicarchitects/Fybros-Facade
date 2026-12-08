@@ -59,6 +59,9 @@ export function insetRect(o: RoundedRect, t: number): RoundedRect {
   return { x0: o.x0 + t, x1: o.x1 - t, z0: o.z0 + t, z1: o.z1 - t, r };
 }
 
+/** plan rect → polygon points (x, z) */
+export const rectPts = (r: { x0: number; x1: number; z0: number; z1: number }): Vec2[] => [[r.x0, r.z0], [r.x1, r.z0], [r.x1, r.z1], [r.x0, r.z1]];
+
 /** Solid rounded-rect plate. */
 export function plate(o: RoundedRect, y0: number, y1: number): THREE.BufferGeometry {
   return extrudePlan(roundedRectPoints(o), y0, y1);

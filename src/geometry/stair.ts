@@ -96,7 +96,7 @@ export function buildStair(cfg: BuildingConfig, m: Materials): THREE.Group {
     }
   };
 
-  const L = s.levels;
+  const ls = cfg.levelShift, L = s.levels.map((y) => (ls && y > ls.above ? y + ls.dy : y));   // built at the shifted levels (user 2026-12-08)
   const zSkin = cfg.skin.outline.z0 - 0.03;            // top landing: the skin closes behind it, guards stop at its face
   for (let k = 0; k < L.length - 1; k++) {
     const y0 = L[k], ym = (L[k] + L[k + 1]) / 2, y1 = L[k + 1];

@@ -36,7 +36,7 @@ function jaali(pattern: keyof typeof JAALI_PITCH, white = false) {
       apertures: { graded: true, autoSize: false, jaali: { enabled: true, pattern, rib: 0.05, ribMin: 0.05, pitchMax: 0.8, border: 0.075, pitch: JAALI_PITCH[pattern] } },
     },
     // canopy down from +6.0 m (skin lintel) to flush with the L1 slab: top 3.496 / soffit 3.346 = 2.85 m clear over stilt FFL. user 2026-12-07
-    canopy: { y0: 3.346, y1: 3.496 },
+    canopy: { y0: 3.871, y1: 4.021 },   // user 2026-12-08: at the shifted levels (was 4.396 / 4.546 before the −525 level shift)
     materials: { skin: white ? { name: 'Skin_GRC_Sandstone', color: '#cdbb9a' } : { name: 'Skin_GRC_Orange', color: '#f0ac62' } },   // New Design orange: less red (user 2026-12-07; was #ffa16f)   // D–F sandstone-beige exposed-aggregate GRC; A–C the project's orange (user 2026-12-07)
   };
 }

@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { BuildingConfig, Vec2 } from '../model/config';
 import type { Materials } from '../materials/materials';
-import { box, extrudePlan, group, mesh } from './util';
+import { box, extrudePlan, group, mesh, rectPts } from './util';
+import { northGrid } from './canopy';
 
 /** plan strip of given thickness centred on the segment a→b */
 function strip(a: Vec2, b: Vec2, t: number): Vec2[] {
@@ -24,7 +25,20 @@ function buildGate(cfg: BuildingConfig, m: Materials): THREE.Object3D[] {
     for (const [u, v] of [[xa, xm - gap / 2], [xm + gap / 2, xb]])      // double leaf per bay
       leaves.push(extrudePlan(strip([u, zAt(u)], [v, zAt(v)], gt.thickness), y0 + 0.05, y0 + gt.height));
   }
-  return [mesh('Gate_Posts', merge(posts), m.support), mesh('Gate_Leaves', merge(leaves), m.support)];
+  // user 2026-12-08 (A-101 plan): single grill door from the last gate post back to the guard room front-left corner,
+  // closing the enclosure; 50 frame, 25 sq bars at 125 c/c, gate height
+  const out = [mesh('Gate_Posts', merge(posts), m.support), mesh('Gate_Leaves', merge(leaves), m.support)];
+  const zg = Math.max(...s.guard.roof.poly.map((q) => q[1])) - 0.3;        // guard room front face (roof overhang 300)
+  const a: Vec2 = [gt.b[0], gt.b[1] - p - gap], e: Vec2 = [gt.b[0], zg + gap], y1 = y0 + gt.height;
+  const dx = e[0] - a[0], dz = e[1] - a[1], L = Math.hypot(dx, dz), at = (d: number): Vec2 => [a[0] + (d / L) * dx, a[1] + (d / L) * dz];
+  const df: THREE.BufferGeometry[] = [
+    extrudePlan(strip(a, e, 0.05), y0 + 0.05, y0 + 0.1), extrudePlan(strip(a, e, 0.05), y1 - 0.05, y1),
+    extrudePlan(strip(a, at(0.05), 0.05), y0 + 0.05, y1), extrudePlan(strip(at(L - 0.05), e, 0.05), y0 + 0.05, y1),
+  ];
+  const nb = Math.floor((L - 0.1) / 0.125);
+  for (let k = 1; k < nb; k++) { const [x, z] = at(0.05 + ((L - 0.1) * k) / nb); df.push(box(x - 0.0125, x + 0.0125, y0 + 0.1, y1 - 0.05, z - 0.0125, z + 0.0125)); }
+  out.push(mesh('GrillDoor_Leaf', merge(df), m.support));
+  return out;
 }
 
 function buildGuard(cfg: BuildingConfig, m: Materials): THREE.Group {
@@ -56,10 +70,12 @@ function buildGuard(cfg: BuildingConfig, m: Materials): THREE.Group {
  *  skipped where the wall is raised solid for the canopy */
 function buildGrill(cfg: BuildingConfig, m: Materials): THREE.Object3D {
   const s = cfg.site, G = s.grill!, y0 = G.y0, y1 = s.wallY[1], c = cfg.canopy;
-  const skip = (z: number) => !!c.wall && z > c.z0 - 0.3 && z < c.z1 + 0.3;
+  const [sa, sb] = northGrid(cfg).span, skip = (z: number) => !!c.wall && z > sa && z < sb;
   const rails: THREE.BufferGeometry[] = [], bars: THREE.BufferGeometry[] = [], b = 0.0125;
   let run: Vec2[] = [];
   const flush = () => {
+    run = run.filter((q, i) => i === 0 || i === run.length - 1 ||                        // one rail per straight, not per 50 mm step
+      Math.abs((q[0] - run[i - 1][0]) * (run[i + 1][1] - q[1]) - (q[1] - run[i - 1][1]) * (run[i + 1][0] - q[0])) > 1e-9);
     for (let i = 0; i + 1 < run.length; i++) rails.push(
       extrudePlan(strip(run[i], run[i + 1], 0.05), y0, y0 + 0.05), extrudePlan(strip(run[i], run[i + 1], 0.05), y1 - 0.075, y1));
     run = [];
@@ -84,16 +100,30 @@ function buildGrill(cfg: BuildingConfig, m: Materials): THREE.Object3D {
 export function buildSite(cfg: BuildingConfig, m: Materials): THREE.Group {
   const s = cfg.site;
   const g = s.ground;
-  const ground = mesh('Ground', box(g.x0, g.x1, g.y0, g.y1, g.z0, g.z1), m.ground);
+  // user 2026-12-08: stilt slab cutouts (A-000) through the ground and plinth, down into the basement
+  const holes = cfg.slabCutouts.enabled ? cfg.slabCutouts.ground.map(rectPts) : [];
+  const ground = mesh('Ground', extrudePlan(rectPts(g), g.y0, g.y1, holes), m.ground);
   ground.castShadow = false;
   // the measured plinth top is coplanar with the ground top; lift it 5 mm to avoid z-fighting
   const p = s.plinth;
-  const plinth = mesh('Plinth', box(p.x0, p.x1, p.y0, p.y1 + 0.005, p.z0, p.z1), m.ground);   // FrontColor in source
+  const plinth = mesh('Plinth', extrudePlan(rectPts(p), p.y0, p.y1 + 0.005, holes), m.ground);   // FrontColor in source
   const G = s.grill, xg = G ? Math.min(...G.line.map((q) => q[0])) + 2 : Infinity;   // north arm = ring points past the grill start
   const walls = s.walls.map((poly, i) => {
     if (!G) return mesh(`BoundaryWall_${i + 1}`, extrudePlan(poly, s.wallY[0], s.wallY[1]), m.wall);
     const upper = poly.filter((q) => q[0] < xg);
     return mesh(`BoundaryWall_${i + 1}`, merge([extrudePlan(poly, s.wallY[0], G.y0), extrudePlan(upper, G.y0, s.wallY[1])]), m.wall);
   });
-  return group('Site', [ground, plinth, ...walls, ...(G ? [buildGrill(cfg, m)] : []), ...buildGate(cfg, m), buildGuard(cfg, m)]);
+  return group('Site', [ground, plinth, ...buildBasement(cfg, m), ...walls, ...(G ? [buildGrill(cfg, m)] : []), ...buildGate(cfg, m), buildGuard(cfg, m)]);
+}
+
+/** basement (A-000): RC box under the stilt floor, open to the lobby through the slab cutouts. user 2026-12-08 */
+function buildBasement(cfg: BuildingConfig, m: Materials): THREE.Object3D[] {
+  const b = cfg.basement;
+  if (!b.enabled) return [];
+  const top = cfg.site.ground.y0, w = b.wall;
+  const inner = { x0: b.x0 + w, x1: b.x1 - w, z0: b.z0 + w, z1: b.z1 - w };
+  return [group('Basement', [
+    mesh('Basement_Floor', box(b.x0, b.x1, b.floorY - b.slab, b.floorY, b.z0, b.z1), m.concrete),
+    mesh('Basement_Walls', extrudePlan(rectPts(b), b.floorY, top, [rectPts(inner)]), m.concrete),
+  ])];
 }

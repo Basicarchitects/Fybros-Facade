@@ -42,6 +42,12 @@ export function buildBuilding(cfg: BuildingConfig, style: StyleId = 'realistic')
   const flaps = buildFlaps(cfg, skin, mats.skin);                            // punched-disc option: the discs, hinged and tilted
   if (flaps) skinGroup.add(flaps);
 
+  // level shift (user 2026-12-08): the wall canopy and the stair are built at the shifted levels (they span the shift line),
+  // the rest of the building is built as drawn and moved down after; the site never moves
+  const ls = cfg.levelShift, sh = (y: number) => (!ls ? y : y > ls.above ? y + ls.dy : ls.cap !== undefined && y > ls.cap ? ls.cap : y);
+  const wallCan = !!ls && !cfg.canopyBlend.enabled;   // canopy y0/y1 are stored at the shifted levels (user 2026-12-08: sliders show real heights)
+  const canopy = buildCanopy(cfg,
+    skin, mats, typeof ap.stats.facades.N.d === 'number' ? ap.stats.facades.N.d : 0);
   const root = new THREE.Group();
   root.name = 'Fybros';
   root.add(
@@ -49,13 +55,17 @@ export function buildBuilding(cfg: BuildingConfig, style: StyleId = 'realistic')
     buildMassing(cfg, mats),
     buildGlazing(cfg, mats),
     ...(cfg.skin.off ? [] : [skinGroup, buildCurveEdges(cfg, skin.perimeter, mats, (u) => sampleProfile(skin.bottom, u))]),
-    buildCanopy(cfg, skin, mats, typeof ap.stats.facades.N.d === 'number' ? ap.stats.facades.N.d : 0),
+    canopy,
     buildSignage(cfg, mats),
     buildStair(cfg, mats),
     buildInteriors(cfg, mats),
     buildOHT(cfg, mats),
   );
 
+  if (ls) {
+    const keep = new Set<THREE.Object3D>(root.children.filter((o) => o.name === 'Site' || o.name === 'Stair' || (wallCan && o === canopy)));
+    shiftLevels(root, keep, sh);
+  }
   const perFace: Record<string, number> = {};
   for (const p of skin.pieces) perFace[p.column.face] = (perFace[p.column.face] ?? 0) + 1;
   let triangles = 0;
@@ -68,4 +78,34 @@ export function buildBuilding(cfg: BuildingConfig, style: StyleId = 'realistic')
     overlays: { comb: cfg.curves.enabled && cfg.curves.comb ? buildCurvatureComb(cfg, skin.perimeter) : null },
     stats: { panels: skin.pieces.length, trimmed: skin.pieces.filter((p) => p.trimmed).length, perFace, triangles, apertures: ap.stats, curves: cfg.curves.enabled ? curveStats(cfg) : null },
   };
+}
+
+/** move every vertex above the shift line (world y), skipping the kept subtrees; instances move by their origin */
+function shiftLevels(root: THREE.Object3D, keep: Set<THREE.Object3D>, sh: (y: number) => number) {
+  root.updateMatrixWorld(true);
+  const done = new Set<THREE.BufferGeometry>(), v = new THREE.Vector3(), inv = new THREE.Matrix4(), m = new THREE.Matrix4();
+  const visit = (o: THREE.Object3D) => {
+    if (keep.has(o)) return;
+    const im = o as THREE.InstancedMesh, g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+    if (im.isInstancedMesh) {
+      for (let i = 0; i < im.count; i++) {
+        im.getMatrixAt(i, m); v.setFromMatrixPosition(m).applyMatrix4(im.matrixWorld);
+        const dy = sh(v.y) - v.y;
+        if (dy) { m.elements[13] += dy / (im.matrixWorld.elements[5] || 1); im.setMatrixAt(i, m); }
+      }
+      im.instanceMatrix.needsUpdate = true;
+    } else if (g?.attributes.position && !done.has(g)) {
+      done.add(g);
+      const p = g.attributes.position as THREE.BufferAttribute;
+      inv.copy(o.matrixWorld).invert();
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
+        const y = sh(v.y);
+        if (y !== v.y) { v.y = y; v.applyMatrix4(inv); p.setXYZ(i, v.x, v.y, v.z); }
+      }
+      p.needsUpdate = true; g.computeBoundingBox(); g.computeBoundingSphere();
+    }
+    o.children.forEach(visit);
+  };
+  visit(root);
 }

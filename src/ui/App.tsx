@@ -7,6 +7,7 @@ import { buildBuilding, type BuildResult } from '../geometry/buildBuilding';
 import { getOutline } from '../geometry/util';
 import { exportGLB } from '../export/exportGLB';
 import { exportOBJ } from '../export/exportOBJ';
+import { export3dm } from '../export/exportRhino';
 import { download, exportPNG } from '../export/exportPNG';
 import { resolveConfig } from '../model/presets';
 import { HomeButton } from './Welcome';
@@ -37,12 +38,13 @@ import { SunPanel, SunScene, sunStore, useSun } from './SunStudy';
 import { OpennessPanel } from './OpennessPanel';
 import { HumanRig } from './HumanView';
 import { NightLights } from './NightLights';
+import { DimsView, MeasureTool, type Dim } from './Measure';
 
 const query = new URLSearchParams(location.search);
 const recordMode = query.get('record') === '1';
 const widget = query.get('widget') === '1' || recordMode;
 
-type ExportKind = 'glb' | 'obj' | 'png';
+type ExportKind = 'glb' | 'obj' | 'png' | '3dm';
 declare global {
   interface Window {
     __ready?: boolean; __stats?: unknown; __scene?: THREE.Object3D;
@@ -88,6 +90,11 @@ function ExportBridge({ built }: { built: BuildResult }) {
         const u8 = new Uint8Array(buf);
         for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode(...u8.subarray(i, i + 0x8000));
         return btoa(bin);
+      }
+      if (kind === '3dm') {
+        const { bytes, stats } = await export3dm(built.root);
+        if (save) download('fybros.3dm', bytes, 'application/octet-stream');
+        return JSON.stringify(stats);
       }
       if (kind === 'obj') {
         const r = exportOBJ(built.root, 'fybros');
@@ -271,6 +278,10 @@ export function App() {
     sunStore.set({ on: true });
   };
   const night = !!state.night && state.style === 'realistic' && !sunOn;
+  const [measure, setMeasure] = useState(false);
+  const [ortho, setOrtho] = useState(false);
+  const [stretch, setStretch] = useState(false);
+  const [dims, setDims] = useState<Dim[]>([]);
   const toggleNight = () => {
     if (!state.night && state.style !== 'realistic') guiSet({ style: 'realistic' });
     setState((s) => ({ ...s, night: !s.night }));
@@ -361,6 +372,9 @@ export function App() {
             : night ? <NightLights cfg={cfg} built={built} /> : <Lights style={state.style} />}
           <Scene state={sceneState} built={built} />
           <ExportBridge built={built} />
+          {(measure || dims.length > 0) && (measure
+            ? <MeasureTool root={built.root} dims={dims} setDims={setDims} ortho={ortho} stretch={stretch} />
+            : <DimsView dims={dims} />)}
           {state.style === 'realistic' && (
             <>
               <Environment files="env/sky_1k.hdr" environmentIntensity={night ? 0.04 : sunOn ? 0.3 : 0.55} />
@@ -392,6 +406,20 @@ export function App() {
           style={state.night ? { background: '#f2c26b', color: '#1d1d1b' } : undefined}>
           {state.night ? '☀ Day view' : '☾ Night view'}
         </button>
+      )}
+      {!widget && (
+        <div className="measure-bar">
+          <button className="wt-toggle measure-toggle" onClick={() => setMeasure((m) => !m)}
+            title="Dimension tool: click two points (snaps to corners, Alt = free point, Esc = cancel)"
+            style={measure ? { background: '#e5352b' } : undefined}>📏 {measure ? 'Measuring' : 'Measure'}</button>
+          {measure && <button className="wt-toggle measure-clear" onClick={() => setOrtho((o) => !o)}
+            title="Ortho: vertical (Z) only, snaps to the surface straight above/below the first point"
+            style={ortho ? { background: '#e5352b' } : undefined}>Ortho Z {ortho ? 'on' : 'off'}</button>}
+          {measure && dims.length > 0 && <button className="wt-toggle measure-clear" onClick={() => setStretch((s) => !s)}
+            title="Stretch: click an end of a dimension, move along its line, click to set"
+            style={stretch ? { background: '#e5352b' } : undefined}>Stretch {stretch ? 'on' : 'off'}</button>}
+          {dims.length > 0 && <button className="wt-toggle measure-clear" onClick={() => setDims([])}>Clear ({dims.length})</button>}
+        </div>
       )}
       {!widget && <SunPanel onOpen={openSun} />}
       {!widget && <OpennessPanel built={built} apply={guiSet} />}

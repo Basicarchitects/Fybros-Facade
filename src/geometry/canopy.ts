@@ -15,10 +15,20 @@ function baselineCanopy(cfg: BuildingConfig, m: Materials, layout?: SkinLayout):
   return group('Canopy', [mesh('Canopy_Slab', box(c.x0, c.x1, c.y0, c.y1, c.z0, c.z1), m.canopy)]);
 }
 
+/** north facade column joints (z) on the right face, and the GRC wall-panel span in the canopy zone:
+ *  canopy ± 300, the +z end snapped back to the last full panel joint (user 2026-12-08: no partial end panel) */
+export function northGrid(cfg: BuildingConfig) {
+  const O = cfg.skin.outline, Or = typeof O.r === 'number' ? O.r : O.r[0], fc = cfg.skin.faces.find((f) => f.id === 'right')?.cols ?? 18;
+  const gz0 = O.z0 + Or, gp = (O.z1 - O.z0 - 2 * Or) / fc;
+  const grid = (a: number, b: number) => { const r: number[] = []; for (let k = Math.ceil((a - gz0) / gp + 0.15); gz0 + k * gp < b - 0.15 * gp; k++) r.push(gz0 + k * gp); return r; };
+  const c = cfg.canopy, ze = gz0 + Math.floor((c.z1 + 0.3 - gz0) / gp) * gp;
+  return { grid, span: [c.z0 - 0.3, ze] as [number, number] };
+}
+
 /** canopy off the boundary wall (user sketch 2026-12-07): spider glass from the raised boundary wall to the L1 slab edge,
  *  top = canopy y1 (flush with the slab); below it a flat GRC shade, the north panel's round punctures (Ø290, 75 apart). */
 function wallCanopy(cfg: BuildingConfig, m: Materials): THREE.Group {
-  const c = cfg.canopy, W = c.wall!, zc = (c.z0 + c.z1) / 2, L = c.z1 - c.z0;
+  const c = { ...cfg.canopy, z1: Math.min(cfg.canopy.z1, northGrid(cfg).span[1]) }, W = c.wall!, zc = (c.z0 + c.z1) / 2, L = c.z1 - c.z0;
   // inner face of the boundary wall arm facing the building: x = wx(z)
   let best: { ax: number; az: number; dx: number; dz: number; x: number } | null = null;
   for (const ring of cfg.site.walls) for (let i = 0; i + 1 < ring.length; i++) {
@@ -30,8 +40,10 @@ function wallCanopy(cfg: BuildingConfig, m: Materials): THREE.Group {
   if (!best) return group('Canopy', []);
   const B = best, wx = (z: number) => B.ax + ((z - B.az) / B.dz) * B.dx;
   const xs = cfg.floors.glassLine.x1 + 0.6;                                // slab edge, 600 out from the glass line
-  const gTop = c.y1, gBot = gTop - 0.026, yArm = gBot - 0.03, yBeam = gBot - 0.1, yG = gTop - W.gap, tG = cfg.skin.thickness;
-  const nP = Math.max(1, Math.round(L / 1.3)), pw = L / nP, zj = Array.from({ length: nP + 1 }, (_, i) => c.z0 + i * pw);
+  const gTop = c.y1, gBot = gTop - 0.026, yArm = gBot - 0.03, yBeam = gBot - 0.1, yG = gTop - (c.shadeDrop ?? W.gap), tG = cfg.skin.thickness;
+  // user 2026-12-08: bays on the north facade panel grid (right face: 18 cols over the straight run, 50 joints)
+  const { grid, span } = northGrid(cfg);
+  const zj = [c.z0, ...grid(c.z0, c.z1), c.z1], nP = zj.length - 1;
   const ni = (g: THREE.BufferGeometry) => { const r = g.index ? g.toNonIndexed() : g; r.deleteAttribute('uv'); return r; };
   const steel: THREE.BufferGeometry[] = [], glass: THREE.BufferGeometry[] = [], grc: THREE.BufferGeometry[] = [], louvre: THREE.BufferGeometry[] = [];
   const rod = (a: THREE.Vector3, b: THREE.Vector3, r: number) => {
@@ -107,13 +119,22 @@ function wallCanopy(cfg: BuildingConfig, m: Materials): THREE.Group {
   const M = new THREE.Matrix4().makeBasis(t, new THREE.Vector3(0, 1, 0), new THREE.Vector3(-t.z, 0, t.x)).setPosition(wx(zc), 0, zc);
   // user 2026-12-08: no solid raise; vertical north-facade GRC jaali panels on 80×80 SHS posts + rails over the wall,
   // from the grill start (wall top below) to 300 above the glass; posts carry the glass beams
-  const wy0 = cfg.site.grill?.y0 ?? cfg.site.wallY[1], wy1 = gTop + 0.3, U0w = -L / 2 - 0.3, U1w = L / 2 + 0.3;
-  const nU = Math.max(1, Math.round((U1w - U0w) / 1.3)), pu = (U1w - U0w) / nU, nV = Math.max(1, Math.ceil((wy1 - wy0) / 3)), pv = (wy1 - wy0) / nV;
-  const wc = -0.115, frame: THREE.BufferGeometry[] = [], wgrc: THREE.BufferGeometry[] = [];
-  for (let i = 0; i <= nU; i++) { const u = U0w + i * pu; frame.push(ni(box(u - 0.04, u + 0.04, wy0, wy1, wc - 0.04, wc + 0.04))); }
-  for (let j = 0; j <= nV; j++) { const y = Math.min(wy1 - 0.04, Math.max(wy0 + 0.04, wy0 + j * pv)); frame.push(ni(box(U0w, U1w, y - 0.04, y + 0.04, wc - 0.04, wc + 0.04))); }
-  for (let i = 0; i < nU; i++) for (let j = 0; j < nV; j++) {
-    const u0 = U0w + i * pu + 0.045, u1 = U0w + (i + 1) * pu - 0.045, y0 = wy0 + j * pv + 0.045, y1 = wy0 + (j + 1) * pv - 0.045;
+  // panels = north facade module: 1.194 wide (grid pitch − 50 joint) × first row height, rows from the top, cut row at the bottom
+  const hang = c.hang ?? 'rods', wy0 = cfg.site.grill?.y0 ?? cfg.site.wallY[1], wy1 = hang === 'low' ? gTop : gTop + 0.3, tz = Math.abs(t.z) || 1;
+  const uOf = (z: number) => (z - zc) / tz, U0w = uOf(span[0]), U1w = uOf(span[1]);
+  const uj = [U0w, ...grid(span[0], span[1]).map(uOf), U1w];
+  const rh = cfg.skin.rowHeights[0], jv = cfg.skin.jointV, jh = cfg.skin.jointU / 2;
+  const yj = [wy1]; while (yj[yj.length - 1] - rh > wy0 + 0.3) yj.push(yj[yj.length - 1] - rh); yj.push(wy0); yj.reverse();
+  const mastTop = wy1 + 0.6, wc = -0.115, frame: THREE.BufferGeometry[] = [], wgrc: THREE.BufferGeometry[] = [];
+  // 80×80 SHS posts at every vertical joint; those inside the canopy run on up as suspension masts
+  for (const u of uj) {
+    const zw = zc + u * tz, mast = hang !== 'low' && zj.some((q) => Math.abs(q - zw) < 0.05);
+    frame.push(ni(box(u - 0.04, u + 0.04, wy0, mast ? mastTop : wy1, wc - 0.04, wc + 0.04)));
+  }
+  for (const y of yj) { const yy = Math.min(wy1 - 0.04, Math.max(wy0 + 0.04, y)); frame.push(ni(box(U0w, U1w, yy - 0.04, yy + 0.04, wc - 0.04, wc + 0.04))); }
+  for (let i = 0; i + 1 < uj.length; i++) for (let j = 0; j + 1 < yj.length; j++) {
+    const u0 = uj[i] + jh, u1 = uj[i + 1] - jh, y0 = yj[j] + jv / 2, y1 = yj[j + 1] - jv / 2;
+    if (u1 - u0 < 0.15) continue;
     const sh = quad([[u0, y0], [u1, y0], [u1, y1], [u0, y1]]);
     const A0 = u0 + bord + r, A1 = u1 - bord - r, Y0 = y0 + bord + r, Y1 = y1 - bord - r;
     const h = (P * Math.sqrt(3)) / 2, ac = (A0 + A1) / 2, nr = Math.floor((Y1 - Y0) / h + 1e-9), yb = (Y0 + Y1) / 2 - (nr * h) / 2;
@@ -132,6 +153,13 @@ function wallCanopy(cfg: BuildingConfig, m: Materials): THREE.Group {
   const wall = mergeGeometries(wgrc)!.applyMatrix4(M);
   wall.computeVertexNormals();
   steel.push(...frame.map((g) => g.applyMatrix4(M)));
+  // suspension: Ø20 tie rods from each mast top (mast 600 above the GRC) to the cantilever tip (outer spider), 20 above the glass
+  for (const z of zj) {
+    if (hang !== 'rods' || z > span[1] + 0.05) continue;
+    const mp = new THREE.Vector3(uOf(z), mastTop - 0.05, wc).applyMatrix4(M);
+    rod(mp, V(xs + 0.3, gTop + 0.035, z), 0.01);   // user 2026-12-08: inner (mid-span) rods removed
+    rod(V(xs + 0.3, gTop, z), V(xs + 0.3, gTop + 0.06, z), 0.03);   // tip clevis
+  }
   const out = (name: string, gs: THREE.BufferGeometry[], mat: THREE.Material) => {
     const g = mergeGeometries(gs)!;
     g.computeVertexNormals();
@@ -170,8 +198,11 @@ function glassCanopy(cfg: BuildingConfig, m: Materials, layout: SkinLayout): THR
     steel.push(ni(g));
   };
   steel.push(ni(box(c.x0, c.x0 + 0.06, gBot - 0.05, gTop + 0.03, c.z0, c.z1)));                // wall channel
+  const hang = c.hang ?? 'rods';   // user 2026-12-08: none / low = no tension rods (glass on the wall channel + front beam)
+  if (hang !== 'rods') steel.push(ni(box(c.x1 - 0.25, c.x1 - 0.05, gBot - 0.15, gBot, c.z0, c.z1)));   // 200×150 front edge beam
   for (const z of zs.filter((_, i) => i % 2 === 1)) {                    // alternate joints only (odd set)
     const tip = new THREE.Vector3(c.x1 - 0.15, gTop + 0.03, z);
+    if (hang !== 'rods') continue;
     rod(new THREE.Vector3(xPost + 0.05, yHead, z), tip, 0.012);                                        // Ø24 tension rod
     rod(new THREE.Vector3(xPost + 0.05, yHead, z), new THREE.Vector3(xPost + 0.13, yHead, z), 0.04);   // anchor clevis plate
     rod(tip.clone().setY(gBot - 0.01), tip.clone().setY(gTop + 0.035), 0.05);                          // point fixing through the glass

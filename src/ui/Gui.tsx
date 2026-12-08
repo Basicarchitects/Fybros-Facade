@@ -95,6 +95,12 @@ export const params: Param[] = [
   P('Fillet', 'filletOn', 'skin.fillet.enabled', { label: 'fillet corners' }),
   M('Fillet', 'filletR', 'skin.fillet.radius', { min: 0.2, max: 3, step: 0.05, label: 'fillet radius' }),
   P('Top', 'wallShade', 'canopy.shade', { options: { 'None (glass only)': 'none', 'GRC jaali': 'grc', 'Terracotta louvres': 'louvre' }, label: 'Canopy shade' }),   // user 2026-12-07: outside the folders
+  M('Top', 'canopyTop', 'canopy.y1', { min: 2.5, max: 8, step: 0.01, label: 'Canopy height (top)' }),   // user 2026-12-08: soffit follows, 150 slab
+  P('Top', 'canopyHang', 'canopy.hang', { options: { 'Masts + rods': 'rods', 'No rods': 'none', 'Low (glass level, no masts)': 'low' }, label: 'Canopy suspension' }),   // user 2026-12-08
+  M('Top', 'shadeDrop', 'canopy.shadeDrop', { min: 0.05, max: 2, step: 0.005, label: 'Canopy shade below glass top' }),   // user 2026-12-08
+  P('Top', 'basementOn', 'basement.enabled', { label: 'Basement' }),   // user 2026-12-08: A-000 plans
+  M('Top', 'basementFloor', 'basement.floorY', { min: -5, max: -2, step: 0.01, label: 'Basement floor level' }),
+  P('Top', 'cutoutsOn', 'slabCutouts.enabled', { label: 'Lobby slab cutouts (GF + L1)' }),
   P('Canopy', 'canopyOn', 'canopyBlend.enabled', { label: 'blend into skin' }),
   M('Canopy', 'projection', 'canopyBlend.projection', { min: 2.0, max: 2.35, step: 0.01, label: 'width (2250 +100 max)' }),
   P('Canopy', 'holeMode', 'canopyBlend.holeMode', { options: ['field', 'grid', 'cascade', 'gradient', 'hex', 'none'], label: 'holes' }),
@@ -163,7 +169,8 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
     Canopy: folder(folders.Canopy as never, { collapsed: true }),
     'Fillet': folder(folders['Fillet'] as never, { collapsed: true }),
     Export: folder({
-      'GLB (Rhino)': button(() => window.__fybrosExport?.('glb')),
+      'Rhino 3DM (editable)': button(() => window.__fybrosExport?.('3dm')),
+      'GLB (mesh)': button(() => window.__fybrosExport?.('glb')),
       'OBJ + MTL': button(() => window.__fybrosExport?.('obj')),
       'PNG 1920×1080': button(() => window.__fybrosExport?.('png')),
     }, { collapsed: true }),
@@ -235,6 +242,8 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
     const overrides: Record<string, unknown> = {};
     const vv = v as Record<string, unknown>;
     for (const p of params) if (JSON.stringify(vv[p.key]) !== JSON.stringify(base[p.key])) setPath(overrides, p.path, p.mm ? fromMM(vv[p.key]) : vv[p.key]);
+    const cy = (overrides.canopy as { y1?: number } | undefined)?.y1;
+    if (typeof cy === 'number') (overrides.canopy as Record<string, number>).y0 = cy - 0.15;   // canopy height moves the whole slab
     onChange({
       ...state,
       preset: v.Preset as AppState['preset'],

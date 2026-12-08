@@ -95,13 +95,20 @@ export function buildSupports(cfg: BuildingConfig, layout: SkinLayout, mat: THRE
     const gap = gapOf(si);
     let run: number[] = [];
     const flush = () => {
-      for (let k = 0; k + 1 < run.length; k++) {
-        const a = evalPerimeter(per, run[k]), b = evalPerimeter(per, run[k + 1]);
+      const P = (q: ReturnType<typeof evalPerimeter>, d: number, y: number) => new THREE.Vector3(q.x - q.nx * d, y, q.z - q.nz * d);
+      for (let k = 0; k + 1 < run.length; k += 12) { const a = evalPerimeter(per, run[k]); member(P(a, gap - 0.02, yTop - 0.1), P(a, d0 + 0.05, yTop - 0.1), 0.06, 0.12, new THREE.Vector3(0, 1, 0)); } // bearer bracket slab → skin, ~1.2 m c/c
+      // deck + angle as long members: straights in one piece, curves as chords within 1 mm (clean Rhino export, user 2026-12-08)
+      const q = run.map((u) => evalPerimeter(per, u)), keep = [0];
+      for (let i = 0, j = 2; j <= q.length; j++) {
+        const A = q[i], B = q[Math.min(j, q.length - 1)], dx = B.x - A.x, dz = B.z - A.z, l = Math.hypot(dx, dz) || 1;
+        const off = j < q.length && q.slice(i + 1, j).some((c) => Math.abs((c.x - A.x) * dz - (c.z - A.z) * dx) / l > 0.001);
+        if (off || j === q.length) { i = j - 1; keep.push(i); }
+      }
+      for (let k = 0; k + 1 < keep.length; k++) {
+        const a = q[keep[k]], b = q[keep[k + 1]];
         const n = new THREE.Vector3(a.nx + b.nx, 0, a.nz + b.nz).normalize();
-        const P = (q: typeof a, d: number, y: number) => new THREE.Vector3(q.x - q.nx * d, y, q.z - q.nz * d);
         member(P(a, (d0 + gap) / 2, yTop - 0.02), P(b, (d0 + gap) / 2, yTop - 0.02), 0.04, gap - d0, n);   // grating deck
         member(P(a, d0 + 0.025, yTop - 0.07), P(b, d0 + 0.025, yTop - 0.07), 0.15, 0.05, n);              // edge angle
-        if (k % 12 === 0) member(P(a, gap - 0.02, yTop - 0.1), P(a, d0 + 0.05, yTop - 0.1), 0.06, 0.12, new THREE.Vector3(0, 1, 0)); // bearer bracket slab → skin, ~1.2 m c/c
       }
       run = [];
     };
