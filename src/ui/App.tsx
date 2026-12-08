@@ -38,6 +38,7 @@ import { SunPanel, SunScene, sunStore, useSun } from './SunStudy';
 import { OpennessPanel } from './OpennessPanel';
 import { HumanRig } from './HumanView';
 import { NightLights } from './NightLights';
+import { Entourage } from './Entourage';
 import { DimsView, MeasureTool, type Dim } from './Measure';
 
 const query = new URLSearchParams(location.search);
@@ -243,13 +244,14 @@ function Lights({ style }: { style: AppState['style'] }) {
   if (style === 'diagram') return null;
   return (
     <>
-      <hemisphereLight args={[0xffffff, style === 'realistic' ? 0x6b6a5e : 0x8a8a8a, style === 'sketch' ? 1.6 : 0.35]} />
-      {/* realistic: soft overcast sun, wide shadow frustum so trees and the street get shadows too */}
+      <hemisphereLight args={[style === 'realistic' ? 0xcfe3ff : 0xffffff, style === 'realistic' ? 0x8a7a5e : 0x8a8a8a, style === 'sketch' ? 1.6 : 0.45]} />
+      {/* realistic: hard tropical sun (Chennai, high from the south-east), warm, crisp shadows; wide shadow frustum so trees and the street get shadows too */}
       <directionalLight
-        position={style === 'realistic' ? [82, 90, 8] : [60, 80, 10]}
-        intensity={style === 'sketch' ? 1.4 : 1.25}
+        position={style === 'realistic' ? [-18, 110, 22] : [60, 80, 10]}
+        intensity={style === 'sketch' ? 1.4 : style === 'realistic' ? 3.2 : 1.25}
+        color={style === 'realistic' ? '#fff1dc' : '#ffffff'}
         castShadow={style === 'realistic'}
-        shadow-mapSize={[4096, 4096]} shadow-bias={-0.0004} shadow-normalBias={0.04} shadow-radius={4}
+        shadow-mapSize={[4096, 4096]} shadow-bias={-0.0004} shadow-normalBias={0.04} shadow-radius={style === 'realistic' ? 1.5 : 4}
         shadow-camera-left={-110} shadow-camera-right={110} shadow-camera-top={110} shadow-camera-bottom={-110}
         shadow-camera-far={400}
         ref={(l: THREE.DirectionalLight | null) => { if (l) { l.target.position.set(22, 0, -42); l.target.updateMatrixWorld(); } }}
@@ -361,7 +363,7 @@ export function App() {
           dpr={widget || sized ? 1 : sunOn ? [1, 1.5] : [1, 2]}
           shadows={state.style === 'realistic' || sunOn}
           gl={{ antialias: true, preserveDrawingBuffer: true }}
-          style={{ background: night ? 'linear-gradient(#03060d, #0d1526 55%, #1a2234)' : state.style === 'realistic' && state.environment ? '#dfe3e6' : '#ffffff' }}
+          style={{ background: night ? 'linear-gradient(#03060d, #0d1526 55%, #1a2234)' : state.style === 'realistic' && state.environment ? '#9cc4e8' : '#ffffff' }}
         >
           {wMode === 'off'
             ? state.view === 'human' ? <HumanRig cfg={cfg} hs={state.human} /> : <CameraRig view={state.view} cfg={cfg} />
@@ -378,8 +380,9 @@ export function App() {
           {state.style === 'realistic' && (
             <>
               <Environment files="env/sky_1k.hdr" environmentIntensity={night ? 0.04 : sunOn ? 0.3 : 0.55} />
-              {state.environment && <fog attach="fog" args={night ? ['#0b1220', 90, 420] : ['#e1e4e6', 120, 520]} />}
-              {state.environment && <Surroundings cfg={cfg} night={night} />}
+              {state.environment && <fog attach="fog" args={night ? ['#0b1220', 90, 420] : ['#d3e2ec', 140, 600]} />}
+              {state.environment && <Surroundings cfg={cfg} night={night} trees={state.trees !== false} />}
+              {state.environment && <Entourage cfg={cfg} />}
               {/* ambient occlusion grounds the building, trees and walls; ACES + light vignette = photographic */}
               <EffectComposer multisampling={0}>
                 {sunOn ? <></> : <N8AO aoRadius={1.6} distanceFalloff={0.6} intensity={2.2} halfRes />}
@@ -412,6 +415,13 @@ export function App() {
           <button className="wt-toggle measure-toggle" onClick={() => setMeasure((m) => !m)}
             title="Dimension tool: click two points (snaps to corners, Alt = free point, Esc = cancel)"
             style={measure ? { background: '#e5352b' } : undefined}>📏 {measure ? 'Measuring' : 'Measure'}</button>
+          <button className="wt-toggle" style={{ background: '#2d6a4f' }} title="Save the current view as PNG to Downloads"
+            onClick={() => {
+              const c = document.querySelector<HTMLCanvasElement>('.viewport canvas');
+              const t = new Date(), p = (n: number) => String(n).padStart(2, '0');
+              const name = `fybros_view_${t.getFullYear()}${p(t.getMonth() + 1)}${p(t.getDate())}_${p(t.getHours())}${p(t.getMinutes())}${p(t.getSeconds())}.png`;
+              c?.toBlob((b) => b && download(name, b, 'image/png'), 'image/png');
+            }}>📷 Capture</button>
           {measure && <button className="wt-toggle measure-clear" onClick={() => setOrtho((o) => !o)}
             title="Ortho: vertical (Z) only, snaps to the surface straight above/below the first point"
             style={ortho ? { background: '#e5352b' } : undefined}>Ortho Z {ortho ? 'on' : 'off'}</button>}
