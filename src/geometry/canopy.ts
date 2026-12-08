@@ -71,7 +71,7 @@ function wallCanopy(cfg: BuildingConfig, m: Materials): THREE.Group {
         }
       }
     }
-    for (const x of [gx0 + 0.3, gx1(z) - 0.3]) rod(V(x, yBeam - 0.1, z), V(x, yG, z), 0.008);   // Ø16 hanger
+    if (c.shade !== 'none') for (const x of [gx0 + 0.3, gx1(z) - 0.3]) rod(V(x, yBeam - 0.1, z), V(x, yG, z), 0.008);   // Ø16 hanger
   }
   if (c.shade === 'louvre') {
     // terracotta louvres: 50 × 150 blades running slab → wall (x) at 200 c/c along the passage, clear of the hangers,
@@ -86,7 +86,7 @@ function wallCanopy(cfg: BuildingConfig, m: Materials): THREE.Group {
   }
   // GRC shade: one 3000 panel per bay, the north panel's pattern: staggered (hex) rows of round holes, N size + gap + border
   const J = cfg.skin.apertures.jaali, d = J?.grad?.d.N ?? 0.29, P = d + (J?.grad?.gap ?? 0.075), bord = J?.border ?? 0.075, r = d / 2;
-  for (let i = 0; c.shade !== 'louvre' && i < nP; i++) {
+  for (let i = 0; c.shade === 'grc' && i < nP; i++) {
     const z0 = zj[i] + 0.005, z1 = zj[i + 1] - 0.005, sh = quad([[gx0, z0], [gx1(z0), z0], [gx1(z1), z1], [gx0, z1]]);
     // as on the wall: u (across the panel) = z, y (along the panel) = x
     const U0 = z0 + bord + r, U1 = z1 - bord - r, Y0 = gx0 + bord + r, Y1 = Math.min(gx1(z0), gx1(z1)) - bord - r;
@@ -105,7 +105,33 @@ function wallCanopy(cfg: BuildingConfig, m: Materials): THREE.Group {
   const t = new THREE.Vector3(B.dx, 0, B.dz).normalize();
   if (t.z < 0) t.negate();
   const M = new THREE.Matrix4().makeBasis(t, new THREE.Vector3(0, 1, 0), new THREE.Vector3(-t.z, 0, t.x)).setPosition(wx(zc), 0, zc);
-  const wall = box(-L / 2 - 0.3, L / 2 + 0.3, cfg.site.wallY[1], gTop + 0.3, -0.23, 0).applyMatrix4(M);
+  // user 2026-12-08: no solid raise; vertical north-facade GRC jaali panels on 80×80 SHS posts + rails over the wall,
+  // from the grill start (wall top below) to 300 above the glass; posts carry the glass beams
+  const wy0 = cfg.site.grill?.y0 ?? cfg.site.wallY[1], wy1 = gTop + 0.3, U0w = -L / 2 - 0.3, U1w = L / 2 + 0.3;
+  const nU = Math.max(1, Math.round((U1w - U0w) / 1.3)), pu = (U1w - U0w) / nU, nV = Math.max(1, Math.ceil((wy1 - wy0) / 3)), pv = (wy1 - wy0) / nV;
+  const wc = -0.115, frame: THREE.BufferGeometry[] = [], wgrc: THREE.BufferGeometry[] = [];
+  for (let i = 0; i <= nU; i++) { const u = U0w + i * pu; frame.push(ni(box(u - 0.04, u + 0.04, wy0, wy1, wc - 0.04, wc + 0.04))); }
+  for (let j = 0; j <= nV; j++) { const y = Math.min(wy1 - 0.04, Math.max(wy0 + 0.04, wy0 + j * pv)); frame.push(ni(box(U0w, U1w, y - 0.04, y + 0.04, wc - 0.04, wc + 0.04))); }
+  for (let i = 0; i < nU; i++) for (let j = 0; j < nV; j++) {
+    const u0 = U0w + i * pu + 0.045, u1 = U0w + (i + 1) * pu - 0.045, y0 = wy0 + j * pv + 0.045, y1 = wy0 + (j + 1) * pv - 0.045;
+    const sh = quad([[u0, y0], [u1, y0], [u1, y1], [u0, y1]]);
+    const A0 = u0 + bord + r, A1 = u1 - bord - r, Y0 = y0 + bord + r, Y1 = y1 - bord - r;
+    const h = (P * Math.sqrt(3)) / 2, ac = (A0 + A1) / 2, nr = Math.floor((Y1 - Y0) / h + 1e-9), yb = (Y0 + Y1) / 2 - (nr * h) / 2;
+    const na = Math.ceil((A1 - A0) / P) + 1;
+    for (let k = 0; k <= nr; k++) for (let cc = -na; cc <= na; cc++) {
+      const uu = ac + cc * P + (k % 2 ? P / 2 : 0), y = yb + k * h;
+      if (uu < A0 - 1e-9 || uu > A1 + 1e-9) continue;
+      const hp = new THREE.Path();
+      hp.absarc(uu, y, r, 0, Math.PI * 2, true);
+      sh.holes.push(hp);
+    }
+    const g = new THREE.ExtrudeGeometry(sh, { depth: tG, bevelEnabled: false, curveSegments: 24 });
+    g.translate(0, 0, wc - tG / 2);
+    wgrc.push(ni(g));
+  }
+  const wall = mergeGeometries(wgrc)!.applyMatrix4(M);
+  wall.computeVertexNormals();
+  steel.push(...frame.map((g) => g.applyMatrix4(M)));
   const out = (name: string, gs: THREE.BufferGeometry[], mat: THREE.Material) => {
     const g = mergeGeometries(gs)!;
     g.computeVertexNormals();
@@ -116,7 +142,7 @@ function wallCanopy(cfg: BuildingConfig, m: Materials): THREE.Group {
     out('Canopy_Spider_Steel', steel, m.support),
     ...(grc.length ? [out('Canopy_GRC_Shade', grc, m.skin)] : []),
     ...(louvre.length ? [out('Canopy_Terracotta_Louvres', louvre, m.terracotta)] : []),
-    mesh('Canopy_Wall_Raise', wall, m.wall),
+    mesh('Canopy_Wall_Raise', wall, m.skin),   // GRC jaali, north panel pattern
   ]);
 }
 

@@ -203,7 +203,7 @@ export interface BuildingConfig {
      *  grc = shade length across the passage, gap = glass top to shade top */
     wall?: { grc: number; gap: number };
     /** shade under the wall canopy: GRC jaali plates or horizontal terracotta louvres. user 2026-12-07 */
-    shade: 'grc' | 'louvre' };   // glass: hung glass canopy on tension rods
+    shade: 'none' | 'grc' | 'louvre' };   // user 2026-12-08: 'none' = glass + steel members only   // glass: hung glass canopy on tension rods
 
   /** F5 — canopy as a peel of the facade skin from the Zone B edge */
   canopyBlend: {
@@ -243,6 +243,8 @@ export interface BuildingConfig {
     wallY: Vec2;
     /** closed wall footprints in plan (x,z) */
     walls: Vec2[][];
+    /** north arm: solid up to y0, then a steel grill to wallY[1]; line = arm centreline (plan). user 2026-12-08 */
+    grill?: { y0: number; line: Vec2[]; t: number };
     gate: { a: Vec2; b: Vec2; posts: number[]; height: number; thickness: number; post: number };
     guard: {
       floorY: number; height: number; sill: number; head: number;
@@ -450,7 +452,7 @@ export const baselineConfig: BuildingConfig = {
 
   // ref "for canopy and facade ref.pdf" (section, 1:75): canopy top +5994 / soffit +5844 (150), 2850 out from the glass line → model y = FFL − 0.104
   // A-201: canopy centred at z −44.910 (drawn 6644 long; kept 7740), top flush under the skin lintel
-  canopy: { x0: 27.176, x1: 30.026, z0: -48.780, z1: -41.040, y0: 5.812, y1: 5.962, glass: true, shade: 'grc' }, // user 2026-12-07: glass in every option unless it blends with the facade; // user 2026-12-03: 7740 long (z, same centre) × 2250 wide (x, same building edge); was M 9125 × 3000
+  canopy: { x0: 27.176, x1: 30.026, z0: -48.780, z1: -41.040, y0: 5.812, y1: 5.962, glass: true, shade: 'none' }, // user 2026-12-07: glass in every option unless it blends with the facade; // user 2026-12-03: 7740 long (z, same centre) × 2250 wide (x, same building edge); was M 9125 × 3000
 
   canopyBlend: {
     enabled: false,
@@ -481,7 +483,8 @@ export const baselineConfig: BuildingConfig = {
   site: {
     ground: { x0: 1.747, x1: 47.780, z0: -77.593, z1: -2.053, y0: 0, y1: 0.496 },      // M
     plinth: { x0: 17.103, x1: 27.813, z0: -56.390, z1: -29.200, y0: 0.296, y1: 0.496 }, // M
-    wallY: [0.346, 2.746],                                                            // M
+    wallY: [0.346, 2.746],
+    grill: { y0: 0.496 + 0.6, t: 0.23, line: [[27.579, -58.633], [29.857, -58.530], [30.282, -53.836], [30.844, -48.082], [32.905, -25.208], [32.895, -24.597]] },   // user 2026-12-08: 600 above ground                                                            // M
     walls: [
       // U-shaped boundary wall (outer line then inner line): OBJ trace moved +0.585 x / −0.569 z onto
       // A-000/A-101 stilt plan (left+rear match the plan line to 5 mm; right arm lands on the guard room back wall)

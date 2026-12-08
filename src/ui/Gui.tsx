@@ -94,7 +94,7 @@ export const params: Param[] = [
   P('Curves', 'combScale', 'curves.combScale', { min: 1, max: 100, step: 1, label: 'comb scale' }),
   P('Fillet', 'filletOn', 'skin.fillet.enabled', { label: 'fillet corners' }),
   M('Fillet', 'filletR', 'skin.fillet.radius', { min: 0.2, max: 3, step: 0.05, label: 'fillet radius' }),
-  P('Top', 'wallShade', 'canopy.shade', { options: { 'GRC jaali': 'grc', 'Terracotta louvres': 'louvre' }, label: 'Canopy shade' }),   // user 2026-12-07: outside the folders
+  P('Top', 'wallShade', 'canopy.shade', { options: { 'None (glass only)': 'none', 'GRC jaali': 'grc', 'Terracotta louvres': 'louvre' }, label: 'Canopy shade' }),   // user 2026-12-07: outside the folders
   P('Canopy', 'canopyOn', 'canopyBlend.enabled', { label: 'blend into skin' }),
   M('Canopy', 'projection', 'canopyBlend.projection', { min: 2.0, max: 2.35, step: 0.01, label: 'width (2250 +100 max)' }),
   P('Canopy', 'holeMode', 'canopyBlend.holeMode', { options: ['field', 'grid', 'cascade', 'gradient', 'hex', 'none'], label: 'holes' }),
