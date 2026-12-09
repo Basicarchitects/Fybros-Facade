@@ -26,6 +26,13 @@ export function buildMassing(cfg: BuildingConfig, m: Materials): THREE.Group {
   const bm = f.beams, beamLine = insetRect(bandLine, 0.1);
   const beams = bm?.enabled ? f.slabs.slice(1).map(([, top], i) =>
     mesh(`EdgeBeam_L${i + 2}`, ring(beamLine, bm.width, top - bm.depth, top), m.slab)) : [];
+  // user 2026-12-09: interior grid beams ('Structure for beams.pdf') under every slab, top = slab top
+  for (const [, top] of f.slabs) for (const b of f.gridBeams ?? []) {
+    const h = b.w / 2;
+    beams.push(mesh('GridBeam', b.x0 === b.x1
+      ? box(b.x0 - h, b.x0 + h, top - b.d, top, Math.min(b.z0, b.z1), Math.max(b.z0, b.z1))
+      : box(Math.min(b.x0, b.x1), Math.max(b.x0, b.x1), top - b.d, top, b.z0 - h, b.z0 + h), m.slab));
+  }
   // user 2026-12-09: floor finish over the top of slab on every level, inside the glass line (L01 keeps the lobby cutouts)
   const fin = f.finish ?? 0, finishes = fin > 0 ? f.slabs.map(([, top], i) => mesh(`Flooring_L${i + 1}`,
     extrudePlan(roundedRectPoints(upper), top, top + fin, i === 0 ? l1Holes : []), m.slab)) : [];

@@ -176,6 +176,8 @@ export interface BuildingConfig {
     finish?: number;
     /** perimeter edge beams (section ref): downstand ring just inside the glass line under each upper slab, slab top − depth */
     beams?: { enabled: boolean; width: number; depth: number };
+    /** interior RC beams per 'Structure for beams.pdf' (same on L01-terrace): plan line x0,z0 -> x1,z1 (grid centre), width w, depth d below slab top */
+    gridBeams?: { x0: number; z0: number; x1: number; z1: number; w: number; d: number }[];
     ceilings: Vec2[];
     glassLine: RoundedRect;          // outer face of floor glazing
     /** glazed storeys [bottom, top] */
@@ -436,7 +438,22 @@ export const baselineConfig: BuildingConfig = {
     finish: 0.075,                   // user 2026-12-09: 75 flooring over TOS on every level
     stiltBand: { y: [3.116, 3.566], width: 0.6 },   // user 2026-12-09: 450 L01 edge band round the building, 2475 clear above site (+0.496) after the −145 levelShift
     beams: { enabled: true, width: 0.6, depth: 0.45 },               // user 2026-12-08: 'for canopy and facade ref.pdf' 600 × 450 edge beams, behind the glass
-    ceilings: [],                    // D section: no ceiling plates (were M 26 mm plates at +6080 … read as extra slabs)
+    // user 2026-12-09: interior beams from 'Structure for beams.pdf' (typical floor, repeated L01 → terrace); perimeter = EdgeBeams ring
+    // grids: C x 18.064, B 22.019 (+3955), A 26.824 (+4805); 1 z −53.708, 2 −48.498, 3' −43.053, 3 −41.358, 4 −37.128, 5 −31.918
+    gridBeams: [
+      { x0: 18.064, z0: -53.708, x1: 26.824, z1: -53.708, w: 0.6, d: 0.525 },   // grid 1 600×525
+      { x0: 18.064, z0: -31.918, x1: 26.824, z1: -31.918, w: 0.6, d: 0.525 },   // grid 5 600×525
+      { x0: 18.064, z0: -48.498, x1: 22.019, z1: -48.498, w: 0.23, d: 0.45 },   // grid 2 C–B 230×450 (landing beam)
+      { x0: 22.019, z0: -48.498, x1: 26.824, z1: -48.498, w: 0.6, d: 0.45 },    // grid 2 B–A 600×450
+      { x0: 18.064, z0: -43.053, x1: 22.019, z1: -43.053, w: 0.23, d: 0.45 },   // grid 3' C–B 230×450 (lift)
+      { x0: 18.064, z0: -41.358, x1: 22.019, z1: -41.358, w: 0.23, d: 0.45 },   // grid 3 C–B 230×450
+      { x0: 22.019, z0: -41.358, x1: 26.824, z1: -41.358, w: 0.6, d: 0.45 },    // grid 3 B–A 600×450
+      { x0: 18.064, z0: -37.128, x1: 22.019, z1: -37.128, w: 0.23, d: 0.45 },   // grid 4 C–B 230×450
+      { x0: 22.019, z0: -37.128, x1: 26.824, z1: -37.128, w: 0.6, d: 0.45 },    // grid 4 B–A 600×450
+      { x0: 22.019, z0: -48.498, x1: 22.019, z1: -37.128, w: 0.23, d: 0.45 },   // grid B 2 → 4 230×450
+      { x0: 20.041, z0: -43.053, x1: 20.041, z1: -41.358, w: 0.23, d: 0.45 },   // between the lifts 230×450
+      { x0: 24.650, z0: -48.498, x1: 24.650, z1: -41.358, w: 0.6, d: 0.45 },    // shaft edge 2 → 3 600×450
+    ],    ceilings: [],                    // D section: no ceiling plates (were M 26 mm plates at +6080 … read as extra slabs)
     glassLine: { x0: 17.703, x1: 27.213, z0: -55.790, z1: -29.800, r: 1.8 },          // D R1800 glass line, 600 in from the slab edge (plans; elevations: 541 + 1259 corner panes)
     glazing: [lvl(0, 3.618, 7.014), lvl(1, 3.618, 7.014), lvl(2, 3.618, 7.014), [14.493, 17.916]], // M; L4 stops under the terrace slab (D)
     mullion: { width: 0.025, depth: 0.075 },                                          // M
