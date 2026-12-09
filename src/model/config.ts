@@ -136,6 +136,9 @@ export interface MaterialSpec {
   opacity?: number;
 }
 
+export type PlanRect = { x0: number; x1: number; z0: number; z1: number };
+/** plan beam line (grid centre) x0,z0 -> x1,z1, width w, depth d below its slab top */ type GridBeam = { x0: number; z0: number; x1: number; z1: number; w: number; d: number };
+
 export interface BuildingConfig {
   meta: { name: string; units: 'm' };
 
@@ -184,6 +187,12 @@ export interface BuildingConfig {
       sunk: { x0: number; x1: number; z0: number; z1: number }[];
       thickPanels: { x0: number; x1: number; z0: number; z1: number }[];
       thick175: number[];
+      /** roof slab: extra beams (top = terrace TOS), voids, sunk panel at its own TOC */
+      roof: { beams: GridBeam[]; holes: PlanRect[]; sunk: PlanRect; sunkTop: number };
+      /** stilt slab (TOS +525): beams at this top = gridBeams + these */
+      stiltTop: number; stiltBeams: GridBeam[];
+      mumtyBeam: { w: number; d: number };
+      covers: { name: string; x: number; z: number; s: number; y: number }[];
     };
     /** spandrel zone over the listed slab indices (1 = L02): transom + spandrel glass + transom covering edge beam + slab */
     spandrel?: { slabs: number[]; transom: number; color?: string };
@@ -459,6 +468,37 @@ export const baselineConfig: BuildingConfig = {
       sunk: [{ x0: 18.439, x1: 21.787, z0: -41.084, z1: -37.465 }],             // 100 SUNK (C–B, grids 3–4)
       thickPanels: [{ x0: 18.064, x1: 26.824, z0: -53.708, z1: -48.498 }, { x0: 18.064, x1: 26.824, z0: -37.128, z1: -31.918 }], // SL1 175
       thick175: [1],                                                             // L02 (L01 already 175 throughout)
+      // roof slab plan: grid 1/5 C–B 600×800, 450×725 south end beam, 230×425 B cantilever past grid 5,
+      // 3050 × 4610 void (B–A, grids 1–2, 1305 off the B column), TOC +18525 panel (B–A, grids 4–5)
+      roof: {
+        beams: [
+          { x0: 18.064, z0: -53.708, x1: 21.939, z1: -53.708, w: 0.6, d: 0.8 },
+          { x0: 18.064, z0: -31.918, x1: 21.939, z1: -31.918, w: 0.6, d: 0.8 },
+          { x0: 19.503, z0: -30.205, x1: 25.413, z1: -30.205, w: 0.45, d: 0.725 },
+          { x0: 21.939, z0: -31.918, x1: 21.939, z1: -30.430, w: 0.23, d: 0.425 },
+        ],
+        holes: [{ x0: 23.549, x1: 26.599, z0: -53.408, z1: -48.798 }],
+        sunk: { x0: 22.239, x1: 26.599, z0: -36.828, z1: -32.218 }, sunkTop: 18.566,   // TOC +18525
+      },
+      // stilt floor plan (TOS +525): cantilever end beam, 1910 line + its stubs, 2070 line, MS bridge edges
+      stiltTop: 0.421,
+      stiltBeams: [
+        { x0: 18.064, z0: -55.210, x1: 26.824, z1: -55.210, w: 0.6, d: 0.525 },
+        { x0: 18.064, z0: -51.798, x1: 26.824, z1: -51.798, w: 0.23, d: 0.45 },
+        { x0: 19.930, z0: -51.798, x1: 19.930, z1: -48.498, w: 0.23, d: 0.45 },
+        { x0: 21.700, z0: -51.798, x1: 21.700, z1: -48.498, w: 0.33, d: 0.45 },
+        { x0: 18.064, z0: -39.288, x1: 26.824, z1: -39.288, w: 0.23, d: 0.45 },
+        { x0: 22.010, z0: -39.288, x1: 22.010, z1: -37.128, w: 0.23, d: 0.45 },
+        { x0: 24.670, z0: -41.358, x1: 24.670, z1: -39.288, w: 0.23, d: 0.45 },
+        { x0: 25.249, z0: -45.615, x1: 26.599, z1: -45.615, w: 0.15, d: 0.3 },
+        { x0: 25.249, z0: -43.865, x1: 26.599, z1: -43.865, w: 0.15, d: 0.3 },
+      ],
+      mumtyBeam: { w: 0.23, d: 0.45 },
+      covers: [                                                                  // sump (SL 200, TOC +300) south of grid 5
+        { name: 'Sump_TrapDoor', x: 19.73, z: -28.88, s: 1.5, y: 0.496 },
+        { name: 'Manhole', x: 23.35, z: -29.08, s: 0.6, y: 0.496 }, { name: 'Manhole', x: 25.36, z: -29.08, s: 0.6, y: 0.496 },
+        { name: 'Manhole', x: 26.60, z: -29.36, s: 0.6, y: 0.496 }, { name: 'Manhole', x: 23.35, z: -27.07, s: 0.6, y: 0.496 },
+      ],
     },                   // user 2026-12-09: 75 flooring over TOS on every level
     stiltBand: { y: [3.116, 3.566], width: 0.75 },   // PDF: 750×450 podium band all round   // user 2026-12-09: 450 L01 edge band round the building, 2475 clear above site (+0.496) after the −145 levelShift
     beams: { enabled: true, width: 0.45, depth: 0.45 },   // user 2026-12-09: 450×450 per 'Structure for beams.pdf' (was 600×450)               // user 2026-12-08: 'for canopy and facade ref.pdf' 600 × 450 edge beams, behind the glass

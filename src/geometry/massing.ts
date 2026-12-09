@@ -14,7 +14,9 @@ export function buildMassing(cfg: BuildingConfig, m: Materials): THREE.Group {
   const l1Holes = cfg.slabCutouts.enabled ? cfg.slabCutouts.l1.map(rectPts) : [];   // user 2026-12-08: double-height lobby (A-000)
   // user 2026-12-09: 'Structure for beams.pdf' – stair well + lift shafts cut through every slab
   const core = f.core, coreHoles = core ? [core.stairWell, core.liftShaft].map(rectPts) : [];
-  const holesOf = (i: number) => [...(i === 0 ? l1Holes : []), ...coreHoles];
+  const lastI = f.slabs.length - 1, rf0 = core?.roof;
+  const holesOf = (i: number) => [...(i === 0 ? l1Holes : []), ...coreHoles,
+    ...(i === lastI && rf0 ? [...rf0.holes, rf0.sunk].map(rectPts) : [])];   // roof: void + sunk (TOC) panel
   const slabs = f.slabs.map(([a, b], i) => mesh(`Slab_L${i + 1}`,
     i === 0 ? extrudePlan(roundedRectPoints(f.slabOutline), a, b, holesOf(i))
       : coreHoles.length ? extrudePlan(roundedRectPoints(upper), a, b, holesOf(i)) : plate(upper, a, b), m.slabEdge));
@@ -46,6 +48,25 @@ export function buildMassing(cfg: BuildingConfig, m: Materials): THREE.Group {
     beams.push(mesh('Slab175', box(r.x0, r.x1, f.slabs[li][1] - 0.175, f.slabs[li][1] - 0.15, r.z0, r.z1), m.slabEdge));
   // lift core (230 walls, mid wall between the cars) stilt FFL → lift roof slab, internal RCC dog-leg stair
   const coreParts: THREE.Object3D[] = [];
+  const beamBox = (b: { x0: number; z0: number; x1: number; z1: number; w: number; d: number }, top: number, name: string) => {
+    const h = b.w / 2;
+    return mesh(name, b.x0 === b.x1
+      ? box(b.x0 - h, b.x0 + h, top - b.d, top, Math.min(b.z0, b.z1), Math.max(b.z0, b.z1))
+      : box(Math.min(b.x0, b.x1), Math.max(b.x0, b.x1), top - b.d, top, b.z0 - h, b.z0 + h), m.slab);
+  };
+  if (core) {
+    // roof slab ('Structure for beams.pdf' roof plan): deeper grid 1/5 beams, 450×725 end beam, B cantilever, sunk TOC panel
+    const rTop = f.slabs[lastI][1], R = core.roof, S0 = R.sunk;
+    for (const b of R.beams) beams.push(beamBox(b, rTop, 'RoofBeam'));
+    beams.push(mesh('Roof_SunkSlab', box(S0.x0, S0.x1, R.sunkTop - 0.15, R.sunkTop, S0.z0, S0.z1), m.slabEdge));
+    // stilt slab beams (TOS +525): the typical grid + the stilt-only lines, MS bridge edge beams
+    for (const b of [...(f.gridBeams ?? []), ...core.stiltBeams]) beams.push(beamBox(b, core.stiltTop, 'StiltBeam'));
+    // mumty roof slab: 230×450 beams round the edge
+    const vr = cfg.top.volume;
+    if (vr.roof) beams.push(mesh('MumtyBeams', ring(vr.outline, core.mumtyBeam.w, vr.roof.y - core.mumtyBeam.d, vr.roof.y), m.slab));
+    // stilt: sump trap door 1500×1500 + manhole covers on the ground
+    for (const c of core.covers) coreParts.push(mesh(c.name, box(c.x - c.s / 2, c.x + c.s / 2, c.y, c.y + 0.012, c.z - c.s / 2, c.z + c.s / 2), m.mullion));
+  }
   if (core) {
     const L = core.liftShaft, t = core.wall, yTop = core.liftRoof;
     const wy0 = f.columnY[0], wy1 = yTop - 0.15;
