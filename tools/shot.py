@@ -10,7 +10,7 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(args=["--use-angle=d3d11"])
     pg = b.new_page(viewport={"width": w, "height": h})
     import os; pg.goto("http://localhost:5173/?view=master" + os.environ.get("Q", ""))
-    pg.wait_for_function("window.__ready === true && !!window.__cam", timeout=120_000)
+    pg.wait_for_function("window.__ready === true && !!window.__cam", timeout=300_000)
     pg.evaluate("""([p,t,f]) => { const c = window.__cam; c.position.set(...p); c.fov = f; c.lookAt(...t);
                    c.updateProjectionMatrix(); }""", [p, t, fov])
     pg.wait_for_timeout(1500)

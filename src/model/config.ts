@@ -147,7 +147,7 @@ export interface BuildingConfig {
     jointU: number;                  // vertical-joint gap between columns (along u)
     jointV: number;                  // horizontal-joint gap between rows
     thickness: number;               // panel thickness
-    band?: { enabled: boolean; buffer: number; over?: boolean; proud?: number; groove?: number };   // skin–glass closing band; over: on the panel edge, proud of the face; groove: open reveal GRC to band
+    band?: { enabled: boolean; buffer: number; over?: boolean; proud?: number; groove?: number; thickness?: number };   // skin–glass closing band; over: on the panel edge, proud of the face; groove: open reveal GRC to band
     cornerArcDivisions: number;      // tessellation of one curved corner panel
     faces: FaceSpec[];               // perimeter order starting at the front-left tangent point
     holes: Record<HoleType, HoleLayout>;
@@ -170,6 +170,8 @@ export interface BuildingConfig {
     slabOutline: RoundedRect;
     /** downstand edge bands at the glass line [bottom, top] */
     bands: Vec2[];
+    /** perimeter edge beams (section ref): downstand ring just inside the glass line under each upper slab, slab top − depth */
+    beams?: { enabled: boolean; width: number; depth: number };
     ceilings: Vec2[];
     glassLine: RoundedRect;          // outer face of floor glazing
     /** glazed storeys [bottom, top] */
@@ -207,7 +209,9 @@ export interface BuildingConfig {
     /** shade under the wall canopy: GRC jaali plates or horizontal terracotta louvres. user 2026-12-07 */
     shade: 'none' | 'grc' | 'louvre';
     /** user 2026-12-08: rods = masts + tie rods; none = masts, no rods; low = no rods, posts and jaali end at the glass level */
-    hang?: 'rods' | 'none' | 'low' };   // user 2026-12-08: shade 'none' = glass + steel members only   // glass: hung glass canopy on tension rods
+    hang?: 'rods' | 'none' | 'low';
+    /** user 2026-12-08: vertical GRC panels on the boundary wall: north or east facade panel (hole Ø) */
+    wallPanel?: 'N' | 'E' };   // user 2026-12-08: shade 'none' = glass + steel members only   // glass: hung glass canopy on tension rods
 
   /** F5 — canopy as a peel of the facade skin from the Zone B edge */
   canopyBlend: {
@@ -330,7 +334,8 @@ export const baselineConfig: BuildingConfig = {
     jointU: 0.050,                                                                    // M horizontal joint (pitch 1.244 − 1.194)
     jointV: 0.0514,                                                                   // M vertical joint (5 joints close 3.522 → 23.471)
     thickness: 0.05,                                                                  // user: 50 mm panels
-    band: { enabled: true, buffer: 0.01, groove: 0.05 },   // user 2026-12-07: band 10 mm short of the glass, 50 mm groove to the GRC
+    band: { enabled: true, buffer: 0.01, groove: 0.05, thickness: 0.15 },   // user 2026-12-08: band 150 thick
+      // user 2026-12-07: band 10 mm short of the glass, 50 mm groove to the GRC
     cornerArcDivisions: 9,                                                            // M (OBJ corner panels: 9 facets)
     faces: [
       { id: 'front',    cols: 5,  holeType: 'C' },                                    // M
@@ -424,6 +429,7 @@ export const baselineConfig: BuildingConfig = {
       .map((s, i) => (i === 0 ? s : [s[0], s[0] + 0.15])) as Vec2[],                 // M (L1 526 mm, others 150 mm)
     slabOutline: { x0: 17.103, x1: 27.813, z0: -56.390, z1: -29.200, r: 2.4 },        // D 10.710 × 27.190, R2400 slab edge on L01–L04 plans (was M 10.61 × 27.09, r 2.375)
     bands: [lvl(0, 3.346, 3.546), lvl(1, 3.346, 3.546), lvl(2, 3.346, 3.546), lvl(3, 3.346, 3.546)], // M
+    beams: { enabled: true, width: 0.6, depth: 0.45 },               // user 2026-12-08: 'for canopy and facade ref.pdf' 600 × 450 edge beams, behind the glass
     ceilings: [],                    // D section: no ceiling plates (were M 26 mm plates at +6080 … read as extra slabs)
     glassLine: { x0: 17.703, x1: 27.213, z0: -55.790, z1: -29.800, r: 1.8 },          // D R1800 glass line, 600 in from the slab edge (plans; elevations: 541 + 1259 corner panes)
     glazing: [lvl(0, 3.548, 7.119), lvl(1, 3.548, 7.119), lvl(2, 3.548, 7.119), [14.948, 18.471]], // M; L4 stops under the terrace slab (D)
@@ -474,7 +480,7 @@ export const baselineConfig: BuildingConfig = {
 
   // ref "for canopy and facade ref.pdf" (section, 1:75): canopy top +5994 / soffit +5844 (150), 2850 out from the glass line → model y = FFL − 0.104
   // A-201: canopy centred at z −44.910 (drawn 6644 long; kept 7740), top flush under the skin lintel
-  canopy: { x0: 27.176, x1: 30.026, z0: -48.780, z1: -41.040, y0: 5.287, y1: 5.437, glass: true, shade: 'none', shadeDrop: 0.25, hang: 'rods' }, // user 2026-12-07: glass in every option unless it blends with the facade; // user 2026-12-03: 7740 long (z, same centre) × 2250 wide (x, same building edge); was M 9125 × 3000
+  canopy: { x0: 27.176, x1: 30.026, z0: -48.780, z1: -41.040, y0: 3.15, y1: 3.3, glass: true, shade: 'none', shadeDrop: 0.25, hang: 'none', wallPanel: 'E' }, // user 2026-12-07: glass in every option unless it blends with the facade; // user 2026-12-03: 7740 long (z, same centre) × 2250 wide (x, same building edge); was M 9125 × 3000
 
   canopyBlend: {
     enabled: false,
@@ -617,6 +623,6 @@ export const baselineConfig: BuildingConfig = {
   },
 
 
-  levelShift: { above: 2.75, dy: -0.525, cap: 2.521 },   // user 2026-12-08: L01 TOS +3000 above site (road ±0), was +3525; all above −525; stilt interiors capped at the 450 slab soffit
+  levelShift: { above: 2.75, dy: -0.145, cap: 2.901 },   // user 2026-12-08: walkway → slab soffit 2400 clear (was 2020 at dy −0.525); L01 TOS +3380 above site, was +3525; all above −145; stilt interiors capped at the 450 slab soffit
   north: [1, 0],                                                                      // user: face with the largest holes (x = 27.813) is north → west = −z (back face)
 };

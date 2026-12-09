@@ -45,7 +45,7 @@ function wallCanopy(cfg: BuildingConfig, m: Materials): THREE.Group {
   const { grid, span } = northGrid(cfg);
   const zj = [c.z0, ...grid(c.z0, c.z1), c.z1], nP = zj.length - 1;
   const ni = (g: THREE.BufferGeometry) => { const r = g.index ? g.toNonIndexed() : g; r.deleteAttribute('uv'); return r; };
-  const steel: THREE.BufferGeometry[] = [], glass: THREE.BufferGeometry[] = [], grc: THREE.BufferGeometry[] = [], louvre: THREE.BufferGeometry[] = [];
+  const strip: THREE.BufferGeometry[] = [], steel: THREE.BufferGeometry[] = [], glass: THREE.BufferGeometry[] = [], grc: THREE.BufferGeometry[] = [], louvre: THREE.BufferGeometry[] = [];
   const rod = (a: THREE.Vector3, b: THREE.Vector3, r: number) => {
     const d = b.clone().sub(a), g = new THREE.CylinderGeometry(r, r, d.length(), 12);
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()));
@@ -72,6 +72,11 @@ function wallCanopy(cfg: BuildingConfig, m: Materials): THREE.Group {
   for (const z of zj) {
     const zA = Math.max(c.z0, z - 0.04), zB = Math.min(c.z1, z + 0.04);
     steel.push(ni(box(xs - 0.15, wx(z) + 0.1, yBeam - 0.1, yBeam, zA, zB)));
+    // user 2026-12-08: linear LED strip in an aluminium channel under each beam (soffit), 30 wide opal diffuser, slab → wall
+    if (zB - zA > 0.05) {
+      steel.push(ni(box(xs + 0.05, wx(z) - 0.08, yBeam - 0.115, yBeam - 0.1, z - 0.022, z + 0.022)));
+      strip.push(ni(box(xs + 0.07, wx(z) - 0.1, yBeam - 0.122, yBeam - 0.115, z - 0.015, z + 0.015)));
+    }
     for (const x of [xs + 0.3, wx(z) - 0.3]) {
       rod(V(x, yBeam, z), V(x, yArm, z), 0.035);
       for (const sz of [-1, 1]) {
@@ -126,6 +131,8 @@ function wallCanopy(cfg: BuildingConfig, m: Materials): THREE.Group {
   const rh = cfg.skin.rowHeights[0], jv = cfg.skin.jointV, jh = cfg.skin.jointU / 2;
   const yj = [wy1]; while (yj[yj.length - 1] - rh > wy0 + 0.3) yj.push(yj[yj.length - 1] - rh); yj.push(wy0); yj.reverse();
   const mastTop = wy1 + 0.6, wc = -0.115, frame: THREE.BufferGeometry[] = [], wgrc: THREE.BufferGeometry[] = [];
+  // user 2026-12-08: vertical panels can carry the east facade jaali (its hole Ø) instead of the north one
+  const dW = J?.grad?.d[c.wallPanel ?? 'N'] ?? d, PW = dW + (J?.grad?.gap ?? 0.075), rW = dW / 2;
   // 80×80 SHS posts at every vertical joint; those inside the canopy run on up as suspension masts
   for (const u of uj) {
     const zw = zc + u * tz, mast = hang !== 'low' && zj.some((q) => Math.abs(q - zw) < 0.05);
@@ -136,14 +143,14 @@ function wallCanopy(cfg: BuildingConfig, m: Materials): THREE.Group {
     const u0 = uj[i] + jh, u1 = uj[i + 1] - jh, y0 = yj[j] + jv / 2, y1 = yj[j + 1] - jv / 2;
     if (u1 - u0 < 0.15) continue;
     const sh = quad([[u0, y0], [u1, y0], [u1, y1], [u0, y1]]);
-    const A0 = u0 + bord + r, A1 = u1 - bord - r, Y0 = y0 + bord + r, Y1 = y1 - bord - r;
-    const h = (P * Math.sqrt(3)) / 2, ac = (A0 + A1) / 2, nr = Math.floor((Y1 - Y0) / h + 1e-9), yb = (Y0 + Y1) / 2 - (nr * h) / 2;
-    const na = Math.ceil((A1 - A0) / P) + 1;
+    const A0 = u0 + bord + rW, A1 = u1 - bord - rW, Y0 = y0 + bord + rW, Y1 = y1 - bord - rW;
+    const h = (PW * Math.sqrt(3)) / 2, ac = (A0 + A1) / 2, nr = Math.floor((Y1 - Y0) / h + 1e-9), yb = (Y0 + Y1) / 2 - (nr * h) / 2;
+    const na = Math.ceil((A1 - A0) / PW) + 1;
     for (let k = 0; k <= nr; k++) for (let cc = -na; cc <= na; cc++) {
-      const uu = ac + cc * P + (k % 2 ? P / 2 : 0), y = yb + k * h;
+      const uu = ac + cc * PW + (k % 2 ? PW / 2 : 0), y = yb + k * h;
       if (uu < A0 - 1e-9 || uu > A1 + 1e-9) continue;
       const hp = new THREE.Path();
-      hp.absarc(uu, y, r, 0, Math.PI * 2, true);
+      hp.absarc(uu, y, rW, 0, Math.PI * 2, true);
       sh.holes.push(hp);
     }
     const g = new THREE.ExtrudeGeometry(sh, { depth: tG, bevelEnabled: false, curveSegments: 24 });
@@ -168,9 +175,10 @@ function wallCanopy(cfg: BuildingConfig, m: Materials): THREE.Group {
   return group('Canopy', [
     out('Canopy_Glass', glass, m.glass),
     out('Canopy_Spider_Steel', steel, m.support),
+    ...(strip.length ? [out('Canopy_LED_Strip', strip, new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.35, emissive: '#fff3dc', emissiveIntensity: 0.15 }))] : []),
     ...(grc.length ? [out('Canopy_GRC_Shade', grc, m.skin)] : []),
     ...(louvre.length ? [out('Canopy_Terracotta_Louvres', louvre, m.terracotta)] : []),
-    mesh('Canopy_Wall_Raise', wall, m.skin),   // GRC jaali, north panel pattern
+    mesh('Canopy_Wall_Raise', wall, m.skin),   // GRC jaali, north or east panel pattern
   ]);
 }
 

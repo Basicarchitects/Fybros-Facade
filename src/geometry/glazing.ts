@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { BuildingConfig } from '../model/config';
 import type { Materials } from '../materials/materials';
 import { buildPerimeter, evalPerimeter, type Perimeter, type PerimSeg } from './perimeter';
-import { group, mesh, MeshBuilder, ring } from './util';
+import { group, insetRect, mesh, MeshBuilder, ring } from './util';
 
 type PaneKind = 'glass' | 'frost' | 'recess' | 'void';
 interface Pane { u0: number; u1: number; kind: PaneKind; seg: PerimSeg }
@@ -59,6 +59,7 @@ export function buildGlazing(cfg: BuildingConfig, m: Materials): THREE.Group {
   const f = cfg.floors;
   const { per, panes } = paneLayout(cfg);
   const { width, depth } = f.mullion;
+  const PROUD = 0.025;   // mullions/transoms stand 25 mm proud of the glass face (no z-fighting)
   const stations = [...new Set(panes.map((p) => +p.u0.toFixed(4)))].map((u) => ({ u, seg: panes.find((p) => +p.u0.toFixed(4) === u)!.seg }));
 
   const floors = f.glazing.map(([y0, y1], k) => {
@@ -76,10 +77,10 @@ export function buildGlazing(cfg: BuildingConfig, m: Materials): THREE.Group {
       const p = evalPerimeter(per, u, seg);
       const g = new THREE.BoxGeometry(width, y1 - y0 + 0.054, depth);
       g.rotateY(Math.atan2(p.nx, p.nz));
-      g.translate(p.x - (p.nx * depth) / 2, (y0 + y1) / 2, p.z - (p.nz * depth) / 2);
+      g.translate(p.x - p.nx * (depth / 2 - PROUD), (y0 + y1) / 2, p.z - p.nz * (depth / 2 - PROUD));
       return g;
     });
-    const transoms = [y0 - 0.027, y1].map((y) => ring(f.glassLine, depth, y, y + 0.027));
+    const transoms = [y0 - 0.027, y1].map((y) => ring(insetRect(f.glassLine, -PROUD), depth, y, y + 0.027));
     const frame = mesh(`Mullions_L${k + 1}`, mergeGeometries([...verts, ...transoms].map((g) => (g.index ? g.toNonIndexed() : g)))!, m.mullion);
     return group(`Glazing_L${k + 1}`, [glass, spandrel, walls, frame]);
   });
@@ -97,12 +98,53 @@ export function buildGlazing(cfg: BuildingConfig, m: Materials): THREE.Group {
   const lg = { ...cfg.ground.lobbyGlass, y1: Math.min(cfg.ground.lobbyGlass.y1, f.slabs[0][0]) };
   const mb = new MeshBuilder();
   const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-  mb.quad(V(fr.x1, lg.y0, lg.z1), V(fr.x1, lg.y0, lg.z0), V(fr.x1, lg.y1, lg.z0), V(fr.x1, lg.y1, lg.z1)); // +x
+  // user 2026-12-08: GL1 entrance door (Fybros plans.pdf A-000 stilt plan): 1650 double glass swing door on the +x
+  // glass line, centred on the MS bridge between the grid 2 and 3 columns, 2400 high, glass fanlight above
+  const dr = { z0: -45.565, z1: -43.915, top: lg.y0 + 2.4 };
+  const qx = (za: number, zb: number, ya: number, yb: number) => mb.quad(V(fr.x1, ya, zb), V(fr.x1, ya, za), V(fr.x1, yb, za), V(fr.x1, yb, zb));
+  qx(lg.z0, dr.z0, lg.y0, lg.y1); qx(dr.z1, lg.z1, lg.y0, lg.y1); qx(dr.z0, dr.z1, dr.top, lg.y1);   // +x around the door
   mb.quad(V(fr.x0, lg.y0, lg.z0), V(fr.x0, lg.y0, lg.z1), V(fr.x0, lg.y1, lg.z1), V(fr.x0, lg.y1, lg.z0)); // -x
   mb.quad(V(fr.x0, lg.y0, lg.z1), V(fr.x1, lg.y0, lg.z1), V(fr.x1, lg.y1, lg.z1), V(fr.x0, lg.y1, lg.z1)); // +z
   mb.quad(V(fr.x1, lg.y0, lg.z0), V(fr.x0, lg.y0, lg.z0), V(fr.x0, lg.y1, lg.z0), V(fr.x1, lg.y1, lg.z0)); // -z
   const lobby = mesh('Glass_Lobby', mb.build(), m.glass);
   lobby.castShadow = false;
 
-  return group('Glazing', [...floors, transomPanels, lobby]);
+  // user 2026-12-08: stilt glass mullions, 50 × 100 black aluminium, ≤ 1200 c/c on all four sides + sill and head
+  const bx = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => {
+    const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); return g.toNonIndexed();
+  };
+  const MW = 0.05, MD = 0.1, H = (y: number) => [y - MW / 2, y + MW / 2] as const;
+  const fm: THREE.BufferGeometry[] = [];
+  const posts = (a: number, b: number, skip?: [number, number]) => {
+    const n = Math.max(1, Math.ceil((b - a) / 1.2));
+    return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n).filter((s) => !skip || s < skip[0] - 0.05 || s > skip[1] + 0.05);
+  };
+  for (const x of [fr.x0, fr.x1]) {   // ±x faces: posts along z (+x skips the door, which brings its own frame)
+    for (const z of posts(lg.z0, lg.z1, x === fr.x1 ? [dr.z0, dr.z1] : undefined)) fm.push(bx(x - MD / 2, x + MD / 2, lg.y0, lg.y1, z - MW / 2, z + MW / 2));
+    for (const y of [lg.y0 + MW / 2, lg.y1 - MW / 2]) fm.push(bx(x - MD / 2, x + MD / 2, ...H(y), lg.z0, lg.z1));
+  }
+  for (const z of [lg.z0, lg.z1]) {   // ±z faces: posts along x
+    for (const x of posts(fr.x0, fr.x1)) fm.push(bx(x - MW / 2, x + MW / 2, lg.y0, lg.y1, z - MD / 2, z + MD / 2));
+    for (const y of [lg.y0 + MW / 2, lg.y1 - MW / 2]) fm.push(bx(fr.x0, fr.x1, ...H(y), z - MD / 2, z + MD / 2));
+  }
+  // door frame: jambs + head transom (75 wide), meeting stile, frameless 12 mm leaves, SS pull handles both sides
+  const FW = 0.075, xd = fr.x1, zm = (dr.z0 + dr.z1) / 2;
+  fm.push(bx(xd - MD / 2, xd + MD / 2, lg.y0, lg.y1, dr.z0 - FW, dr.z0), bx(xd - MD / 2, xd + MD / 2, lg.y0, lg.y1, dr.z1, dr.z1 + FW),
+    bx(xd - MD / 2, xd + MD / 2, dr.top, dr.top + FW, dr.z0, dr.z1));
+  const leaves = new MeshBuilder(), hw: THREE.BufferGeometry[] = [];
+  for (const [a, b] of [[dr.z0 + 0.005, zm - 0.003], [zm + 0.003, dr.z1 - 0.005]]) {
+    leaves.quad(V(xd, lg.y0 + 0.01, b), V(xd, lg.y0 + 0.01, a), V(xd, dr.top - 0.003, a), V(xd, dr.top - 0.003, b));
+    fm.push(bx(xd - 0.03, xd + 0.03, lg.y0 + 0.01, lg.y0 + 0.11, a, b), bx(xd - 0.03, xd + 0.03, dr.top - 0.1, dr.top - 0.003, a, b));   // patch rails
+    const zh = a < zm ? b - 0.1 : a + 0.1;   // pull handles near the meeting edge
+    for (const s of [-1, 1]) {
+      hw.push(bx(xd + s * 0.06 - 0.0125, xd + s * 0.06 + 0.0125, lg.y0 + 0.6, lg.y0 + 1.8, zh - 0.0125, zh + 0.0125));
+      for (const y of [lg.y0 + 0.7, lg.y0 + 1.7]) hw.push(bx(Math.min(xd, xd + s * 0.06), Math.max(xd, xd + s * 0.06), y - 0.01, y + 0.01, zh - 0.01, zh + 0.01));
+    }
+  }
+  const doorGlass = mesh('Glass_Door_GL1', leaves.build(), m.glass);
+  doorGlass.castShadow = false;
+  const frames = mesh('Mullions_Stilt', mergeGeometries(fm)!, m.mullion);
+  const handles = mesh('Door_GL1_Handles', mergeGeometries(hw)!, new THREE.MeshStandardMaterial({ color: '#c9ccd0', metalness: 0.9, roughness: 0.25 }));
+
+  return group('Glazing', [...floors, transomPanels, lobby, frames, doorGlass, handles]);
 }

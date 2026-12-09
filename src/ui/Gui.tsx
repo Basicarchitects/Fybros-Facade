@@ -96,6 +96,7 @@ export const params: Param[] = [
   M('Fillet', 'filletR', 'skin.fillet.radius', { min: 0.2, max: 3, step: 0.05, label: 'fillet radius' }),
   P('Top', 'wallShade', 'canopy.shade', { options: { 'None (glass only)': 'none', 'GRC jaali': 'grc', 'Terracotta louvres': 'louvre' }, label: 'Canopy shade' }),   // user 2026-12-07: outside the folders
   M('Top', 'canopyTop', 'canopy.y1', { min: 2.5, max: 8, step: 0.01, label: 'Canopy height (top)' }),   // user 2026-12-08: soffit follows, 150 slab
+  P('Top', 'canopyWallPanel', 'canopy.wallPanel', { options: { 'North facade panel': 'N', 'East facade panel': 'E' }, label: 'Canopy vertical GRC' }),   // user 2026-12-08
   P('Top', 'canopyHang', 'canopy.hang', { options: { 'Masts + rods': 'rods', 'No rods': 'none', 'Low (glass level, no masts)': 'low' }, label: 'Canopy suspension' }),   // user 2026-12-08
   M('Top', 'shadeDrop', 'canopy.shadeDrop', { min: 0.05, max: 2, step: 0.005, label: 'Canopy shade below glass top' }),   // user 2026-12-08
   P('Top', 'basementOn', 'basement.enabled', { label: 'Basement' }),   // user 2026-12-08: A-000 plans
@@ -157,6 +158,7 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
       style: { value: state.style, options: { Sketch: 'sketch', Diagram: 'diagram', Realistic: 'realistic' } },
       edges: state.edges,
       environment: { value: state.environment, label: 'environment' },
+      trees: { value: state.trees !== false, label: 'trees' },
     }, { collapsed: true }),   // user 2026-12-07: all parameter folders start collapsed
     Massing: folder({
       site: state.layers.site, massing: state.layers.massing, glazing: state.layers.glazing,
@@ -250,7 +252,7 @@ export function useGui(state: AppState, onChange: (s: AppState) => void, built: 
       view: v.view as AppState['view'],
       human: { station: v.station, eye: v.eye, dist: v.hdist, fov: v.hfov, level: v.level } as AppState['human'],
       style: v.style as AppState['style'],
-      edges: v.edges as boolean, environment: v.environment as boolean, 
+      edges: v.edges as boolean, environment: v.environment as boolean, trees: v.trees as boolean,
       layers: { site: v.site, massing: v.massing, glazing: v.glazing, skin: v.skin, canopy: v.canopy, signage: v.signage } as AppState['layers'],
       overrides,
     });

@@ -91,6 +91,25 @@ function build(cfg: BuildingConfig, built: BuildResult): THREE.Group {
       spot(g, WASH, 220, new THREE.Vector3(wx - 0.2, ground + 0.05, z), new THREE.Vector3(wx - 0.8, b.min.y, z), 0.45, 0.8, b.min.y - ground + 0.6);
     }
   }
+  // LED strips under the canopy beams (user 2026-12-08): glowing diffusers + one soft area light per beam, washing the passage below
+  const strips = find('Canopy_LED_Strip') as THREE.Mesh | undefined;
+  if (strips) {
+    strips.updateWorldMatrix(true, false);
+    const sg = strips.geometry.clone().applyMatrix4(strips.matrixWorld).translate(0, -0.001, 0);
+    g.add(new THREE.Mesh(sg, glow(LED, 8)));
+    const pos = sg.getAttribute('position'), seen = new Map<number, THREE.Box3>();
+    for (let i = 0; i < pos.count; i++) {                                             // group vertices per beam (by z)
+      const k = Math.round(pos.getZ(i) * 10);
+      const bb = seen.get(k) ?? new THREE.Box3(); bb.expandByPoint(new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i))); seen.set(k, bb);
+    }
+    for (const bb of seen.values()) {
+      const ctr = bb.getCenter(new THREE.Vector3()), w = bb.max.x - bb.min.x;
+      const ra = new THREE.RectAreaLight(LED, 6, w, 0.06);
+      ra.position.set(ctr.x, bb.min.y - 0.002, ctr.z);
+      ra.lookAt(ctr.x, 0, ctr.z);
+      g.add(ra);
+    }
+  }
   if (led.length) g.add(new THREE.Mesh(mergeGeometries(led)!, glow(LED, 6)));
 
   return g;

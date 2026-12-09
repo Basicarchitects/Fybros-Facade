@@ -21,7 +21,7 @@ export function buildBand(cfg: BuildingConfig, layout: SkinLayout, mat: THREE.Ma
   const s = cfg.skin, B = s.band;
   if (!B?.enabled) return null;
   const t = s.thickness, gap = cfg.floors.glassLine.x0 - s.outline.x0;   // concentric rounded rects: one gap all round
-  const gr = B.groove ?? 0;
+  const gr = B.groove ?? 0, bt = B.thickness ?? t;   // band thickness (user 2026-12-08: 150)
   // depth inward from the skin outer face; o = band offset outward of the panel edge (over)
   const d0 = B.over ? -(B.proud ?? 0.04) : t + gr, d1 = gap - B.buffer, o = B.over ? t + Math.max(gr, 0.003) : 0;
   if (!(d1 > d0)) return null;
@@ -96,7 +96,7 @@ export function buildBand(cfg: BuildingConfig, layout: SkinLayout, mat: THREE.Ma
   const sweep = (q: Pt[], nn: Vec2[]) => {
     if (q.length < 2) return;
     const line = (off: number, dep: number) => q.map((p, i) => P(p.u + nn[i][0] * off, p.y + nn[i][1] * off, dep, p.seg));
-    const Od0 = line(o, d0), Od1 = line(o, d1), Id0 = line(o - t, d0), Id1 = line(o - t, d1);
+    const Od0 = line(o, d0), Od1 = line(o, d1), Id0 = line(o - bt, d0), Id1 = line(o - bt, d1);
     const strip = (A: number[][], Bv: number[][]) => {
       const pos: number[] = [], idx: number[] = [], n = A.length;
       for (let i = 0; i < n; i++) pos.push(...A[i]);

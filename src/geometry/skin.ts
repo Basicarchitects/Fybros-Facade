@@ -497,16 +497,27 @@ function cross2(a: Vec2, b: Vec2, c: Vec2): number {
   return (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
 }
 
+/** Flat panel for export: loops (three xyz) on the outer face, outward normal, thickness, its triangle range in the mesh. */
+export type FlatPanel = { loops: number[][][]; n: number[]; t: number; tri: [number, number] };
+
 /** One mesh per facade face so Rhino gets a clean layer per element. */
 export function buildSkin(cfg: BuildingConfig, layout: SkinLayout, mat: THREE.Material): THREE.Group {
   const g = new THREE.Group();
   g.name = 'Skin';
   const byFace = new Map<FaceId, MeshBuilder>();
   const outlines = new Map<FaceId, number[]>();
+  const flat = new Map<FaceId, FlatPanel[]>();
   for (const piece of layout.pieces) {
     const f = piece.column.face;
     if (!byFace.has(f)) byFace.set(f, new MeshBuilder());
-    emitPiece(byFace.get(f)!, layout.perimeter, piece, cfg.skin.thickness, cfg.skin.cornerArcDivisions);
+    const fmb = byFace.get(f)!, tri0 = fmb.idx.length / 3;
+    emitPiece(fmb, layout.perimeter, piece, cfg.skin.thickness, cfg.skin.cornerArcDivisions);
+    // straight panels: exact profile for the .3dm export (clean extrusion with true circle holes, user 2026-12-09)
+    if (piece.column.seg.kind !== 'arc' && cfg.skin.thickness > 0) {
+      const sg = piece.column.seg, p0 = evalPerimeter(layout.perimeter, piece.column.u0, sg);
+      const loops = [piece.outline, ...piece.holes].map((l) => l.map(([u, y]) => { const p = evalPerimeter(layout.perimeter, u, sg); return [p.x, y, p.z]; }));
+      (flat.get(f) ?? flat.set(f, []).get(f)!).push({ loops, n: [p0.nx, 0, p0.nz], t: cfg.skin.thickness, tri: [tri0, fmb.idx.length / 3] });
+    }
     // SketchUp-style outlines: panel contour + hole rims (true loops, not crease detection)
     const lines = (outlines.get(f) ?? outlines.set(f, []).get(f)!);
     const seg = piece.column.seg;
@@ -529,6 +540,7 @@ export function buildSkin(cfg: BuildingConfig, layout: SkinLayout, mat: THREE.Ma
     if (mb.empty) continue;
     const m = new THREE.Mesh(mb.build(), mat);
     m.name = `Skin_${face}`;
+    if (flat.get(face)?.length) m.userData.flatPanels = flat.get(face);
     const og = new THREE.BufferGeometry();
     og.setAttribute('position', new THREE.Float32BufferAttribute(outlines.get(face) ?? [], 3));
     setOutline(m, og);                             // viewer edges only; never exported

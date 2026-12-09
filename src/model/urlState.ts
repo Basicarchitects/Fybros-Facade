@@ -21,6 +21,8 @@ export interface AppState {
   violations: boolean;
   /** realistic style: street, trees, sky around the building (off = plain building on white) */
   environment: boolean;
+  /** trees in the environment (site photos 2026-12-08 + street/backdrop); off = no vegetation */
+  trees?: boolean;
   /** night view: interior + facade lighting (user 2026-12-07) */
   night?: boolean;
   overrides: unknown;

@@ -20,6 +20,10 @@ export function buildMassing(cfg: BuildingConfig, m: Materials): THREE.Group {
   // corners → poked through); it now sits 5 mm behind the transom, so the transom is the front surface
   const bandLine = insetRect(f.glassLine, f.mullion.depth + 0.005);
   const bands = f.bands.map(([a, b], i) => mesh(`SlabBand_L${i + 1}`, ring(bandLine, 0.1, Math.max(a, f.slabs[i][1]), b), m.slab));
+  // user 2026-12-08: perimeter edge beams per the section (600 × 450 below slab top) under L2–L4 + terrace, behind the band
+  const bm = f.beams, beamLine = insetRect(bandLine, 0.1);
+  const beams = bm?.enabled ? f.slabs.slice(1).map(([, top], i) =>
+    mesh(`EdgeBeam_L${i + 2}`, ring(beamLine, bm.width, top - bm.depth, top), m.slab)) : [];
   const ceilings = f.ceilings.map(([a, b], i) => mesh(`Ceiling_L${i + 1}`, plate(f.frameLine, a, b), m.slab));
 
   // perimeter RC columns from the plans (stilt FFL → terrace slab), each behind a frosted pane of the glazing
@@ -37,7 +41,7 @@ export function buildMassing(cfg: BuildingConfig, m: Materials): THREE.Group {
   if (rf) topParts.push(mesh('RoofVolume_Parapet', ring(t.volume.outline, rf.parapet, rf.y, t.volume.y1), m.volume));
 
   return group('Massing', [
-    group('Slabs', slabs), group('SlabBands', bands), group('Ceilings', ceilings),
+    group('Slabs', slabs), group('SlabBands', bands), group('EdgeBeams', beams), group('Ceilings', ceilings),
     group('GroundFrame', cols), group('Top', topParts),
   ]);
 }
