@@ -281,7 +281,7 @@ export function App() {
   };
   const night = !!state.night && state.style === 'realistic' && !sunOn;
   const [measure, setMeasure] = useState(false);
-  const [ortho, setOrtho] = useState(false);
+  const [ortho, setOrtho] = useState<'x' | 'y' | 'z' | null>(null);
   const [stretch, setStretch] = useState(false);
   const [dims, setDims] = useState<Dim[]>([]);
   const toggleNight = () => {
@@ -422,9 +422,10 @@ export function App() {
               const name = `fybros_view_${t.getFullYear()}${p(t.getMonth() + 1)}${p(t.getDate())}_${p(t.getHours())}${p(t.getMinutes())}${p(t.getSeconds())}.png`;
               c?.toBlob((b) => b && download(name, b, 'image/png'), 'image/png');
             }}>📷 Capture</button>
-          {measure && <button className="wt-toggle measure-clear" onClick={() => setOrtho((o) => !o)}
-            title="Ortho: vertical (Z) only, snaps to the surface straight above/below the first point"
-            style={ortho ? { background: '#e5352b' } : undefined}>Ortho Z {ortho ? 'on' : 'off'}</button>}
+          {measure && (['x', 'y', 'z'] as const).map((ax) => (
+            <button key={ax} className="wt-toggle measure-clear" onClick={() => setOrtho((o) => o === ax ? null : ax)}
+              title={`Ortho ${ax.toUpperCase()}: measures along ${ax.toUpperCase()} only, snaps to the surface met along that axis from the first point`}
+              style={ortho === ax ? { background: '#e5352b' } : undefined}>Ortho {ax.toUpperCase()} {ortho === ax ? 'on' : 'off'}</button>))}
           {measure && dims.length > 0 && <button className="wt-toggle measure-clear" onClick={() => setStretch((s) => !s)}
             title="Stretch: click an end of a dimension, move along its line, click to set"
             style={stretch ? { background: '#e5352b' } : undefined}>Stretch {stretch ? 'on' : 'off'}</button>}

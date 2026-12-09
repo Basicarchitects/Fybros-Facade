@@ -170,6 +170,8 @@ export interface BuildingConfig {
     slabOutline: RoundedRect;
     /** downstand edge bands at the glass line [bottom, top] */
     bands: Vec2[];
+    /** L01 slab edge band (stilt roof): ring inward from slabOutline, [bottom, top] */
+    stiltBand?: { y: Vec2; width: number };
     /** perimeter edge beams (section ref): downstand ring just inside the glass line under each upper slab, slab top − depth */
     beams?: { enabled: boolean; width: number; depth: number };
     ceilings: Vec2[];
@@ -321,7 +323,7 @@ export interface BuildingConfig {
 
 /* -------------------------------------------------------------------------- */
 
-const FLOOR = 3.8;                                   // M  slab-to-slab
+const FLOOR = 3.625;                                 // user 2026-12-09: TOS → TOS 3625 on every floor
 const lvl = (k: number, a: number, b: number): Vec2 => [a + FLOOR * k, b + FLOOR * k];
 
 export const baselineConfig: BuildingConfig = {
@@ -355,7 +357,7 @@ export const baselineConfig: BuildingConfig = {
     circleSegments: 24,                                                               // A (OBJ: 48 / 36; LOD)
     showHoles: true,
     // M: north row 4 cols 12–18, the whole back-right corner row 4, back face row 4 cols 1–2 → open L4 band
-    openings: [{ name: 'L4 terrace band', u0: 26.619, u1: 37.552, y0: 14.896, y1: 18.621 }], // D A-201/A-203: L04 FFL → terrace FFL
+    openings: [{ name: 'L4 terrace band', u0: 26.619, u1: 37.552, y0: 14.296, y1: 17.921 }], // D A-201/A-203: L04 FFL → terrace FFL
     fillet: {
       enabled: false, radius: 2.5,
       // Zone A with the baseline's 50° / 56° lines carried straight to the ledge: the two small steps (20.798 → 20.284) go, so the fillet reads as one smooth cut
@@ -425,14 +427,15 @@ export const baselineConfig: BuildingConfig = {
   },
 
   floors: {
-    slabs: [[3.046, 3.496], lvl(1, 3.346, 3.496), lvl(2, 3.346, 3.496), lvl(3, 3.346, 3.496), [18.471, 18.621]]   // user 2026-12-08: L01 (stilt roof) slab 450 deep; D terrace FFL +18725 (3725 above L04, not 3800)
+    slabs: [[3.246, 3.421], lvl(1, 3.271, 3.421), lvl(2, 3.271, 3.421), lvl(3, 3.271, 3.421), [17.771, 17.921]]   // user 2026-12-09: stilt clear 2750 to L01 soffit, TOS 3625 apart; was   // user 2026-12-08: L01 (stilt roof) slab 450 deep; D terrace FFL +18725 (3725 above L04, not 3800)
       .map((s, i) => (i === 0 ? s : [s[0], s[0] + 0.15])) as Vec2[],                 // M (L1 526 mm, others 150 mm)
     slabOutline: { x0: 17.103, x1: 27.813, z0: -56.390, z1: -29.200, r: 2.4 },        // D 10.710 × 27.190, R2400 slab edge on L01–L04 plans (was M 10.61 × 27.09, r 2.375)
-    bands: [lvl(0, 3.346, 3.546), lvl(1, 3.346, 3.546), lvl(2, 3.346, 3.546), lvl(3, 3.346, 3.546)], // M
+    bands: [lvl(0, 3.271, 3.471), lvl(1, 3.271, 3.471), lvl(2, 3.271, 3.471), lvl(3, 3.271, 3.471)], // M
+    stiltBand: { y: [2.971, 3.421], width: 0.6 },   // user 2026-12-09: 450 L01 edge band round the building, 2475 clear above stilt FFL
     beams: { enabled: true, width: 0.6, depth: 0.45 },               // user 2026-12-08: 'for canopy and facade ref.pdf' 600 × 450 edge beams, behind the glass
     ceilings: [],                    // D section: no ceiling plates (were M 26 mm plates at +6080 … read as extra slabs)
     glassLine: { x0: 17.703, x1: 27.213, z0: -55.790, z1: -29.800, r: 1.8 },          // D R1800 glass line, 600 in from the slab edge (plans; elevations: 541 + 1259 corner panes)
-    glazing: [lvl(0, 3.548, 7.119), lvl(1, 3.548, 7.119), lvl(2, 3.548, 7.119), [14.948, 18.471]], // M; L4 stops under the terrace slab (D)
+    glazing: [lvl(0, 3.473, 6.869), lvl(1, 3.473, 6.869), lvl(2, 3.473, 6.869), [14.348, 17.771]], // M; L4 stops under the terrace slab (D)
     mullion: { width: 0.025, depth: 0.075 },                                          // M
     panes: {                         // D elevations without skin (north A-202, east/west A-203, south A-204), typical floor
       front: [1182, 1182, 1182, 1182, 1182],                                                              // east
@@ -450,13 +453,13 @@ export const baselineConfig: BuildingConfig = {
       { x0: 26.599, x1: 27.049, z0: -41.657, z1: -41.057 }, { x0: 26.599, x1: 27.049, z0: -37.427, z1: -36.827 },
       { x0: 26.449, x1: 27.049, z0: -32.217, z1: -31.617 },
     ],
-    columnY: [0.496, 18.471],        // D stilt FFL → terrace slab underside
+    columnY: [0.496, 17.771],        // D stilt FFL → terrace slab underside
     frameLine: { x0: 17.703, x1: 27.213, z0: -55.790, z1: -29.800, r: 1.4 },          // M
   },
 
   top: {
-    parapet: { outline: { x0: 17.703, x1: 27.213, z0: -55.790, z1: -29.800, r: 1.4 }, y0: 18.546, y1: 20.371, thickness: 0.23 }, // M (thickness A)
-    volume: { outline: { x0: 17.501, x1: 23.106, z0: -53.566, z1: -29.597, r: [1.59, 0, 0, 0] }, y0: 18.746, y1: 23.471, roof: { y: 22.571, parapet: 0.23 } },        // M; roof D: mumty FFL +22675 inside a 230 parapet up to +23575 (holds the OHT)
+    parapet: { outline: { x0: 17.703, x1: 27.213, z0: -55.790, z1: -29.800, r: 1.4 }, y0: 17.846, y1: 19.671, thickness: 0.23 }, // M (thickness A)
+    volume: { outline: { x0: 17.501, x1: 23.106, z0: -53.566, z1: -29.597, r: [1.59, 0, 0, 0] }, y0: 18.046, y1: 23.471, roof: { y: 22.571, parapet: 0.23 } },        // M; roof D: mumty FFL +22675 inside a 230 parapet up to +23575 (holds the OHT)
   },
 
   // A-000 (Fybros plans.pdf): basement FFL -3000 (stilt FFL +600 = y 0.496), 230 RC walls, grids C-A x stair (N of grid 1) to 1.5 m S of grid 5
@@ -602,7 +605,7 @@ export const baselineConfig: BuildingConfig = {
     innerFlightZ: [-56.740, -55.840],// D 900 wide, "UP"
     outerFlightZ: [-57.872, -56.969],// D 900 wide, "DN"; 230 well between
     treads: 9,                       // D T-250
-    levels: [0.496, 3.496, 7.296, 11.096, 14.896],   // D stilt FFL +600 → L04 FFL +15000 (A-203: stair ends at L04)
+    levels: [0.496, 3.421, 7.046, 10.671, 14.296],   // D stilt FFL +600 → L04 FFL +15000 (A-203: stair ends at L04)
     landingThickness: 0.15,          // A
     treadThickness: 0.04,            // A
     stringer: [0.05, 0.2],           // A (50 mm stringer zone, D)

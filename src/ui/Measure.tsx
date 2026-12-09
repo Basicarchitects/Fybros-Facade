@@ -16,7 +16,7 @@ const mm = (v: number) => Math.round(v * 1000).toLocaleString('en-IN');
  *  the 1st point, on the side of the cursor pick: a plumb line to the perpendicular (horizontal) surface. */
 type Grab = { i: number; end: 'a' | 'b'; dim: Dim };
 
-export function MeasureTool({ root, dims, setDims, ortho, stretch }: { root: THREE.Object3D; dims: Dim[]; setDims: (f: (d: Dim[]) => Dim[]) => void; ortho?: boolean; stretch?: boolean }) {
+export function MeasureTool({ root, dims, setDims, ortho, stretch }: { root: THREE.Object3D; dims: Dim[]; setDims: (f: (d: Dim[]) => Dim[]) => void; ortho?: 'x' | 'y' | 'z' | null; stretch?: boolean }) {
   const { camera, gl } = useThree();
   const [start, setStart] = useState<THREE.Vector3 | null>(null);
   const [grab, setGrab] = useState<Grab | null>(null);
@@ -41,13 +41,16 @@ export function MeasureTool({ root, dims, setDims, ortho, stretch }: { root: THR
       }
       return best ?? p;
     };
-    const plumb = (a: THREE.Vector3, p: THREE.Vector3): THREE.Vector3 => {
-      const dir = new THREE.Vector3(0, p.y >= a.y ? 1 : -1, 0);
+    /** Rhino X/Y/Z → three x / z / y */
+    const plumb = (a: THREE.Vector3, p: THREE.Vector3, axis: 'x' | 'y' | 'z'): THREE.Vector3 => {
+      const k = axis === 'x' ? 'x' : axis === 'y' ? 'z' : 'y';
+      const dir = new THREE.Vector3(); dir[k] = p[k] >= a[k] ? 1 : -1;
       ray.set(a.clone().addScaledVector(dir, 0.002), dir);
       const hit = ray.intersectObject(root, true).find((h) => (h.object as THREE.Mesh).isMesh && visible(h.object));
-      return hit ? new THREE.Vector3(a.x, hit.point.y, a.z) : new THREE.Vector3(a.x, p.y, a.z);
+      const out = a.clone(); out[k] = hit ? hit.point[k] : p[k];
+      return out;
     };
-    const second = (e: PointerEvent) => { const p = pick(e); return p && start && ortho ? plumb(start, p) : p; };
+    const second = (e: PointerEvent) => { const p = pick(e); return p && start && ortho ? plumb(start, p, ortho) : p; };
     /** stretch: the grabbed end slides along the dim's own line; a surface pick is projected onto it,
      *  else the point of the line closest to the cursor ray */
     const slide = (e: PointerEvent, g: Grab): THREE.Vector3 | null => {
