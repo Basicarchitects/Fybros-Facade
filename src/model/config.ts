@@ -359,7 +359,7 @@ export const baselineConfig: BuildingConfig = {
     circleSegments: 24,                                                               // A (OBJ: 48 / 36; LOD)
     showHoles: true,
     // M: north row 4 cols 12–18, the whole back-right corner row 4, back face row 4 cols 1–2 → open L4 band
-    openings: [{ name: 'L4 terrace band', u0: 26.619, u1: 37.552, y0: 14.441, y1: 18.066 }], // D A-201/A-203: L04 FFL → terrace FFL
+    openings: [{ name: 'L4 terrace band', u0: 26.619, u1: 37.552, y0: 14.896, y1: 18.621 }], // D A-201/A-203: L04 FFL → terrace FFL
     fillet: {
       enabled: false, radius: 2.5,
       // Zone A with the baseline's 50° / 56° lines carried straight to the ledge: the two small steps (20.798 → 20.284) go, so the fillet reads as one smooth cut
