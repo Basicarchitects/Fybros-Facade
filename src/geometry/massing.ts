@@ -26,6 +26,9 @@ export function buildMassing(cfg: BuildingConfig, m: Materials): THREE.Group {
   const bm = f.beams, beamLine = insetRect(bandLine, 0.1);
   const beams = bm?.enabled ? f.slabs.slice(1).map(([, top], i) =>
     mesh(`EdgeBeam_L${i + 2}`, ring(beamLine, bm.width, top - bm.depth, top), m.slab)) : [];
+  // user 2026-12-09: floor finish over the top of slab on every level, inside the glass line (L01 keeps the lobby cutouts)
+  const fin = f.finish ?? 0, finishes = fin > 0 ? f.slabs.map(([, top], i) => mesh(`Flooring_L${i + 1}`,
+    extrudePlan(roundedRectPoints(upper), top, top + fin, i === 0 ? l1Holes : []), m.slab)) : [];
   const ceilings = f.ceilings.map(([a, b], i) => mesh(`Ceiling_L${i + 1}`, plate(f.frameLine, a, b), m.slab));
 
   // perimeter RC columns from the plans (stilt FFL → terrace slab), each behind a frosted pane of the glazing
@@ -43,7 +46,7 @@ export function buildMassing(cfg: BuildingConfig, m: Materials): THREE.Group {
   if (rf) topParts.push(mesh('RoofVolume_Parapet', ring(t.volume.outline, rf.parapet, rf.y, t.volume.y1), m.volume));
 
   return group('Massing', [
-    group('Slabs', slabs), group('SlabBands', bands), group('EdgeBeams', beams), group('Ceilings', ceilings),
+    group('Slabs', slabs), group('Flooring', finishes), group('SlabBands', bands), group('EdgeBeams', beams), group('Ceilings', ceilings),
     group('GroundFrame', cols), group('Top', topParts),
   ]);
 }

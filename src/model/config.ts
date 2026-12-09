@@ -172,6 +172,8 @@ export interface BuildingConfig {
     bands: Vec2[];
     /** L01 slab edge band (stilt roof): ring inward from slabOutline, [bottom, top] */
     stiltBand?: { y: Vec2; width: number };
+    /** floor finish thickness over each slab top (m) */
+    finish?: number;
     /** perimeter edge beams (section ref): downstand ring just inside the glass line under each upper slab, slab top − depth */
     beams?: { enabled: boolean; width: number; depth: number };
     ceilings: Vec2[];
@@ -431,6 +433,7 @@ export const baselineConfig: BuildingConfig = {
       .map((s, i) => (i === 0 ? s : [s[0], s[0] + 0.15])) as Vec2[],                 // M (L1 526 mm, others 150 mm)
     slabOutline: { x0: 17.103, x1: 27.813, z0: -56.390, z1: -29.200, r: 2.4 },        // D 10.710 × 27.190, R2400 slab edge on L01–L04 plans (was M 10.61 × 27.09, r 2.375)
     bands: [lvl(0, 3.416, 3.616), lvl(1, 3.416, 3.616), lvl(2, 3.416, 3.616), lvl(3, 3.416, 3.616)], // M
+    finish: 0.075,                   // user 2026-12-09: 75 flooring over TOS on every level
     stiltBand: { y: [3.116, 3.566], width: 0.6 },   // user 2026-12-09: 450 L01 edge band round the building, 2475 clear above site (+0.496) after the −145 levelShift
     beams: { enabled: true, width: 0.6, depth: 0.45 },               // user 2026-12-08: 'for canopy and facade ref.pdf' 600 × 450 edge beams, behind the glass
     ceilings: [],                    // D section: no ceiling plates (were M 26 mm plates at +6080 … read as extra slabs)
