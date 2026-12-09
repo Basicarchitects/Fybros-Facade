@@ -332,7 +332,7 @@ export const baselineConfig: BuildingConfig = {
   meta: { name: 'Fybros Chennai — facade', units: 'm' },
 
   skin: {
-    outline: { x0: 16.503, x1: 28.413, z0: -56.990, z1: -28.600, r: 3.0 },            // user 2026-12-03: skin outer face 600 outside the plan slab edge, concentric R3000 (was M 17.103…27.813, −56.390…−29.200, r 2.425)
+    outline: { x0: 17.103, x1: 27.813, z0: -56.390, z1: -29.200, r: 2.4 },            // user 2026-12-09: facade finish (outer face) 600 out from the glass line, concentric R2400; 2026-12-03: skin outer face 600 outside the plan slab edge, concentric R3000 (was M 17.103…27.813, −56.390…−29.200, r 2.425)
     yBase: 3.522,                                                                     // M
     rowHeights: [3.6733, 3.7486, 3.7486, 3.6736, 3.6736, 1.1743],                    // user 2026-12-03: panel joints on slab mid-lines; user 2026-12-08: top row −125 to PDF parapet +23575
     jointU: 0.050,                                                                    // M horizontal joint (pitch 1.244 − 1.194)
@@ -512,7 +512,7 @@ export const baselineConfig: BuildingConfig = {
     waveLength: 0.9,
   },
 
-  signage: { x0: 19.936, x1: 24.894, y0: 18.559, y1: 20.034, zFace: -28.600, depth: 0.05, text: 'fybros' }, // M (glyphs TODO: logo.svg)
+  signage: { x0: 19.936, x1: 24.894, y0: 18.559, y1: 20.034, zFace: -29.200, depth: 0.05, text: 'fybros' }, // M (glyphs TODO: logo.svg)
 
   site: {
     ground: { x0: 1.747, x1: 47.780, z0: -77.593, z1: -2.053, y0: 0, y1: 0.496 },      // M
