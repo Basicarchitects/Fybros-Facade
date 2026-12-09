@@ -62,7 +62,11 @@ export function buildGlazing(cfg: BuildingConfig, m: Materials): THREE.Group {
   const PROUD = 0.025;   // mullions/transoms stand 25 mm proud of the glass face (no z-fighting)
   const stations = [...new Set(panes.map((p) => +p.u0.toFixed(4)))].map((u) => ({ u, seg: panes.find((p) => +p.u0.toFixed(4) === u)!.seg }));
 
-  const floors = f.glazing.map(([y0, y1], k) => {
+  // user 2026-12-09: spandrel round the edge beam on the listed slabs: the vision glass below stops 25 under the beam
+  // soffit; transom (bottom) + spandrel glass + transom (top) cover beam + slab up to the sill above
+  const sp = f.spandrel, beamD = f.beams?.enabled ? f.beams.depth : 0;
+  const glz = f.glazing.map(([a, b], k) => (sp?.slabs.includes(k + 1) ? [a, Math.min(b, f.slabs[k + 1][1] - beamD - 0.025)] : [a, b]) as [number, number]);
+  const floors = glz.map(([y0, y1], k) => {
     const clear = new MeshBuilder(), frost = new MeshBuilder(), solid = new MeshBuilder();
     for (const p of panes) {
       if (p.kind === 'glass') strip(clear, per, p, y0, y1);
@@ -87,10 +91,19 @@ export function buildGlazing(cfg: BuildingConfig, m: Materials): THREE.Group {
 
   // transom (opaque spandrel) on the glass line over each upper slab edge: from the glass head below to the
   // glass sill above (terrace: to the slab top). L1 slab protrudes and stays exposed. user 2026-12-07 (section)
-  const tr = f.glazing.slice(0, -1).map(([, y1], k) => [y1 + 0.027, f.glazing[k + 1][0] - 0.027] as const);
-  const last = f.glazing[f.glazing.length - 1][1], tTop = f.slabs[f.slabs.length - 1][1];
+  const tr: (readonly [number, number])[] = [], spGlass: THREE.BufferGeometry[] = [];
+  glz.slice(0, -1).forEach(([, y1], k) => {
+    const a = y1 + 0.027, b = glz[k + 1][0] - 0.027;
+    if (!sp?.slabs.includes(k + 1)) { tr.push([a, b]); return; }
+    const T = sp.transom;
+    tr.push([a, a + T], [b - T, b]);                                                  // bottom + top transom
+    spGlass.push(ring(insetRect(f.glassLine, 0.012), 0.012, a + T, b - T));          // spandrel glass on the glass plane
+  });
+  const last = glz[glz.length - 1][1], tTop = f.slabs[f.slabs.length - 1][1];
   if (tTop > last + 0.03) tr.push([last + 0.027, tTop] as const);
   const transomPanels = mesh('Glazing_Transoms', mergeGeometries(tr.map(([a, b]) => ring(f.glassLine, depth, a, b)).map((g) => (g.index ? g.toNonIndexed() : g)))!, m.mullion);
+  const spandrelMat = new THREE.MeshPhysicalMaterial({ color: sp?.color ?? '#2c3339', metalness: 0.2, roughness: 0.12, clearcoat: 1 });
+  const spandrels = spGlass.length ? [mesh('Glazing_Spandrel', mergeGeometries(spGlass.map((g) => (g.index ? g.toNonIndexed() : g)))!, spandrelMat)] : [];
 
   // ground-floor lobby: glass on four sides of the frame between z0..z1
   // lobby glass top clipped to the L1 slab underside (source glass runs 51 mm into the slab)
@@ -146,5 +159,5 @@ export function buildGlazing(cfg: BuildingConfig, m: Materials): THREE.Group {
   const frames = mesh('Mullions_Stilt', mergeGeometries(fm)!, m.mullion);
   const handles = mesh('Door_GL1_Handles', mergeGeometries(hw)!, new THREE.MeshStandardMaterial({ color: '#c9ccd0', metalness: 0.9, roughness: 0.25 }));
 
-  return group('Glazing', [...floors, transomPanels, lobby, frames, doorGlass, handles]);
+  return group('Glazing', [...floors, transomPanels, ...spandrels, lobby, frames, doorGlass, handles]);
 }

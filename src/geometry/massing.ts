@@ -12,8 +12,12 @@ export function buildMassing(cfg: BuildingConfig, m: Materials): THREE.Group {
   // their edge hidden by the glazing transom (glazing.ts)
   const upper = insetRect(f.glassLine, f.mullion.depth);
   const l1Holes = cfg.slabCutouts.enabled ? cfg.slabCutouts.l1.map(rectPts) : [];   // user 2026-12-08: double-height lobby (A-000)
+  // user 2026-12-09: 'Structure for beams.pdf' – stair well + lift shafts cut through every slab
+  const core = f.core, coreHoles = core ? [core.stairWell, core.liftShaft].map(rectPts) : [];
+  const holesOf = (i: number) => [...(i === 0 ? l1Holes : []), ...coreHoles];
   const slabs = f.slabs.map(([a, b], i) => mesh(`Slab_L${i + 1}`,
-    i === 0 ? extrudePlan(roundedRectPoints(f.slabOutline), a, b, l1Holes) : plate(upper, a, b), m.slabEdge));
+    i === 0 ? extrudePlan(roundedRectPoints(f.slabOutline), a, b, holesOf(i))
+      : coreHoles.length ? extrudePlan(roundedRectPoints(upper), a, b, holesOf(i)) : plate(upper, a, b), m.slabEdge));
   // In the source model the bands start inside the slab (coplanar bottoms → z-fighting);
   // only the part above the slab is visible, so start each band at its slab's top.
   // user 2026-12-07: the band clashed with the transom (frameLine = glass line on the straights, R1400 < R1800 at the
@@ -35,7 +39,35 @@ export function buildMassing(cfg: BuildingConfig, m: Materials): THREE.Group {
   }
   // user 2026-12-09: floor finish over the top of slab on every level, inside the glass line (L01 keeps the lobby cutouts)
   const fin = f.finish ?? 0, finishes = fin > 0 ? f.slabs.map(([, top], i) => mesh(`Flooring_L${i + 1}`,
-    extrudePlan(roundedRectPoints(upper), top, top + fin, i === 0 ? l1Holes : []), m.slab)) : [];
+    extrudePlan(roundedRectPoints(upper), top, top + fin,
+      [...holesOf(i), ...(core && i < f.slabs.length - 1 ? core.sunk.map(rectPts) : [])]), m.slab)) : [];   // sunk toilets: no finish (−100 TOS)
+  // SL1 175 thick panels (PDF: grids 1–2 and 4–5 on L01–L02): 25 mm thickening under the 150 slab
+  if (core) for (const li of core.thick175) for (const r of core.thickPanels)
+    beams.push(mesh('Slab175', box(r.x0, r.x1, f.slabs[li][1] - 0.175, f.slabs[li][1] - 0.15, r.z0, r.z1), m.slabEdge));
+  // lift core (230 walls, mid wall between the cars) stilt FFL → lift roof slab, internal RCC dog-leg stair
+  const coreParts: THREE.Object3D[] = [];
+  if (core) {
+    const L = core.liftShaft, t = core.wall, yTop = core.liftRoof;
+    const wy0 = f.columnY[0], wy1 = yTop - 0.15;
+    const o = { x0: L.x0 - t, x1: L.x1 + t, z0: L.z0 - t, z1: L.z1 + t };
+    coreParts.push(
+      mesh('LiftWall_N', box(o.x0, o.x1, wy0, wy1, o.z0, L.z0), m.concrete), mesh('LiftWall_S', box(o.x0, o.x1, wy0, wy1, L.z1, o.z1), m.concrete),
+      mesh('LiftWall_W', box(o.x0, L.x0, wy0, wy1, L.z0, L.z1), m.concrete), mesh('LiftWall_E', box(L.x1, o.x1, wy0, wy1, L.z0, L.z1), m.concrete),
+      mesh('LiftWall_Mid', box(core.liftMidX - t / 2, core.liftMidX + t / 2, wy0, wy1, L.z0, L.z1), m.concrete),
+      mesh('LiftRoofSlab', box(o.x0, o.x1, wy1, yTop, o.z0, o.z1), m.slabEdge));
+    // dog-leg: flight 1 (UP, C side) from the floor landing towards grid 2, mid landing at grid 2, flight 2 back
+    const S = core.stair, W = core.stairWell, n = S.risers;
+    for (let k = 0; k + 1 < S.ffl.length; k++) {
+      const y0 = S.ffl[k], r = (S.ffl[k + 1] - y0) / (2 * n), go = (S.zStart - (W.z0 + S.landing)) / n, yl = y0 + n * r;
+      for (let s = 0; s < n; s++) {
+        const za = S.zStart - s * go, zb = za - go;
+        const h1 = y0 + (s + 1) * r, h2 = yl + (s + 1) * r;
+        coreParts.push(mesh('Stair_Step', box(S.x1[0], S.x1[1], h1 - r - S.waist, h1, zb, za), m.concrete));
+        coreParts.push(mesh('Stair_Step', box(S.x2[0], S.x2[1], h2 - r - S.waist, h2, W.z0 + S.landing + s * go, W.z0 + S.landing + (s + 1) * go), m.concrete));
+      }
+      coreParts.push(mesh('Stair_Landing', box(W.x0, W.x1, yl - S.waist, yl, W.z0, W.z0 + S.landing), m.concrete));
+    }
+  }
   const ceilings = f.ceilings.map(([a, b], i) => mesh(`Ceiling_L${i + 1}`, plate(f.frameLine, a, b), m.slab));
 
   // perimeter RC columns from the plans (stilt FFL → terrace slab), each behind a frosted pane of the glazing
@@ -54,6 +86,6 @@ export function buildMassing(cfg: BuildingConfig, m: Materials): THREE.Group {
 
   return group('Massing', [
     group('Slabs', slabs), group('Flooring', finishes), group('SlabBands', bands), group('EdgeBeams', beams), group('Ceilings', ceilings),
-    group('GroundFrame', cols), group('Top', topParts),
+    group('GroundFrame', cols), group('Top', topParts), group('Core', coreParts),
   ]);
 }

@@ -174,6 +174,19 @@ export interface BuildingConfig {
     stiltBand?: { y: Vec2; width: number };
     /** floor finish thickness over each slab top (m) */
     finish?: number;
+    /** 'Structure for beams.pdf' core: stair well + lift shaft (clear, slabs cut), 230 lift walls, lift roof slab top,
+     *  internal RCC dog-leg stair, 100 sunk toilet panels, SL1 175 panels (thickened on the listed slab indices) */
+    core?: {
+      stairWell: { x0: number; x1: number; z0: number; z1: number };
+      liftShaft: { x0: number; x1: number; z0: number; z1: number };
+      liftMidX: number; wall: number; liftRoof: number;
+      stair: { ffl: number[]; risers: number; zStart: number; landing: number; waist: number; x1: Vec2; x2: Vec2 };
+      sunk: { x0: number; x1: number; z0: number; z1: number }[];
+      thickPanels: { x0: number; x1: number; z0: number; z1: number }[];
+      thick175: number[];
+    };
+    /** spandrel zone over the listed slab indices (1 = L02): transom + spandrel glass + transom covering edge beam + slab */
+    spandrel?: { slabs: number[]; transom: number; color?: string };
     /** perimeter edge beams (section ref): downstand ring just inside the glass line under each upper slab, slab top − depth */
     beams?: { enabled: boolean; width: number; depth: number };
     /** interior RC beams per 'Structure for beams.pdf' (same on L01-terrace): plan line x0,z0 -> x1,z1 (grid centre), width w, depth d below slab top */
@@ -327,7 +340,7 @@ export interface BuildingConfig {
 
 /* -------------------------------------------------------------------------- */
 
-const FLOOR = 3.625;                                 // user 2026-12-09: TOS → TOS 3625 on every floor
+const FLOOR = 3.8;                                   // user 2026-12-09: TOS → TOS 3625 on every floor
 const lvl = (k: number, a: number, b: number): Vec2 => [a + FLOOR * k, b + FLOOR * k];
 
 export const baselineConfig: BuildingConfig = {
@@ -361,7 +374,7 @@ export const baselineConfig: BuildingConfig = {
     circleSegments: 24,                                                               // A (OBJ: 48 / 36; LOD)
     showHoles: true,
     // M: north row 4 cols 12–18, the whole back-right corner row 4, back face row 4 cols 1–2 → open L4 band
-    openings: [{ name: 'L4 terrace band', u0: 26.619, u1: 37.552, y0: 14.896, y1: 18.621 }], // D A-201/A-203: L04 FFL → terrace FFL
+    openings: [{ name: 'L4 terrace band', u0: 26.619, u1: 37.552, y0: 14.966, y1: 18.841 }], // D A-201/A-203: L04 FFL → terrace FFL
     fillet: {
       enabled: false, radius: 2.5,
       // Zone A with the baseline's 50° / 56° lines carried straight to the ledge: the two small steps (20.798 → 20.284) go, so the fillet reads as one smooth cut
@@ -431,12 +444,23 @@ export const baselineConfig: BuildingConfig = {
   },
 
   floors: {
-    slabs: [[3.391, 3.566], lvl(1, 3.416, 3.566), lvl(2, 3.416, 3.566), lvl(3, 3.416, 3.566), [17.916, 18.066]]   // user 2026-12-09: stilt clear 2750 to L01 soffit, TOS 3625 apart (stored +145: levelShift drops them); was   // user 2026-12-08: L01 (stilt roof) slab 450 deep; D terrace FFL +18725 (3725 above L04, not 3800)
+    slabs: [[3.391, 3.566], lvl(1, 3.416, 3.566), lvl(2, 3.416, 3.566), lvl(3, 3.416, 3.566), [18.691, 18.841]]   // user 2026-12-09: stilt clear 2750 to L01 soffit, TOS 3625 apart (stored +145: levelShift drops them); was   // user 2026-12-08: L01 (stilt roof) slab 450 deep; D terrace FFL +18725 (3725 above L04, not 3800)
       .map((s, i) => (i === 0 ? s : [s[0], s[0] + 0.15])) as Vec2[],                 // M (L1 526 mm, others 150 mm)
     slabOutline: { x0: 17.103, x1: 27.813, z0: -56.390, z1: -29.200, r: 2.4 },        // D 10.710 × 27.190, R2400 slab edge on L01–L04 plans (was M 10.61 × 27.09, r 2.375)
     bands: [lvl(0, 3.416, 3.616), lvl(1, 3.416, 3.616), lvl(2, 3.416, 3.616), lvl(3, 3.416, 3.616)], // M
-    finish: 0.075,                   // user 2026-12-09: 75 flooring over TOS on every level
-    stiltBand: { y: [3.116, 3.566], width: 0.6 },   // user 2026-12-09: 450 L01 edge band round the building, 2475 clear above site (+0.496) after the −145 levelShift
+    finish: 0.075,
+    spandrel: { slabs: [1], transom: 0.075 },   // user 2026-12-09: L02 slab: transom top + bottom, spandrel glass between, over the edge beam
+    // user 2026-12-09: 'Structure for beams.pdf' (levels there: FFL +3600/7400/11200/15000/18875, TOS 75 below → stored +0.041 = −0.104 datum +0.145 levelShift)
+    core: {
+      stairWell: { x0: 18.439, x1: 21.310, z0: -48.208, z1: -44.258 },          // C col face → grid 2 B col, grid 2 → floor landing at the lifts
+      liftShaft: { x0: 18.669, x1: 21.409, z0: -42.964, z1: -41.314 },          // two cars between grids 3' and 3, C → B (clear inside 230 walls)
+      liftMidX: 20.04, wall: 0.23, liftRoof: 23.691,                             // lift roof slab TOS +23650
+      stair: { ffl: [0.496, 3.641, 7.441, 11.241, 15.041, 18.916], risers: 11, zStart: -44.258, landing: 1.2, waist: 0.15, x1: [18.439, 19.789], x2: [19.96, 21.31] },
+      sunk: [{ x0: 18.439, x1: 21.787, z0: -41.084, z1: -37.465 }],             // 100 SUNK (C–B, grids 3–4)
+      thickPanels: [{ x0: 18.064, x1: 26.824, z0: -53.708, z1: -48.498 }, { x0: 18.064, x1: 26.824, z0: -37.128, z1: -31.918 }], // SL1 175
+      thick175: [1],                                                             // L02 (L01 already 175 throughout)
+    },                   // user 2026-12-09: 75 flooring over TOS on every level
+    stiltBand: { y: [3.116, 3.566], width: 0.75 },   // PDF: 750×450 podium band all round   // user 2026-12-09: 450 L01 edge band round the building, 2475 clear above site (+0.496) after the −145 levelShift
     beams: { enabled: true, width: 0.45, depth: 0.45 },   // user 2026-12-09: 450×450 per 'Structure for beams.pdf' (was 600×450)               // user 2026-12-08: 'for canopy and facade ref.pdf' 600 × 450 edge beams, behind the glass
     // user 2026-12-09: interior beams from 'Structure for beams.pdf' (typical floor, repeated L01 → terrace); perimeter = EdgeBeams ring
     // grids: C x 18.064, B 22.019 (+3955), A 26.824 (+4805); 1 z −53.708, 2 −48.498, 3' −43.053, 3 −41.358, 4 −37.128, 5 −31.918
@@ -456,7 +480,7 @@ export const baselineConfig: BuildingConfig = {
       { x0: 24.650, z0: -48.498, x1: 24.650, z1: -41.358, w: 0.6, d: 0.45 },    // shaft edge 2 → 3 600×450
     ],    ceilings: [],                    // D section: no ceiling plates (were M 26 mm plates at +6080 … read as extra slabs)
     glassLine: { x0: 17.703, x1: 27.213, z0: -55.790, z1: -29.800, r: 1.8 },          // D R1800 glass line, 600 in from the slab edge (plans; elevations: 541 + 1259 corner panes)
-    glazing: [lvl(0, 3.618, 7.014), lvl(1, 3.618, 7.014), lvl(2, 3.618, 7.014), [14.493, 17.916]], // M; L4 stops under the terrace slab (D)
+    glazing: [lvl(0, 3.618, 7.214), lvl(1, 3.618, 7.214), lvl(2, 3.618, 7.214), [15.018, 18.689]], // M; L4 stops under the terrace slab (D)
     mullion: { width: 0.025, depth: 0.075 },                                          // M
     panes: {                         // D elevations without skin (north A-202, east/west A-203, south A-204), typical floor
       front: [1182, 1182, 1182, 1182, 1182],                                                              // east
@@ -477,13 +501,13 @@ export const baselineConfig: BuildingConfig = {
       { x0: 21.310, x1: 21.758, z0: -48.808, z1: -48.208 }, { x0: 21.639, x1: 22.239, z0: -43.194, z1: -42.594 },
       { x0: 21.639, x1: 22.239, z0: -41.684, z1: -41.084 }, { x0: 21.787, x1: 22.234, z0: -37.465, z1: -36.865 },
     ],
-    columnY: [0.496, 17.916],        // D stilt FFL → terrace slab underside
+    columnY: [0.496, 18.691],        // D stilt FFL → terrace slab underside
     frameLine: { x0: 17.703, x1: 27.213, z0: -55.790, z1: -29.800, r: 1.4 },          // M
   },
 
   top: {
-    parapet: { outline: { x0: 17.703, x1: 27.213, z0: -55.790, z1: -29.800, r: 1.4 }, y0: 17.991, y1: 19.816, thickness: 0.23 }, // M (thickness A)
-    volume: { outline: { x0: 17.501, x1: 23.106, z0: -53.566, z1: -29.597, r: [1.59, 0, 0, 0] }, y0: 18.191, y1: 23.471, roof: { y: 22.571, parapet: 0.23 } },        // M; roof D: mumty FFL +22675 inside a 230 parapet up to +23575 (holds the OHT)
+    parapet: { outline: { x0: 17.703, x1: 27.213, z0: -55.790, z1: -29.800, r: 1.4 }, y0: 18.766, y1: 20.591, thickness: 0.23 }, // M (thickness A)
+    volume: { outline: { x0: 17.501, x1: 23.106, z0: -53.566, z1: -29.597, r: [1.59, 0, 0, 0] }, y0: 18.966, y1: 23.616, roof: { y: 22.441, parapet: 0.23 } },        // M; roof D: mumty FFL +22675 inside a 230 parapet up to +23575 (holds the OHT)
   },
 
   // A-000 (Fybros plans.pdf): basement FFL -3000 (stilt FFL +600 = y 0.496), 230 RC walls, grids C-A x stair (N of grid 1) to 1.5 m S of grid 5
@@ -629,7 +653,7 @@ export const baselineConfig: BuildingConfig = {
     innerFlightZ: [-56.740, -55.840],// D 900 wide, "UP"
     outerFlightZ: [-57.872, -56.969],// D 900 wide, "DN"; 230 well between
     treads: 9,                       // D T-250
-    levels: [0.496, 3.566, 7.191, 10.816, 14.441],   // D stilt FFL +600 → L04 FFL +15000 (A-203: stair ends at L04)
+    levels: [0.496, 3.641, 7.441, 11.241, 15.041],   // D stilt FFL +600 → L04 FFL +15000 (A-203: stair ends at L04)
     landingThickness: 0.15,          // A
     treadThickness: 0.04,            // A
     stringer: [0.05, 0.2],           // A (50 mm stringer zone, D)
