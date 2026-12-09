@@ -480,7 +480,7 @@ export const baselineConfig: BuildingConfig = {
 
   // ref "for canopy and facade ref.pdf" (section, 1:75): canopy top +5994 / soffit +5844 (150), 2850 out from the glass line → model y = FFL − 0.104
   // A-201: canopy centred at z −44.910 (drawn 6644 long; kept 7740), top flush under the skin lintel
-  canopy: { x0: 27.176, x1: 30.026, z0: -48.780, z1: -41.040, y0: 3.15, y1: 3.3, glass: true, shade: 'none', shadeDrop: 0.25, hang: 'none', wallPanel: 'E' }, // user 2026-12-07: glass in every option unless it blends with the facade; // user 2026-12-03: 7740 long (z, same centre) × 2250 wide (x, same building edge); was M 9125 × 3000
+  canopy: { x0: 27.176, x1: 30.026, z0: -48.780, z1: -41.040, y0: 3.15, y1: 3.3, glass: true, shade: 'none', shadeDrop: 0.25, hang: 'low', wallPanel: 'E' }, // user 2026-12-07: glass in every option unless it blends with the facade; // user 2026-12-03: 7740 long (z, same centre) × 2250 wide (x, same building edge); was M 9125 × 3000
 
   canopyBlend: {
     enabled: false,

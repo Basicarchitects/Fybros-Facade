@@ -14,6 +14,7 @@ import { buildInteriors } from './interiors';
 import { buildCurveEdges, buildCurvatureComb, curveStats, type CurveStats } from './curves';
 import { sampleProfile } from './perimeter';
 import { buildFlaps } from './flaps';
+import { getOutline } from './util';
 import { applyApertures, type ApertureStats, type Hole } from './apertureField';
 
 export interface BuildResult {
@@ -94,16 +95,20 @@ function shiftLevels(root: THREE.Object3D, keep: Set<THREE.Object3D>, sh: (y: nu
         if (dy) { m.elements[13] += dy / (im.matrixWorld.elements[5] || 1); im.setMatrixAt(i, m); }
       }
       im.instanceMatrix.needsUpdate = true;
-    } else if (g?.attributes.position && !done.has(g)) {
-      done.add(g);
-      const p = g.attributes.position as THREE.BufferAttribute;
+    } else {
       inv.copy(o.matrixWorld).invert();
-      for (let i = 0; i < p.count; i++) {
-        v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
-        const y = sh(v.y);
-        if (y !== v.y) { v.y = y; v.applyMatrix4(inv); p.setXYZ(i, v.x, v.y, v.z); }
+      // the viewer outline (panel contours, hole rims) moves with its mesh (user 2026-12-09: rims sat 145 above the holes)
+      for (const gg of [g, getOutline(o)]) {
+        if (!gg?.attributes.position || done.has(gg)) continue;
+        done.add(gg);
+        const p = gg.attributes.position as THREE.BufferAttribute;
+        for (let i = 0; i < p.count; i++) {
+          v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
+          const y = sh(v.y);
+          if (y !== v.y) { v.y = y; v.applyMatrix4(inv); p.setXYZ(i, v.x, v.y, v.z); }
+        }
+        p.needsUpdate = true; gg.computeBoundingBox(); gg.computeBoundingSphere();
       }
-      p.needsUpdate = true; g.computeBoundingBox(); g.computeBoundingSphere();
     }
     o.children.forEach(visit);
   };
