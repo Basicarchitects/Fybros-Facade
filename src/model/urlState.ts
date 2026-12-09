@@ -39,7 +39,7 @@ export const defaultState: AppState = {
   layers: { site: true, massing: true, glazing: true, skin: true, canopy: true, signage: true },
   compare: false,
   refOpacity: 0.5,
-  edges: true,
+  edges: false,   // user 2026-12-09: default view without edges
   violations: false,
   environment: true,
   overrides: {},
