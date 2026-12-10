@@ -112,7 +112,8 @@ export function buildGlazing(cfg: BuildingConfig, m: Materials): THREE.Group {
   // ground-floor lobby: glass on four sides of the frame between z0..z1
   // lobby glass top clipped to the L1 slab underside (source glass runs 51 mm into the slab)
   const fr = cfg.ground.frame;
-  const lg = { ...cfg.ground.lobbyGlass, y1: Math.min(cfg.ground.lobbyGlass.y1, f.slabs[0][0]) };
+  // user 2026-12-10: glass + mullions run right up to the L1 slab underside (was stopping 370 short at +3.021)
+  const lg = { ...cfg.ground.lobbyGlass, y1: f.slabs[0][0] };
   const mb = new MeshBuilder();
   const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   // user 2026-12-08: GL1 entrance door (Fybros plans.pdf A-000 stilt plan): 1650 double glass swing door on the +x
