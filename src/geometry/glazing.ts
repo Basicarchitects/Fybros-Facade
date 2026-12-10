@@ -102,8 +102,9 @@ export function buildGlazing(cfg: BuildingConfig, m: Materials): THREE.Group {
   const last = glz[glz.length - 1][1], tTop = f.slabs[f.slabs.length - 1][1];
   if (tTop > last + 0.03) tr.push([last + 0.027, tTop] as const);
   const transomPanels = mesh('Glazing_Transoms', mergeGeometries(tr.map(([a, b]) => ring(f.glassLine, depth, a, b)).map((g) => (g.index ? g.toNonIndexed() : g)))!, m.mullion);
-  const spandrelMat = new THREE.MeshPhysicalMaterial({ color: sp?.color ?? '#2c3339', metalness: 0.2, roughness: 0.12, clearcoat: 1 });
-  const spandrels = spGlass.length ? [mesh('Glazing_Spandrel', mergeGeometries(spGlass.map((g) => (g.index ? g.toNonIndexed() : g)))!, spandrelMat)] : [];
+  // user 2026-12-10: spandrel glass transparent, same material as the vision glass
+  const spandrels = spGlass.length ? [mesh('Glazing_Spandrel', mergeGeometries(spGlass.map((g) => (g.index ? g.toNonIndexed() : g)))!, m.glass)] : [];
+  spandrels.forEach((s) => (s.castShadow = false));
 
   // ground-floor lobby: glass on four sides of the frame between z0..z1
   // lobby glass top clipped to the L1 slab underside (source glass runs 51 mm into the slab)
