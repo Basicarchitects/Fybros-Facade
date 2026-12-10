@@ -40,6 +40,7 @@ import { HumanRig } from './HumanView';
 import { NightLights } from './NightLights';
 import { Entourage } from './Entourage';
 import { DimsView, MeasureTool, type Dim } from './Measure';
+import { SectionCut, type SectionState } from './Section';
 
 const query = new URLSearchParams(location.search);
 const recordMode = query.get('record') === '1';
@@ -281,6 +282,7 @@ export function App() {
   };
   const night = !!state.night && state.style === 'realistic' && !sunOn;
   const [measure, setMeasure] = useState(false);
+  const [section, setSection] = useState<SectionState | null>(null);
   const [ortho, setOrtho] = useState<'x' | 'y' | 'z' | null>(null);
   const [stretch, setStretch] = useState(false);
   const [dims, setDims] = useState<Dim[]>([]);
@@ -374,6 +376,7 @@ export function App() {
             : night ? <NightLights cfg={cfg} built={built} /> : <Lights style={state.style} />}
           <Scene state={sceneState} built={built} />
           <ExportBridge built={built} />
+          {section && <SectionCut root={built.root} s={section} />}
           {(measure || dims.length > 0) && (measure
             ? <MeasureTool root={built.root} dims={dims} setDims={setDims} ortho={ortho} stretch={stretch} />
             : <DimsView dims={dims} />)}
@@ -430,6 +433,17 @@ export function App() {
             title="Stretch: click an end of a dimension, move along its line, click to set"
             style={stretch ? { background: '#e5352b' } : undefined}>Stretch {stretch ? 'on' : 'off'}</button>}
           {dims.length > 0 && <button className="wt-toggle measure-clear" onClick={() => setDims([])}>Clear ({dims.length})</button>}
+          <button className="wt-toggle" onClick={() => setSection((s) => s ? null : { axis: 'y', t: 0.3, flip: false })}
+            title="Section cut: slice the building with a plane; cut solids show a dark poche"
+            style={section ? { background: '#e5352b' } : { background: '#5a4a8a' }}>✂ {section ? 'Section on' : 'Section'}</button>
+          {section && (['y', 'x', 'z'] as const).map((ax) => (
+            <button key={ax} className="wt-toggle measure-clear" onClick={() => setSection((s) => s && { ...s, axis: ax })}
+              title={ax === 'y' ? 'Horizontal cut (plan)' : ax === 'x' ? 'Vertical cut parallel to the long N face' : 'Vertical cut across the building'}
+              style={section.axis === ax ? { background: '#e5352b' } : undefined}>{ax === 'y' ? 'Plan' : ax === 'x' ? 'Sect X' : 'Sect Z'}</button>))}
+          {section && <input type="range" min={0} max={1} step={0.002} value={section.t} style={{ width: 180, verticalAlign: 'middle' }}
+            title="Cut position" onChange={(e) => { const t = +e.target.value; setSection((s) => s && { ...s, t }); }} />}
+          {section && <button className="wt-toggle measure-clear" onClick={() => setSection((s) => s && { ...s, flip: !s.flip })}
+            title="Keep the other side of the cut">Flip</button>}
         </div>
       )}
       {!widget && <SunPanel onOpen={openSun} />}
