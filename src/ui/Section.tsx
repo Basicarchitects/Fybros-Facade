@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
@@ -57,6 +57,7 @@ export function SectionCut({ root, s }: { root: THREE.Object3D; s: SectionState 
   const { gl, scene, size, invalidate } = useThree();
   const plane = useMemo(() => new THREE.Plane(), []);
   const bbox = useMemo(() => new THREE.Box3().setFromObject(root), [root]);
+  const capsRef = useRef<{ c: THREE.Mesh; bb: THREE.Box3 }[]>([]);
   const lineMat = useMemo(() => new LineMaterial({ color: LINE, linewidth: LINE_PX, worldUnits: false }), []);
   useEffect(() => { lineMat.resolution.set(size.width, size.height); invalidate(); }, [size, lineMat, invalidate]);
 
@@ -65,6 +66,7 @@ export function SectionCut({ root, s }: { root: THREE.Object3D; s: SectionState 
     const i = { x: 0, y: 1, z: 2 }[s.axis];
     const lo = bbox.min.getComponent(i), hi = bbox.max.getComponent(i), p = lo + (hi - lo) * s.t;
     plane.set(new THREE.Vector3().setComponent(i, s.flip ? 1 : -1), s.flip ? -p : p);
+    for (const { c, bb } of capsRef.current) c.visible = bb.intersectsPlane(plane);
     invalidate();
   }, [s.axis, s.t, s.flip, bbox, plane, invalidate]);
 
@@ -85,10 +87,10 @@ export function SectionCut({ root, s }: { root: THREE.Object3D; s: SectionState 
 
   useEffect(() => {
     gl.localClippingEnabled = true;
-    const saved = new Map<THREE.Material, { clip: THREE.Plane[] | null; cs: boolean }>();
+    const saved = new Map<THREE.Material, { clip: THREE.Plane[] | null; cs: boolean; side: THREE.Side }>();
     // fill: a translucent back-face twin of each closed solid; back faces only show through the cut
     const capMat = new THREE.MeshBasicMaterial({ color: FILL, side: THREE.BackSide, transparent: true, opacity: FILL_OPACITY,
-      depthWrite: false, clippingPlanes: [plane] });
+      depthWrite: false, clippingPlanes: [plane], polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
     const caps: THREE.Mesh[] = [], hosts: THREE.Mesh[] = [];
     root.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -96,12 +98,15 @@ export function SectionCut({ root, s }: { root: THREE.Object3D; s: SectionState 
       const mats = ([] as THREE.Material[]).concat(m.material as THREE.Material | THREE.Material[]);
       for (const mat of mats) {
         if (!mat || saved.has(mat)) continue;
-        saved.set(mat, { clip: mat.clippingPlanes, cs: mat.clipShadows });
+        saved.set(mat, { clip: mat.clippingPlanes, cs: mat.clipShadows, side: mat.side });
         mat.clippingPlanes = [plane]; mat.clipShadows = true; mat.needsUpdate = true;
       }
       if (!s.fill || !m.isMesh || m.name === 'SectionCap') return;
-      const solid = mats.every((mat) => mat && mat.side === THREE.FrontSide && !mat.transparent && !((mat as THREE.MeshPhysicalMaterial).transmission > 0));
-      if (solid) hosts.push(m);
+      // app materials are all DoubleSide: fill every opaque mesh
+      const solid = mats.every((mat) => mat && !mat.transparent && !((mat as THREE.MeshPhysicalMaterial).transmission > 0));
+      // host shows front faces only, so its own back faces don't hide the cap; the cap sits a hair behind, so faces
+      // touching a neighbour (flooring on slab) stay clean
+      if (solid) { hosts.push(m); for (const mat of mats) mat.side = THREE.FrontSide; }
     });
     for (const m of hosts) {
       const inst = (m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh) : null;
@@ -111,11 +116,15 @@ export function SectionCut({ root, s }: { root: THREE.Object3D; s: SectionState 
       cap.name = 'SectionCap'; cap.raycast = () => {}; cap.renderOrder = 5; cap.castShadow = cap.receiveShadow = false;
       m.add(cap); caps.push(cap);
     }
+    // only meshes the plane actually cuts show a cap
+    capsRef.current = caps.map((c) => ({ c, bb: new THREE.Box3().setFromObject(c.parent!) }));
+    for (const { c, bb } of capsRef.current) c.visible = bb.intersectsPlane(plane);
     invalidate();
     return () => {
+      capsRef.current = [];
       for (const c of caps) c.removeFromParent();
       capMat.dispose();
-      for (const [mat, v] of saved) { mat.clippingPlanes = v.clip; mat.clipShadows = v.cs; mat.needsUpdate = true; }
+      for (const [mat, v] of saved) { mat.clippingPlanes = v.clip; mat.clipShadows = v.cs; mat.side = v.side; mat.needsUpdate = true; }
       invalidate();
     };
   }, [root, gl, plane, s.fill, invalidate]);
