@@ -521,7 +521,7 @@ export const baselineConfig: BuildingConfig = {
     ],    ceilings: [],                    // D section: no ceiling plates (were M 26 mm plates at +6080 … read as extra slabs)
     glassLine: { x0: 17.703, x1: 27.213, z0: -55.790, z1: -29.800, r: 1.8 },          // D R1800 glass line, 600 in from the slab edge (plans; elevations: 541 + 1259 corner panes)
     glazing: [lvl(0, 3.618, 7.214), lvl(1, 3.618, 7.214), lvl(2, 3.618, 7.214), [15.018, 18.689]], // M; L4 stops under the terrace slab (D)
-    mullion: { width: 0.025, depth: 0.075 },                                          // M
+    mullion: { width: 0.05, depth: 0.075 },   // user 2026-12-10: 50 wide                                          // M
     panes: {                         // D elevations without skin (north A-202, east/west A-203, south A-204), typical floor
       front: [1182, 1182, 1182, 1182, 1182],                                                              // east
       right: [[550, 'frost'], 1165, 1165, 1165, 1165, [550, 'frost'], 1227, 1227, 1227, [550, 'frost'],
