@@ -60,6 +60,7 @@ export function buildGlazing(cfg: BuildingConfig, m: Materials): THREE.Group {
   const { per, panes } = paneLayout(cfg);
   const { width, depth } = f.mullion;
   const PROUD = 0.025;   // mullions/transoms stand 25 mm proud of the glass face (no z-fighting)
+  const TH = width;      // user 2026-12-10: transoms 50 high, same as the mullion width
   const stations = [...new Set(panes.map((p) => +p.u0.toFixed(4)))].map((u) => ({ u, seg: panes.find((p) => +p.u0.toFixed(4) === u)!.seg }));
 
   // user 2026-12-09: spandrel round the edge beam on the listed slabs: the vision glass below stops 25 under the beam
@@ -78,15 +79,15 @@ export function buildGlazing(cfg: BuildingConfig, m: Materials): THREE.Group {
     const walls = mesh(`GlassInfill_L${k + 1}`, solid.build(), m.concrete);
     glass.castShadow = false;
     // user 2026-12-10: mullions run on up over the spandrel zone to the sill above
-    const vTop = sp?.slabs.includes(k + 1) && glz[k + 1] ? glz[k + 1][0] - 0.027 : y1 + 0.027;
+    const vTop = sp?.slabs.includes(k + 1) && glz[k + 1] ? glz[k + 1][0] - TH : y1 + TH;
     const verts = stations.map(({ u, seg }) => {
       const p = evalPerimeter(per, u, seg);
-      const g = new THREE.BoxGeometry(width, vTop - (y0 - 0.027), depth);
+      const g = new THREE.BoxGeometry(width, vTop - (y0 - TH), depth);
       g.rotateY(Math.atan2(p.nx, p.nz));
-      g.translate(p.x - p.nx * (depth / 2 - PROUD), (y0 - 0.027 + vTop) / 2, p.z - p.nz * (depth / 2 - PROUD));
+      g.translate(p.x - p.nx * (depth / 2 - PROUD), (y0 - TH + vTop) / 2, p.z - p.nz * (depth / 2 - PROUD));
       return g;
     });
-    const transoms = [y0 - 0.027, y1].map((y) => ring(insetRect(f.glassLine, -PROUD), depth, y, y + 0.027));
+    const transoms = [y0 - TH, y1].map((y) => ring(insetRect(f.glassLine, -PROUD), depth, y, y + TH));
     const frame = mesh(`Mullions_L${k + 1}`, mergeGeometries([...verts, ...transoms].map((g) => (g.index ? g.toNonIndexed() : g)))!, m.mullion);
     return group(`Glazing_L${k + 1}`, [glass, spandrel, walls, frame]);
   });
@@ -95,14 +96,14 @@ export function buildGlazing(cfg: BuildingConfig, m: Materials): THREE.Group {
   // glass sill above (terrace: to the slab top). L1 slab protrudes and stays exposed. user 2026-12-07 (section)
   const tr: (readonly [number, number])[] = [], spGlass: THREE.BufferGeometry[] = [];
   glz.slice(0, -1).forEach(([, y1], k) => {
-    const a = y1 + 0.027, b = glz[k + 1][0] - 0.027;
+    const a = y1 + TH, b = glz[k + 1][0] - TH;
     if (!sp?.slabs.includes(k + 1)) { tr.push([a, b]); return; }
     const T = sp.transom;
     tr.push([a, a + T], [b - T, b]);                                                  // bottom + top transom
     spGlass.push(ring(insetRect(f.glassLine, 0.012), 0.012, a + T, b - T));          // spandrel glass on the glass plane
   });
   const last = glz[glz.length - 1][1], tTop = f.slabs[f.slabs.length - 1][1];
-  if (tTop > last + 0.03) tr.push([last + 0.027, tTop] as const);
+  if (tTop > last + TH + 0.003) tr.push([last + TH, tTop] as const);
   const transomPanels = mesh('Glazing_Transoms', mergeGeometries(tr.map(([a, b]) => ring(f.glassLine, depth, a, b)).map((g) => (g.index ? g.toNonIndexed() : g)))!, m.mullion);
   // user 2026-12-10: spandrel glass transparent, same material as the vision glass
   const spandrels = spGlass.length ? [mesh('Glazing_Spandrel', mergeGeometries(spGlass.map((g) => (g.index ? g.toNonIndexed() : g)))!, m.glass)] : [];
