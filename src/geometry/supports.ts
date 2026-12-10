@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { BuildingConfig } from '../model/config';
 import { evalPerimeter, type PanelColumn } from './perimeter';
@@ -11,8 +12,8 @@ import { mesh } from './util';
  *  - cleat brackets fixing each post end onto / under the slab edge,
  *  - above the top slab the posts cantilever up to the skin top, tied back to the parapet by a horizontal strut.
  * Posts follow the panels: they stop at trims, curved edges and the terrace opening.
- * Per "for canopy and facade ref.pdf" (section): an MS catwalk at every slab where the skin runs past it —
- * a grating deck flush with FFL spanning the 600 gap from the slab edge to the skin, with an edge angle at the skin.
+ * Per "for canopy and facade ref.pdf" + "facade details and joinery.pdf" (sections): a catwalk at every slab where the skin runs past it —
+ * a perforated SS deck flush with TOS spanning the 600 gap from the slab edge to the skin, with an edge angle at the skin.
  */
 export function buildSupports(cfg: BuildingConfig, layout: SkinLayout, mat: THREE.Material, walkMat: THREE.Material): THREE.Group | null {
   const s = cfg.skin, per = layout.perimeter, t = s.thickness;
@@ -87,16 +88,24 @@ export function buildSupports(cfg: BuildingConfig, layout: SkinLayout, mat: THRE
       }
     }
   }
-  // MS catwalks: deck (40) flush with each slab top + edge angle (50 × 150) behind the skin, wherever the skin passes the slab
-  geos = walk;
+  // Catwalks per "facade details and joinery.pdf" (wall sections, 1:~125): at every slab the skin passes,
+  //  - 6 mm SS 316 perforated plate deck, top flush with TOS, slab edge → skin back (Ø15 @ 24 staggered, ~35 % open: rain drains through),
+  //  - 50 × 100 SS channel bearers @ ~1.2 m c/c, cantilevered off the slab edge face on a 150 × 200 × 12 anchor plate (2 anchor bolts),
+  //  - 50 × 150 upstand angle at the skin, TOS −75 (panel joint on the slab mid-line) → FFL (TOS +75), fixing the panel edges.
+  const frame: BufferGeometry[] = [];
   const coveredAt = (u: number, y: number) => cols.some((c) => u >= c.u0 && u <= c.u1 && covered(c, u, y));
-  const step = 0.02, d0 = t + 0.003;   // fine step: the deck ends at the edge band, no stubs into openings (user 2026-12-07)
+  const step = 0.02, d0 = t + 0.003, PL = 0.006, BD = 0.10;   // fine step: the deck ends at the edge band, no stubs into openings (user 2026-12-07)
   for (const [si, [, yTop]] of slabs.entries()) {
     const gap = gapOf(si);
     let run: number[] = [];
     const flush = () => {
       const P = (q: ReturnType<typeof evalPerimeter>, d: number, y: number) => new THREE.Vector3(q.x - q.nx * d, y, q.z - q.nz * d);
-      for (let k = 0; k + 1 < run.length; k += 12) { const a = evalPerimeter(per, run[k]); member(P(a, gap - 0.02, yTop - 0.1), P(a, d0 + 0.05, yTop - 0.1), 0.06, 0.12, new THREE.Vector3(0, 1, 0)); } // bearer bracket slab → skin, ~1.2 m c/c
+      geos = frame;
+      for (let k = 0; k + 1 < run.length; k += 60) {                                   // bearers ~1.2 m c/c
+        const a = evalPerimeter(per, run[k] + (k ? 0 : 0.15)), out = new THREE.Vector3(a.nx, 0, a.nz);
+        member(P(a, gap - 0.012, yTop - PL - BD / 2), P(a, d0 + 0.05, yTop - PL - BD / 2), 0.05, BD, new THREE.Vector3(0, 1, 0));
+        member(P(a, gap - 0.006, yTop - PL), P(a, gap - 0.006, yTop - PL - 0.2), 0.15, 0.012, out);   // anchor plate on the slab edge face
+      }
       // deck + angle as long members: straights in one piece, curves as chords within 1 mm (clean Rhino export, user 2026-12-08)
       const q = run.map((u) => evalPerimeter(per, u)), keep = [0];
       for (let i = 0, j = 2; j <= q.length; j++) {
@@ -107,8 +116,8 @@ export function buildSupports(cfg: BuildingConfig, layout: SkinLayout, mat: THRE
       for (let k = 0; k + 1 < keep.length; k++) {
         const a = q[keep[k]], b = q[keep[k + 1]];
         const n = new THREE.Vector3(a.nx + b.nx, 0, a.nz + b.nz).normalize();
-        member(P(a, (d0 + gap) / 2, yTop - 0.02), P(b, (d0 + gap) / 2, yTop - 0.02), 0.04, gap - d0, n);   // grating deck
-        member(P(a, d0 + 0.025, yTop - 0.07), P(b, d0 + 0.025, yTop - 0.07), 0.15, 0.05, n);              // edge angle
+        geos = walk; member(P(a, (d0 + gap) / 2, yTop - PL / 2), P(b, (d0 + gap) / 2, yTop - PL / 2), PL, gap - d0, n);   // perforated SS deck
+        geos = frame; member(P(a, d0 + 0.025, yTop), P(b, d0 + 0.025, yTop), 0.15, 0.05, n);                             // upstand angle at the skin
       }
       run = [];
     };
@@ -119,8 +128,15 @@ export function buildSupports(cfg: BuildingConfig, layout: SkinLayout, mat: THRE
     flush();
   }
   if (!steel.length && !walk.length) return null;
+  const deck = walk.length ? mergeGeometries(walk)! : null;
+  if (deck) {                                                // plan UVs in metres for the perforation alpha map
+    const pos = deck.getAttribute('position'), uv = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) { uv[2 * i] = pos.getX(i); uv[2 * i + 1] = pos.getZ(i); }
+    deck.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  }
   const g = new THREE.Group(); g.name = 'SkinSupport';
   if (steel.length) g.add(mesh('SkinSupport_Steel', mergeGeometries(steel)!, mat));
-  if (walk.length) g.add(mesh('Catwalk_MS', mergeGeometries(walk)!, walkMat));   // user 2026-12-03: metal catwalk off every slab to the skin
+  if (deck) g.add(mesh('Catwalk_SS_Perforated', deck, walkMat));                   // user 2026-12-10: perforated SS plate catwalk, rain drains through
+  if (frame.length) g.add(mesh('Catwalk_Frame_SS', mergeGeometries(frame)!, mat));   // bearers, anchor plates, upstand angles
   return g;
 }

@@ -110,9 +110,34 @@ function make(spec: MaterialSpec, style: StyleId, key: MaterialKey): THREE.Mater
     if (t) (m as THREE.MeshPhysicalMaterial).map = t;
     if (g) { (m as THREE.MeshPhysicalMaterial).bumpMap = g; (m as THREE.MeshPhysicalMaterial).bumpScale = 0.8; }
   }
+  if (key === 'catwalk' && style !== 'diagram') {           // perforated SS deck: holes cut by alpha test
+    const a = perforationMap();
+    if (a) { const mm = m as THREE.MeshPhysicalMaterial; mm.alphaMap = a; mm.alphaTest = 0.5; }
+  }
   m.name = spec.name;
   if (transparent) (m as THREE.MeshBasicMaterial).depthWrite = false;
   return m;
+}
+
+/** Perforated plate: Ø15 holes @ 24 mm staggered 60° (open area 35 %), alpha map in metre UVs (white = metal). */
+let perfTex: THREE.Texture | null = null;
+export const PERF = { d: 0.015, pitch: 0.024 };
+function perforationMap(): THREE.Texture | null {
+  if (perfTex) return perfTex;
+  if (typeof document === 'undefined') return null;
+  const W = 128, H = Math.round(W * Math.sqrt(3)), c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d')!, r = (PERF.d / PERF.pitch) * W / 2;
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#000';
+  for (const [x, y] of [[0, 0], [W, 0], [0, H], [W, H], [W / 2, H / 2]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1 / PERF.pitch, 1 / (PERF.pitch * Math.sqrt(3)));
+  t.colorSpace = THREE.NoColorSpace;
+  t.anisotropy = 8;
+  perfTex = t;
+  return t;
 }
 
 export function createMaterials(cfg: BuildingConfig, style: StyleId): Materials {
