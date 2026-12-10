@@ -433,7 +433,7 @@ export function App() {
             title="Stretch: click an end of a dimension, move along its line, click to set"
             style={stretch ? { background: '#e5352b' } : undefined}>Stretch {stretch ? 'on' : 'off'}</button>}
           {dims.length > 0 && <button className="wt-toggle measure-clear" onClick={() => setDims([])}>Clear ({dims.length})</button>}
-          <button className="wt-toggle" onClick={() => setSection((s) => s ? null : { axis: 'y', t: 0.3, flip: false })}
+          <button className="wt-toggle" onClick={() => setSection((s) => s ? null : { axis: 'y', t: 0.3, flip: false, fill: true, profile: true })}
             title="Section cut: slice the building with a plane; cut solids show a dark poche"
             style={section ? { background: '#e5352b' } : { background: '#5a4a8a' }}>✂ {section ? 'Section on' : 'Section'}</button>
           {section && (['y', 'x', 'z'] as const).map((ax) => (
@@ -444,6 +444,10 @@ export function App() {
             title="Cut position" onChange={(e) => { const t = +e.target.value; setSection((s) => s && { ...s, t }); }} />}
           {section && <button className="wt-toggle measure-clear" onClick={() => setSection((s) => s && { ...s, flip: !s.flip })}
             title="Keep the other side of the cut">Flip</button>}
+          {section && <button className="wt-toggle measure-clear" onClick={() => setSection((s) => s && { ...s, fill: !s.fill })}
+            title="Solid poche on the cut faces" style={section.fill ? { background: '#e5352b' } : undefined}>Fill {section.fill ? 'on' : 'off'}</button>}
+          {section && <button className="wt-toggle measure-clear" onClick={() => setSection((s) => s && { ...s, profile: !s.profile })}
+            title="Cut profile lines" style={section.profile ? { background: '#e5352b' } : undefined}>Profile {section.profile ? 'on' : 'off'}</button>}
         </div>
       )}
       {!widget && <SunPanel onOpen={openSun} />}

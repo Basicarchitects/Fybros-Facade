@@ -175,6 +175,8 @@ export interface BuildingConfig {
     bands: Vec2[];
     /** L01 slab edge band (stilt roof): ring inward from slabOutline, [bottom, top] */
     stiltBand?: { y: Vec2; width: number };
+    /** 'Structure for beams.pdf' FIRST FLOOR PLAN 'RCC LUMP': L01 slab edge → inner faces of the perimeter beams, solid for the full beam depth */
+    rccLump?: { inner: { x0: number; x1: number; z0: number; z1: number }; depth: number };
     /** floor finish thickness over each slab top (m) */
     finish?: number;
     /** 'Structure for beams.pdf' core: stair well + lift shaft (clear, slabs cut), 230 lift walls, lift roof slab top,
@@ -501,6 +503,7 @@ export const baselineConfig: BuildingConfig = {
       ],
     },                   // user 2026-12-09: 75 flooring over TOS on every level
     stiltBand: { y: [3.116, 3.566], width: 0.75 },   // PDF: 750×450 podium band all round   // user 2026-12-09: 450 L01 edge band round the building, 2475 clear above site (+0.496) after the −145 levelShift
+    rccLump: { inner: { x0: 18.289, x1: 26.599, z0: -53.408, z1: -32.217 }, depth: 0.45 },   // user 2026-12-10: RCC lump round L01 = whole beam depth (inner = column/beam inner faces C, A, grid 1, 5)
     beams: { enabled: true, width: 0.45, depth: 0.45 },   // user 2026-12-09: 450×450 per 'Structure for beams.pdf' (was 600×450)               // user 2026-12-08: 'for canopy and facade ref.pdf' 600 × 450 edge beams, behind the glass
     // user 2026-12-09: interior beams from 'Structure for beams.pdf' (typical floor, repeated L01 → terrace); perimeter = EdgeBeams ring
     // grids: C x 18.064, B 22.019 (+3955), A 26.824 (+4805); 1 z −53.708, 2 −48.498, 3' −43.053, 3 −41.358, 4 −37.128, 5 −31.918
