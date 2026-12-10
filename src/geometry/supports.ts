@@ -17,7 +17,7 @@ import { mesh } from './util';
  */
 export function buildSupports(cfg: BuildingConfig, layout: SkinLayout, mat: THREE.Material, walkMat: THREE.Material): THREE.Group | null {
   const s = cfg.skin, per = layout.perimeter, t = s.thickness;
-  const W = 0.08, D = 0.12;                                  // post: 80 wide along the facade, 120 deep
+  const D = 0.12;
   const steel: THREE.BufferGeometry[] = [], walk: THREE.BufferGeometry[] = [];
   let geos = steel;
 
@@ -72,15 +72,10 @@ export function buildSupports(cfg: BuildingConfig, layout: SkinLayout, mat: THRE
         if ((!on || yy >= sp.y1) && run0 !== null) {
           const r1 = on ? yy : yy - step;
           if (r1 - run0 > 0.4) {
-            member(at(run0), at(r1), W, D, n);
-            // cleats onto the slab top / under the slab soffit where the post meets a slab
-            const c0 = t + 0.003 + D;                          // bracket arm: post back → slab edge
-            const cleat = (y0: number, y1: number, gap: number) => { const cd = gap - c0; member(at(y0, c0 + cd / 2), at(y1, c0 + cd / 2), 0.16, cd, n); };
-            if (run0 - sp.y0 < 0.06) cleat(sp.y0, sp.y0 + 0.1, gapOf(sp.i));
-            if (!sp.top && sp.y1 - r1 < 0.06) cleat(sp.y1 - 0.1, sp.y1, gapOf(sp.i + 1));
+            // user 2026-12-10: no posts / slab cleats — per 'facade details and joinery.pdf' the skin hangs off the catwalk bearers at each slab
             // cantilever above the roof slab: horizontal strut from the post back into the parapet top
             if (sp.top && run0 - sp.y0 < 0.06 && r1 > yStrut + 0.1) {
-              member(at(yStrut, t + D + 0.003), at(yStrut, parapetIn + 0.02), 0.08, 0.08, n);
+              member(at(yStrut, t + 0.003), at(yStrut, parapetIn + 0.02), 0.05, 0.05, n);   // 50 × 50 SS tie (PDF top section)
             }
           }
           run0 = null;

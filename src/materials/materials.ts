@@ -135,7 +135,7 @@ function perforationMap(): THREE.Texture | null {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(1 / PERF.pitch, 1 / (PERF.pitch * Math.sqrt(3)));
   t.colorSpace = THREE.NoColorSpace;
-  t.anisotropy = 8;
+  t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;   // keep holes visible at distance (mipmaps averaged them shut)
   perfTex = t;
   return t;
 }
