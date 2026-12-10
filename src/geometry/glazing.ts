@@ -77,11 +77,13 @@ export function buildGlazing(cfg: BuildingConfig, m: Materials): THREE.Group {
     const spandrel = mesh(`GlassFrosted_L${k + 1}`, frost.build(), m.glass)   // user 2026-12-03: column panes same glass as the rest;
     const walls = mesh(`GlassInfill_L${k + 1}`, solid.build(), m.concrete);
     glass.castShadow = false;
+    // user 2026-12-10: mullions run on up over the spandrel zone to the sill above
+    const vTop = sp?.slabs.includes(k + 1) && glz[k + 1] ? glz[k + 1][0] - 0.027 : y1 + 0.027;
     const verts = stations.map(({ u, seg }) => {
       const p = evalPerimeter(per, u, seg);
-      const g = new THREE.BoxGeometry(width, y1 - y0 + 0.054, depth);
+      const g = new THREE.BoxGeometry(width, vTop - (y0 - 0.027), depth);
       g.rotateY(Math.atan2(p.nx, p.nz));
-      g.translate(p.x - p.nx * (depth / 2 - PROUD), (y0 + y1) / 2, p.z - p.nz * (depth / 2 - PROUD));
+      g.translate(p.x - p.nx * (depth / 2 - PROUD), (y0 - 0.027 + vTop) / 2, p.z - p.nz * (depth / 2 - PROUD));
       return g;
     });
     const transoms = [y0 - 0.027, y1].map((y) => ring(insetRect(f.glassLine, -PROUD), depth, y, y + 0.027));
