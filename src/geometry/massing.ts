@@ -28,8 +28,13 @@ export function buildMassing(cfg: BuildingConfig, m: Materials): THREE.Group {
   const bands = f.bands.map(([a, b], i) => mesh(`SlabBand_L${i + 1}`, ring(bandLine, 0.1, Math.max(a, f.slabs[i][1]), b), m.slab));
   // user 2026-12-09: L01 edge band (450 deep) round the building, below the thinner stilt-roof slab
   if (f.stiltBand) bands.unshift(mesh('StiltBand_L1', ring(f.slabOutline, f.stiltBand.width, f.stiltBand.y[0], f.stiltBand.y[1]), m.slabEdge));
-  // user 2026-12-10: L01 'RCC LUMP' ('Structure for beams.pdf'): solid from the slab edge to the perimeter beams' inner faces, full beam depth
-  if (f.rccLump) bands.unshift(mesh('RCCLump_L1', extrudePlan(roundedRectPoints(f.slabOutline), f.slabs[0][1] - f.rccLump.depth, f.slabs[0][0], [rectPts(f.rccLump.inner)]), m.slabEdge));
+  // user 2026-12-10: L01 edge beams C / A + the 'RCC LUMP' strips protruding 150 from their outer faces, full beam depth
+  const lumps: THREE.Object3D[] = [];
+  if (f.rccLump) {
+    const top = f.slabs[0][1], bot = top - f.rccLump.depth, L = f.rccLump;
+    L.beams.forEach((r, i) => lumps.push(mesh(`EdgeBeam_L1_${i ? 'A' : 'C'}`, box(r.x0, r.x1, bot, top, r.z0, r.z1), m.slab)));
+    L.lump.forEach((r, i) => lumps.push(mesh(`RCCLump_L1_${i ? 'A' : 'C'}`, box(r.x0, r.x1, bot, top, r.z0, r.z1), m.concrete)));
+  }
   // user 2026-12-08: perimeter edge beams per the section (600 × 450 below slab top) under L2–L4 + terrace, behind the band
   const bm = f.beams, beamLine = insetRect(bandLine, 0.1);
   const beams = bm?.enabled ? f.slabs.slice(1).map(([, top], i) =>
@@ -107,7 +112,7 @@ export function buildMassing(cfg: BuildingConfig, m: Materials): THREE.Group {
   if (rf) topParts.push(mesh('RoofVolume_Parapet', ring(t.volume.outline, rf.parapet, rf.y, t.volume.y1), m.volume));
 
   return group('Massing', [
-    group('Slabs', slabs), group('Flooring', finishes), group('SlabBands', bands), group('EdgeBeams', beams), group('Ceilings', ceilings),
+    group('Slabs', slabs), group('Flooring', finishes), group('SlabBands', bands), group('EdgeBeams', beams), group('RCCLump', lumps), group('Ceilings', ceilings),
     group('GroundFrame', cols), group('Top', topParts), group('Core', coreParts),
   ]);
 }

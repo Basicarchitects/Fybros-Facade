@@ -175,8 +175,9 @@ export interface BuildingConfig {
     bands: Vec2[];
     /** L01 slab edge band (stilt roof): ring inward from slabOutline, [bottom, top] */
     stiltBand?: { y: Vec2; width: number };
-    /** 'Structure for beams.pdf' FIRST FLOOR PLAN 'RCC LUMP': L01 slab edge → inner faces of the perimeter beams, solid for the full beam depth */
-    rccLump?: { inner: { x0: number; x1: number; z0: number; z1: number }; depth: number };
+    /** 'Structure for beams.pdf' FIRST FLOOR PLAN: L01 450×450 edge beams on grids C / A (beams) and the 'RCC LUMP' (lump),
+     *  a 150 strip cast onto the beams' outer faces, grid 1 → 5, both the full beam depth below L01 top of slab */
+    rccLump?: { beams: { x0: number; x1: number; z0: number; z1: number }[]; lump: { x0: number; x1: number; z0: number; z1: number }[]; depth: number };
     /** floor finish thickness over each slab top (m) */
     finish?: number;
     /** 'Structure for beams.pdf' core: stair well + lift shaft (clear, slabs cut), 230 lift walls, lift roof slab top,
@@ -503,7 +504,13 @@ export const baselineConfig: BuildingConfig = {
       ],
     },                   // user 2026-12-09: 75 flooring over TOS on every level
     stiltBand: { y: [3.116, 3.566], width: 0.75 },   // PDF: 750×450 podium band all round   // user 2026-12-09: 450 L01 edge band round the building, 2475 clear above site (+0.496) after the −145 levelShift
-    rccLump: { inner: { x0: 18.289, x1: 26.599, z0: -53.408, z1: -32.217 }, depth: 0.45 },   // user 2026-12-10: RCC lump round L01 = whole beam depth (inner = column/beam inner faces C, A, grid 1, 5)
+    // user 2026-12-10: RCC lump protrudes 150 from the L01 edge beams (PDF: 2nd line 3.14 pt = 150 outside the slab edge of
+    // the upper floors, first floor plan only), whole beam depth; beams flush with the column outer faces, grid 1 → 5 outer faces
+    rccLump: {
+      beams: [{ x0: 17.839, x1: 18.289, z0: -54.008, z1: -31.617 }, { x0: 26.599, x1: 27.049, z0: -54.008, z1: -31.617 }],
+      lump: [{ x0: 17.689, x1: 17.839, z0: -54.008, z1: -31.617 }, { x0: 27.049, x1: 27.199, z0: -54.008, z1: -31.617 }],
+      depth: 0.45,
+    },
     beams: { enabled: true, width: 0.45, depth: 0.45 },   // user 2026-12-09: 450×450 per 'Structure for beams.pdf' (was 600×450)               // user 2026-12-08: 'for canopy and facade ref.pdf' 600 × 450 edge beams, behind the glass
     // user 2026-12-09: interior beams from 'Structure for beams.pdf' (typical floor, repeated L01 → terrace); perimeter = EdgeBeams ring
     // grids: C x 18.064, B 22.019 (+3955), A 26.824 (+4805); 1 z −53.708, 2 −48.498, 3' −43.053, 3 −41.358, 4 −37.128, 5 −31.918
@@ -658,7 +665,7 @@ export const baselineConfig: BuildingConfig = {
     signage:  { name: 'Signage_Red',          color: '#e00000', roughness: 0.2,  metalness: 0.1 },   // M Kd
     volume:   { name: 'Roof_Volume',          color: '#c8c8cb', roughness: 0.8,  metalness: 0.0 },
     stair:    { name: 'Stair_MS_Red',         color: '#9b1c16', roughness: 0.35, metalness: 0.75 },   // user 2026-12-03: MS stair, metallic red
-    catwalk:  { name: 'Catwalk_MS_Grating',   color: '#8c9196', roughness: 0.45, metalness: 0.8 },    // A — galvanised MS grating catwalk at every slab
+    catwalk:  { name: 'Catwalk_SS_Perforated', color: '#b4b8bc', roughness: 0.32, metalness: 0.9 },    // user 2026-12-10: 6 mm SS 316 perforated plate (Ø15 @ 24 staggered, 35 % open)
     partition:{ name: 'Wall_Plaster_White',   color: '#e9e6df', roughness: 0.9,  metalness: 0.0 },    // A — internal block walls, plastered
     terracotta: { name: 'Terracotta_Louvre', color: '#b0603a', roughness: 0.85, metalness: 0.0 }, // user 2026-12-07: wall canopy louvres
     door:     { name: 'Door_Leaf',            color: '#6b5a48', roughness: 0.6,  metalness: 0.1 },    // A — door leaves (schedule FD/D/SD/LD)
