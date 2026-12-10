@@ -16,7 +16,7 @@ export function buildMassing(cfg: BuildingConfig, m: Materials): THREE.Group {
   const core = f.core, coreHoles = core ? [core.stairWell, core.liftShaft].map(rectPts) : [];
   const lastI = f.slabs.length - 1, rf0 = core?.roof;
   const holesOf = (i: number) => [...(i === 0 ? l1Holes : []), ...coreHoles,
-    ...(i === lastI && rf0 ? [...rf0.holes, rf0.sunk].map(rectPts) : [])];   // roof: void + sunk (TOC) panel
+    ...(i === lastI && rf0 ? rf0.holes.map(rectPts) : [])];   // roof: void (user 2026-12-10: no sunk panels, slab runs through at its own level)
   const slabs = f.slabs.map(([a, b], i) => mesh(`Slab_L${i + 1}`,
     i === 0 ? extrudePlan(roundedRectPoints(f.slabOutline), a, b, holesOf(i))
       : coreHoles.length ? extrudePlan(roundedRectPoints(upper), a, b, holesOf(i)) : plate(upper, a, b), m.slabEdge));
@@ -42,7 +42,7 @@ export function buildMassing(cfg: BuildingConfig, m: Materials): THREE.Group {
   // user 2026-12-09: floor finish over the top of slab on every level, inside the glass line (L01 keeps the lobby cutouts)
   const fin = f.finish ?? 0, finishes = fin > 0 ? f.slabs.map(([, top], i) => mesh(`Flooring_L${i + 1}`,
     extrudePlan(roundedRectPoints(upper), top, top + fin,
-      [...holesOf(i), ...(core && i < f.slabs.length - 1 ? core.sunk.map(rectPts) : [])]), m.slab)) : [];   // sunk toilets: no finish (−100 TOS)
+      holesOf(i)), m.slab)) : [];   // user 2026-12-10: no sunk toilets, finish runs through
   // SL1 175 thick panels (PDF: grids 1–2 and 4–5 on L01–L02): 25 mm thickening under the 150 slab
   if (core) for (const li of core.thick175) for (const r of core.thickPanels)
     beams.push(mesh('Slab175', box(r.x0, r.x1, f.slabs[li][1] - 0.175, f.slabs[li][1] - 0.15, r.z0, r.z1), m.slabEdge));
@@ -56,9 +56,8 @@ export function buildMassing(cfg: BuildingConfig, m: Materials): THREE.Group {
   };
   if (core) {
     // roof slab ('Structure for beams.pdf' roof plan): deeper grid 1/5 beams, 450×725 end beam, B cantilever, sunk TOC panel
-    const rTop = f.slabs[lastI][1], R = core.roof, S0 = R.sunk;
+    const rTop = f.slabs[lastI][1], R = core.roof;
     for (const b of R.beams) beams.push(beamBox(b, rTop, 'RoofBeam'));
-    beams.push(mesh('Roof_SunkSlab', box(S0.x0, S0.x1, R.sunkTop - 0.15, R.sunkTop, S0.z0, S0.z1), m.slabEdge));
     // stilt slab beams (TOS +525): the typical grid + the stilt-only lines, MS bridge edge beams
     for (const b of [...(f.gridBeams ?? []), ...core.stiltBeams]) beams.push(beamBox(b, core.stiltTop, 'StiltBeam'));
     // mumty roof slab: 230×450 beams round the edge

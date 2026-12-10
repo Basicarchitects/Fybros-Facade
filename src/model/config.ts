@@ -547,7 +547,7 @@ export const baselineConfig: BuildingConfig = {
 
   top: {
     parapet: { outline: { x0: 17.703, x1: 27.213, z0: -55.790, z1: -29.800, r: 1.4 }, y0: 18.766, y1: 20.591, thickness: 0.23 }, // M (thickness A)
-    volume: { outline: { x0: 17.501, x1: 23.106, z0: -53.566, z1: -29.597, r: [1.59, 0, 0, 0] }, y0: 18.966, y1: 23.616, roof: { y: 22.441, parapet: 0.23 } },        // M; roof D: mumty FFL +22675 inside a 230 parapet up to +23575 (holds the OHT)
+    volume: { outline: { x0: 17.501, x1: 23.106, z0: -53.566, z1: -29.597, r: [1.59, 0, 0, 0] }, y0: 18.916, y1: 23.616, roof: { y: 22.716, parapet: 0.23 } },   // user 2026-12-10 per 'section for ref.pdf': room FFL +18875, mumty FFL +22675 (stored = drawing +0.041)        // M; roof D: mumty FFL +22675 inside a 230 parapet up to +23575 (holds the OHT)
   },
 
   // A-000 (Fybros plans.pdf): basement FFL -3000 (stilt FFL +600 = y 0.496), 230 RC walls, grids C-A x stair (N of grid 1) to 1.5 m S of grid 5
@@ -709,7 +709,7 @@ export const baselineConfig: BuildingConfig = {
       [20.920, -52.387], [20.920, -50.287], [20.920, -48.187],
     ],
     diameter: 1.8,
-    y0: 22.571,                      // D mumty FFL +22675 = 900 below parapet (+23575 = model volume top 23.471, user 2026-12-08: dropped 125 to the PDF)
+    y0: 22.716,                      // user 2026-12-10: on the mumty FFL +22675 (stored +0.041, shifted with the building); was 22.571. D mumty FFL +22675 = 900 below parapet (+23575 = model volume top 23.471, user 2026-12-08: dropped 125 to the PDF)
     height: 2.2,
   },
 
